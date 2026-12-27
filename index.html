@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>School Game</title>
+  <style>
+    /* Dark background. The game fills the page; Phaser centers it itself. */
+    body {
+      margin: 0;
+      background: #2e222f;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+  <!-- 1. The Phaser game library (version 3.80.1, MIT license, see CREDITS.md),
+       from the libs folder, so the game works without internet. -->
+  <script src="libs/phaser.min.js"></script>
+
+  <!-- 2. Our own code. The files share their names with each other, so the
+       ORDER matters: each file only uses things from files above it. -->
+  <script src="js/options.js"></script>          <!-- the player's options: volume, UI size, fullscreen (before settings.js) -->
+  <script src="js/settings.js"></script>         <!-- all the numbers you can change -->
+  <script src="js/data/help.js"></script>        <!-- data: the list of controls -->
+  <script src="js/sound.js"></script>            <!-- loading and playing sounds -->
+  <script src="js/data/font-files.js"></script>  <!-- data: the fonts, packed as text -->
+  <script src="js/fonts.js"></script>            <!-- adds the fonts before the game starts -->
+  <script src="js/title-case.js"></script>       <!-- capital letters for labels and buttons (before ui-kit.js) -->
+  <script src="js/ui-kit.js"></script>           <!-- the look: colours, texts, buttons, windows -->
+  <script src="js/settings-menu.js"></script>    <!-- the Settings page -->
+  <script src="js/school-scene.js"></script>     <!-- the world: create() and update() -->
+  <script src="js/map.js"></script>              <!-- drawing the map -->
+  <script src="js/camera.js"></script>           <!-- moving and zooming -->
+  <script src="js/input.js"></script>            <!-- keyboard and mouse -->
+  <script src="js/ui-scene.js"></script>         <!-- what stays put on screen: the Menu button -->
+  <script src="js/pause-menu.js"></script>       <!-- the pause menu (Esc) -->
+  <script src="js/main.js"></script>             <!-- starts the game (keep this last) -->
+</body>
+</html>
