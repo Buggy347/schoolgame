@@ -2,7 +2,9 @@
 
 A top-down 2D school building game for the web browser, made with JavaScript and Phaser 3. It reuses code from an older game, Historia.
 
-There is no design document yet. Once the user has decided on the design, it goes in `DESIGN.md`, and this file should load it.
+The design document is below. Follow it, and update it when the user decides something. Keep it to about one page.
+
+@DESIGN.md
 
 ## The reference folder
 
