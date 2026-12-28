@@ -24,6 +24,7 @@
   <script src="js/options.js"></script>          <!-- the player's options: volume, UI size, fullscreen (before settings.js) -->
   <script src="js/settings.js"></script>         <!-- all the numbers you can change -->
   <script src="js/data/help.js"></script>        <!-- data: the list of controls -->
+  <script src="js/data/buildings.js"></script>   <!-- data: what can be built, and the build tools -->
   <script src="js/sound.js"></script>            <!-- loading and playing sounds -->
   <script src="js/data/font-files.js"></script>  <!-- data: the fonts, packed as text -->
   <script src="js/fonts.js"></script>            <!-- adds the fonts before the game starts -->
@@ -31,10 +32,18 @@
   <script src="js/ui-kit.js"></script>           <!-- the look: colours, texts, buttons, windows -->
   <script src="js/settings-menu.js"></script>    <!-- the Settings page -->
   <script src="js/school-scene.js"></script>     <!-- the world: create() and update() -->
-  <script src="js/map.js"></script>              <!-- drawing the map -->
+  <script src="js/map.js"></script>              <!-- the map: what is built where, and drawing it -->
+  <script src="js/pathfinding.js"></script>      <!-- finding a way around walls -->
+  <script src="js/clock.js"></script>            <!-- the time of day and the game speed -->
+  <script src="js/people.js"></script>           <!-- what everyone shares: looks and walking -->
+  <script src="js/principal.js"></script>        <!-- the principal, moved by the player -->
+  <script src="js/students.js"></script>         <!-- the students, who find their own way -->
+  <script src="js/build.js"></script>            <!-- building and removing -->
   <script src="js/camera.js"></script>           <!-- moving and zooming -->
   <script src="js/input.js"></script>            <!-- keyboard and mouse -->
-  <script src="js/ui-scene.js"></script>         <!-- what stays put on screen: the Menu button -->
+  <script src="js/ui-scene.js"></script>         <!-- what stays put on screen (before the files that add to it) -->
+  <script src="js/top-bar.js"></script>          <!-- the top bar: menu, speed, time, students -->
+  <script src="js/build-bar.js"></script>        <!-- the bottom bar: the build tools -->
   <script src="js/pause-menu.js"></script>       <!-- the pause menu (Esc) -->
   <script src="js/main.js"></script>             <!-- starts the game (keep this last) -->
 </body>

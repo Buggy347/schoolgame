@@ -71,18 +71,32 @@ function makeSettingsPage(scene, cx, top, onBack) {
   };
 
   // UI size: the size the game is drawn at (UI_SIZES). It only changes when
-  // the page loads, so picking another one reloads it at once. (There's no
-  // progress to lose yet. Once there is, ask first: see Historia's version.)
+  // the page loads, and that loses the school (there's no saving yet). So the
+  // first click asks "Sure?", and a second one soon after does it.
   const uiSize = (y) => {
     const sizeKeys = Object.keys(UI_SIZES);
     const sizeWidth = 82;
+    const note = uiText(scene, right, y + 31, 'This restarts the game: your school will be lost.', 'small').setOrigin(1, 0).setVisible(false);
+    page.add(note);
+    let asking = null;   // the size waiting for a second click
     sizeKeys.forEach((key, i) => {
       const x = right - (sizeKeys.length - 1 - i) * (sizeWidth + THEME.gap) - sizeWidth / 2;
       const b = button(x, y, UI_SIZES[key].label, sizeWidth, () => {
-        if (key !== options.uiSize) {
-          setOption('uiSize', key);
-          location.reload();
+        if (key === options.uiSize || asking) {
+          if (asking === key) {
+            setOption('uiSize', key);
+            location.reload();
+          }
+          return;
         }
+        asking = key;
+        b.setText('Sure?');
+        note.setVisible(true);
+        scene.time.delayedCall(4000, () => {
+          asking = null;
+          b.setText(UI_SIZES[key].label);
+          note.setVisible(false);
+        });
       });
       paintButton(b, key === options.uiSize ? 'picked' : 'normal');
     });

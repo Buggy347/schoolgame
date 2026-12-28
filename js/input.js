@@ -18,11 +18,44 @@ Object.assign(SchoolScene.prototype, {
       }
     });
 
-    // Esc: open or close the pause menu. ('down' runs once per press.)
+    // The mouse buttons. (Clicks on the UI's buttons and panels don't get
+    // here: Phaser gives them to the UI scene, which is on top.)
+    this.input.mouse.disableContextMenu();   // no browser menu on a right-click
+    this.input.on('pointerdown', (pointer) => {
+      const tile = this.tileUnderPointer(pointer);
+      if (pointer.button === 2) {
+        // Right: put the tool away, or send the principal.
+        if (this.tool) {
+          this.setTool(null);
+        } else {
+          this.sendPrincipal(tile.x, tile.y);
+        }
+      } else if (pointer.button === 0 && this.tool) {
+        this.drag = tile;   // left: start building (see updateBuilding in build.js)
+      }
+    });
+
+    // Space: pause or carry on. 1, 2, 3: the speeds (GAME_SPEEDS).
+    // ('down' runs once per press.)
+    const speedKey = (key, action) => key.on('down', () => {
+      if (!this.menuIsOpen()) {
+        action();
+      }
+    });
+    speedKey(this.cursors.space, () => this.togglePause());
+    for (const choice of GAME_SPEEDS) {
+      if (choice.key) {
+        speedKey(this.input.keyboard.addKey(choice.key), () => this.setSpeed(choice.speed));
+      }
+    }
+
+    // Esc: close the menu, or put the tool away, or else open the menu.
     this.input.keyboard.addKey('ESC').on('down', () => {
       const ui = this.scene.get('UI');
       if (ui.menuOpen) {
         ui.closeMenu();
+      } else if (this.tool) {
+        this.setTool(null);
       } else {
         ui.openMenu();
       }

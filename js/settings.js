@@ -36,3 +36,44 @@ const SOUNDS = {
     open:  { file: 'sounds/open.ogg',  volume: 0.5 },  // opening the menu
   },
 };
+
+// ----- THE SCHOOL PATH -----
+// The paved path from the bottom edge of the map, where students come in and
+// leave. Students without a desk wait at its top. Nothing can be built on it.
+const SCHOOL_PATH = { left: 39, right: 40, top: 35, color: 0xab947a };
+
+// ----- TIME (see clock.js) -----
+// The speed buttons: how many times faster than normal, and the key for each.
+const GAME_SPEEDS = [
+  { speed: 0, label: 'Pause' },
+  { speed: 1, label: '1×', key: 'ONE' },
+  { speed: 2, label: '2×', key: 'TWO' },
+  { speed: 4, label: '4×', key: 'THREE' },
+];
+// Times of day are in minutes after midnight: 7.5 * 60 is 7:30 in the morning.
+const TIME = {
+  msPerMinute: 400,       // one game minute, in real milliseconds at 1× (a day is about 4 minutes)
+  dayStart: 7 * 60,       // the clock starts here each day...
+  studentsArrive: 7 * 60 + 20,   // ...the first student comes in...
+  studentsLeave: 15 * 60,        // ...they all go home...
+  dayEnd: 17 * 60,        // ...and the next day begins (the night is skipped)
+};
+
+// ----- PEOPLE (see people.js) -----
+const STUDENT_COUNT = 8;
+const STUDENT_GAP = 2;    // game minutes between one student arriving and the next
+// How fast they walk, in tiles per second at 1×.
+const WALK_SPEED = { principal: 4.5, student: 3.2 };
+const PRINCIPAL_START = { x: 40, y: 32 };   // the tile the principal starts on
+const SHIRT_COLORS = [0x4d9be6, 0xe83b3b, 0x1ebc73, 0xf9c22b, 0xa884f3, 0xf79617, 0x0eaf9b, 0xf04f78];
+const SKIN_COLORS = [0xfdcbb0, 0xe6904e, 0x9e4539, 0xfca790, 0xcd683d];
+const HAIR_COLORS = [0x45293f, 0x2e222f, 0x7a3045, 0xfbb954];
+
+// The eight ways to step from tile to tile. "cost" is how long the step is:
+// a diagonal is about 1.4 times a straight one.
+const STEPS = [
+  { dx: 1, dy: 0, cost: 10 }, { dx: -1, dy: 0, cost: 10 },
+  { dx: 0, dy: 1, cost: 10 }, { dx: 0, dy: -1, cost: 10 },
+  { dx: 1, dy: 1, cost: 14 }, { dx: -1, dy: 1, cost: 14 },
+  { dx: 1, dy: -1, cost: 14 }, { dx: -1, dy: -1, cost: 14 },
+];
