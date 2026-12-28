@@ -12,6 +12,8 @@ const LONGEST_STEP = 100;   // ms of game time: a longer time is done in several
 // What a new game starts with, and what goes by with time: the methods to
 // run, in order. Each file adds its own.
 const NEW_GAME_STEPS = ['makeTiles', 'startWings', 'startClock', 'startMoney', 'makePrincipal'];
+// The names of everything that goes into a save (see save.js).
+const SAVED = [];
 const TIME_STEPS = ['advanceClock', 'updatePrincipal'];
 
 class SchoolScene extends Phaser.Scene {
@@ -28,6 +30,12 @@ class SchoolScene extends Phaser.Scene {
   // Then this, once for every game. data: { save } to go on from a save.
   create(data) {
     this.newGame();
+    if (data && data.name) {
+      this.schoolName = data.name;
+    }
+    if (data && data.save) {
+      this.restore(data.save);   // see save.js
+    }
     this.makeMapPicture();   // see map.js
     this.setupBuilding();    // see build.js
 
@@ -43,6 +51,9 @@ class SchoolScene extends Phaser.Scene {
   }
 
   newGame() {
+    this.schoolName = null;
+    this.distanceMaps = new Map();
+    this.watching = null;
     for (const method of NEW_GAME_STEPS) {
       this[method]();
     }

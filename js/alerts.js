@@ -164,3 +164,5 @@ const SIDE_SOURCES = [
   (school) => school.studentTrouble().map((text) => ({ text: text, color: '#fca790' })),
   (school) => (school.phase === 'school' && school.day <= 2 ? school.scheduleProblems().map((text) => ({ text: text, color: '#f9c22b' })) : []),
 ];
+
+SAVED.push('news', 'questions');

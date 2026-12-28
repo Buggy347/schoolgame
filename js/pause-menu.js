@@ -1,5 +1,5 @@
 // pause-menu.js - part of the school game (index.html lists every file).
-//  The pause menu (Esc, or the Menu button): Resume, Controls, Settings. One
+//  The pause menu (Esc, or the Menu button): Resume, Save, Controls, Settings, Quit. One
 //  window (uiModal) with a page for each; the window fits the page showing.
 //  (Methods of the UI scene.)
 
@@ -39,8 +39,10 @@ Object.assign(UIScene.prototype, {
     const main = this.add.container(0, 0);
     const mainItems = [
       button('Resume', () => this.closeMenu()),
+      button('Save', () => { this.fillSavePage(); this.showMenuPage('save'); }),
       button('Controls', () => this.showMenuPage('controls')),
       button('Settings', () => this.showMenuPage('settings')),
+      button('Save and quit', () => { autosaveNow(this); this.school.toStartScreen(); }),
     ];
     const mainBottom = stackCentred(mainItems, cx, MENU.top + 10, MENU.gap);
     main.add(mainItems);
@@ -62,13 +64,35 @@ Object.assign(UIScene.prototype, {
     const settings = makeSettingsPage(this, cx, MENU.top + 10, () => this.showMenuPage('main'));
     const settingsBottom = MENU.top + 10 + settings.pageHeight;
 
+    // Page 4: the save slots (filled when it's opened).
+    this.savePage = this.add.container(0, 0);
+
     // Each page: its title, its things, and where it ends (to fit the window).
     this.menuPages = {
       main:     { title: 'PAUSED',   page: main,     bottom: mainBottom },
       controls: { title: 'Controls', page: controls, bottom: controlsBottom },
       settings: { title: 'Settings', page: settings, bottom: settingsBottom },
+      save:     { title: 'Save', page: this.savePage, bottom: MENU.top + 3 * 58 + 50 },
     };
-    this.menuWindow.container.add([main, controls, settings]);
+    this.menuWindow.container.add([main, controls, settings, this.savePage]);
+  },
+
+  // The three slots of the player: a click saves over what's there.
+  fillSavePage() {
+    this.savePage.removeAll(true);
+    SAVE_SLOTS.filter((s) => !s.auto).forEach((slot, n) => {
+      const y = MENU.top + n * 58;
+      const save = openSlot(slot.key);
+      const button = uiButton(this, 30, y, save ? 'Save over' : 'Save here', () => {
+        const done = this.school.saveTo(slot.key);
+        this.fillSavePage();
+        this.showNote(done ? 'Saved' : 'Saving didn\'t work: the browser\'s storage is full or turned off');
+      }, { width: 100 });
+      this.savePage.add([button, uiText(this, 144, y, slot.name + ': ' + (save ? save.info + '\n' + new Date(save.time).toLocaleString() : 'empty'), 'small',
+        { plain: true, wordWrap: { width: MENU.width - 164 } })]);
+    });
+    this.savePage.add(uiButton(this, MENU.width / 2, MENU.top + 3 * 58 + 10, 'Back', () => this.showMenuPage('main'),
+      { size: 'large', pad: { x: 0, y: 7 }, width: MENU.buttonWidth, origin: [0.5, 0] }));
   },
 
   // Show one page of the menu (a key of menuPages). The window fits it.

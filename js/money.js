@@ -108,3 +108,5 @@ Object.assign(SchoolScene.prototype, {
     return changes.reduce((sum, [i, c]) => sum + this.changeCost(i, c).price, 0) + this.countGroups(pipes) * PRICES.pipes;
   },
 });
+
+SAVED.push('money');

@@ -175,3 +175,5 @@ const DIRT = { scale: 1, cleaned: 2.2 };
 
 NEW_GAME_STEPS.push('startStaff');
 TIME_STEPS.push('updateStaff');
+
+SAVED.push('staff');

@@ -96,3 +96,5 @@ Object.assign(SchoolScene.prototype, {
     g.strokeCircle(this.tileCenter(last.x), this.tileCenter(last.y), 9);
   },
 });
+
+SAVED.push('principal');

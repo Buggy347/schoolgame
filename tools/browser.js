@@ -149,7 +149,7 @@ async function openGame(opts = {}) {
     },
     async reload() {
       await send('Page.reload');
-      await page.until('typeof game !== "undefined" && !!game && game.isRunning');
+      await page.until('typeof game !== "undefined" && !!game && game.isRunning && game.scene.isActive("Start")');
     },
     async close() {
       try { await send('Browser.close'); } catch (e) { /* closing */ }
@@ -158,7 +158,7 @@ async function openGame(opts = {}) {
     },
   };
   await send('Page.navigate', { url: 'file:///' + path.join(ROOT, 'index.html').replace(/\\/g, '/') });
-  await page.until('typeof game !== "undefined" && !!game && game.isRunning');
+  await page.until('typeof game !== "undefined" && !!game && game.isRunning && game.scene.isActive("Start")');
   return page;
 }
 

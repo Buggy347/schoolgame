@@ -21,6 +21,10 @@ Object.assign(SchoolScene.prototype, {
     }
   },
 
+  summerApplicants() {
+    this.newApplicants(HIRING.applicants);
+  },
+
   hire(applicant) {
     this.applicants = this.applicants.filter((a) => a !== applicant);
     applicant.since = this.year;
@@ -116,6 +120,7 @@ Object.assign(SchoolScene.prototype, {
 });
 
 NEW_GAME_STEPS.push('startHiring');
+SUMMER_START.push('summerApplicants');
 
 OPENING_CHECKS.push(
   (school) => {
@@ -126,3 +131,5 @@ OPENING_CHECKS.push(
   },
   (school) => ({ text: 'A cook for the cafeteria', ok: school.staff.some((p) => p.role === 'cook') }),
 );
+
+SAVED.push('applicants', 'scheduleOld');

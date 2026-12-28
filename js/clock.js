@@ -83,3 +83,5 @@ Object.assign(SchoolScene.prototype, {
     this.setSpeed(this.speed === 0 ? this.lastSpeed : 0);
   },
 });
+
+SAVED.push('phase', 'year', 'day', 'minute', 'lastSpeed');

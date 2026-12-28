@@ -279,3 +279,5 @@ Object.assign(SchoolScene.prototype, {
 });
 
 NEW_GAME_STEPS.push('startSchedule');
+
+SAVED.push('groups', 'lessons', 'nextLessonId', 'classSize');

@@ -112,6 +112,7 @@ Object.assign(SchoolScene.prototype, {
       }
     }
     this.startDay();
+    this.autosave();
   },
 
   // How many new students to expect next year.
@@ -200,6 +201,8 @@ Object.assign(SchoolScene.prototype, {
 });
 
 NEW_GAME_STEPS.push('startCalendar');
+SAVED.push('townKids', 'forecast', 'history', 'mealsToday', 'attendance');
+[6, 11, 16].forEach((day) => YEAR_DAYS.push({ day: day, text: 'New applicants', run: (school) => school.newApplicants(8) }));
 YEAR_DAYS.push({ day: 6, text: 'Next year\'s new students are known; budget requests can be prepared', run: (school) => {
   school.makeForecast();
   school.addNews('Next year: about ' + school.forecast.freshmen + ' freshmen are coming, ' + school.studentsNextYear() + ' students in all.', 'plain');

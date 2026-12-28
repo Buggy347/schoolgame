@@ -1,0 +1,247 @@
+// budget.js - part of the school game (index.html lists every file).
+//  What running the school costs, what the player decides about it, and the
+//  yearly request to the town. The vote itself: votes.js. (Methods of the
+//  school scene.)
+
+const FIRST_BUDGET = { running: 440000, construction: 100000 };   // approved together with the new school
+const UNSPENT = { free: 350000, perPoint: 40000 };   // construction money the town doesn't mind; then each point of anger
+const TAXES = { construction: 200000, perStudent: 12500 };   // what the town finds normal
+const COSTS = {
+  power: 26,             // heating, light and water for one floor tile, a year
+  food: 280,             // lunch for one student, a year
+  raise: 0.025,          // everyone's yearly raise
+  supplies: { none: 0, basic: 350, good: 650, rich: 1100 },   // class supplies for one student, a year
+};
+const SUPPLIES = {
+  none: { label: 'None', effect: -5 },
+  basic: { label: 'Basic', effect: 0 },
+  good: { label: 'Good', effect: 2 },
+  rich: { label: 'Rich', effect: 3.5 },
+};
+const PAY_LEVELS = [-10, -5, 0, 5, 10, 15];   // percent above or below the usual pay
+
+Object.assign(SchoolScene.prototype, {
+
+  startBudget() {
+    this.approved = Object.assign({}, FIRST_BUDGET);   // the amounts last approved by the town
+    this.policy = { salary: 0, supplies: 'basic' };
+    this.request = { running: null, construction: null };   // null: not touched, see requestNow
+    this.votesDone = 0;       // the year of the last vote
+    this.lastAsked = 0;
+    this.voteResults = [];    // the newest first: { year, kind, asked, got, yes, passed }
+    this.spentThisYear = {};
+  },
+
+  // Opening day: the first year's money.
+  firstBudget() {
+    if (this.year === 1) {
+      this.money.running = this.approved.running;
+      this.money.construction += this.approved.construction;
+    }
+  },
+
+  suppliesEffect() {
+    return this.money.running < 0 ? SUPPLIES.none.effect : SUPPLIES[this.policy.supplies].effect;
+  },
+
+  salaryOf(p) {
+    return p.salary * (1 + this.policy.salary / 100);
+  },
+
+  // What running the school costs in a year: [{ text, amount }].
+  runningCosts(students = this.students.length) {
+    const costs = [];
+    for (const [role, r] of Object.entries(ROLES)) {
+      const people = this.staff.filter((p) => p.role === role);
+      if (people.length > 0) {
+        costs.push({ text: people.length + ' × ' + r.label.toLowerCase(), amount: people.reduce((sum, p) => sum + this.salaryOf(p), 0) });
+      }
+    }
+    let tiles = 0;
+    for (let i = 0; i < this.floors.length; i++) {
+      tiles += this.floors[i] && !this.isForeign(i) ? 1 : 0;
+    }
+    costs.push({ text: 'Power, heat and water', amount: tiles * COSTS.power });
+    costs.push({ text: 'Lunches', amount: students * COSTS.food });
+    costs.push({ text: 'Class supplies (' + SUPPLIES[this.policy.supplies].label.toLowerCase() + ')', amount: students * COSTS.supplies[this.policy.supplies] });
+    return costs.filter((c) => c.amount > 0);
+  },
+
+  // Every school day, a twentieth of it is paid.
+  payDay() {
+    this.spend('running', sumCauses(this.runningCosts()) / YEAR.days);
+    if (this.money.running < 0 && !this.toldBroke) {
+      this.toldBroke = true;
+      this.addNews('The running money is gone. Staff are paid late, and the town is angry.', 'bad');
+    }
+    this.toldBroke = this.money.running < 0;
+  },
+
+  // How many teachers a school of this size needs.
+  teachersNeeded(students) {
+    const groups = 4 * Math.ceil(students / 4 / this.classSize);
+    return Math.ceil(groups * 4 / SCHEDULE_RULES.goodLoad);
+  },
+
+  // What next year will cost at the least: [{ text, amount }].
+  nextYearCosts() {
+    const students = this.studentsNextYear();
+    const costs = this.runningCosts(students);
+    const salaries = this.staff.reduce((sum, p) => sum + this.salaryOf(p), 0);
+    costs.push({ text: 'Raises for the staff', amount: salaries * COSTS.raise });
+    const teachers = this.staff.filter((p) => p.role === 'teacher').length;
+    const more = Math.max(0, this.teachersNeeded(students) - teachers);
+    if (more > 0) {
+      costs.push({ text: counted(more, 'more teacher'), amount: more * ROLES.teacher.salary });
+    }
+    for (const [role, each] of [['cook', LUNCH_RULES.perCook], ['custodian', 60]]) {
+      const lacking = Math.ceil(students / each) - this.staff.filter((p) => p.role === role).length;
+      if (lacking > 0) {
+        costs.push({ text: counted(lacking, 'more ' + role), amount: lacking * ROLES[role].salary });
+      }
+    }
+    return costs;
+  },
+
+  // ----- THE REQUEST -----
+
+  // What will be asked: the player's number, or a sensible one.
+  requestNow(kind) {
+    if (this.request[kind] !== null) {
+      return this.request[kind];
+    }
+    if (kind === 'construction') {
+      return this.approved.construction;
+    }
+    return Math.ceil(sumCauses(this.nextYearCosts()) * 1.02 / 5000) * 5000;
+  },
+
+  changeRequest(kind, amount) {
+    this.request[kind] = Math.max(0, Math.round(amount / 5000) * 5000);
+  },
+
+  // Everything the voters look at.
+  voteInfo(kind) {
+    const needs = [];
+    const next = this.studentsNextYear();
+    const growth = (next / Math.max(1, this.students.length) - 1) * 100;
+    if (kind === 'running') {
+      if (growth > 0) {
+        needs.push({ text: 'More students next year (' + next + ')', amount: growth * 0.4 });
+      }
+    } else {
+      const lacking = this.classroomsLacking(next);
+      if (lacking > 0) {
+        needs.push({ text: counted(lacking, 'classroom') + ' too few next year', amount: 3 + lacking * 2 });
+      }
+      const worn = this.wornSystems ? this.wornSystems().length : 0;
+      if (worn > 0) {
+        needs.push({ text: 'Worn-out parts of the building', amount: Math.min(5, worn * 1.5) });
+      }
+      const wanted = this.demands.find((d) => d.kind === 'room' && !this.demandState(d).met);
+      if (wanted) {
+        needs.push({ text: 'The town wants ' + ROOM_DEMANDS[wanted.args.use], amount: 4 });
+      }
+    }
+    return {
+      town: this.approval.town, total: this.approved.running + this.approved.construction, needs: needs,
+      unspent: this.money.construction, lowTaxes: this.demands.some((d) => d.kind === 'taxes'),
+    };
+  },
+  requestCauses(kind) {
+    return voteCauses(kind, this.requestNow(kind), this.approved[kind], this.voteInfo(kind));
+  },
+
+  // Teaching rooms the school lacks for this many students.
+  classroomsLacking(students) {
+    const groups = 4 * Math.ceil(students / 4 / this.classSize);
+    const rooms = Object.values(this.rooms).filter((r) => r.works && !r.foreign && ROOM_TYPES[r.use].teaching).length;
+    return Math.max(0, groups - rooms);
+  },
+
+  // ----- THE VOTE (day 17) -----
+
+  townVote() {
+    this.voted = {};
+    this.lastAsked = 0;
+    for (const kind of ['running', 'construction']) {
+      const asked = this.requestNow(kind);
+      const causes = this.requestCauses(kind);
+      const vote = holdVote(causes);
+      const last = this.approved[kind];
+      this.voted[kind] = vote.passed ? asked : last;
+      this.lastAsked += asked;
+      this.voteResults.unshift({ year: this.year, kind: kind, asked: asked, got: this.voted[kind], last: last, yes: vote.yes, passed: vote.passed, causes: causes });
+      if (!vote.passed) {
+        this.rememberTown('A lost vote on the ' + kind + ' budget', -3, 8);
+      } else if (asked < last * 0.97) {
+        this.rememberTown('Lower school taxes', 4, YEAR.days);
+      } else if (asked > last * 1.15 && kind === 'running') {
+        this.rememberTown('Higher school taxes', -3, 12);
+      }
+    }
+    this.voteResults.length = Math.min(this.voteResults.length, 40);
+    this.votesDone = this.year;
+    this.request = { running: null, construction: null };
+    this.ask('vote');
+  },
+
+  // Summer: the old year's running money goes back, the new amounts come in.
+  newBudgetYear() {
+    const left = this.money.running;
+    if (left > 0) {
+      this.addNews(moneyText(left) + ' of running money went back to the town.', 'plain');
+      this.rememberTown('Money given back', Math.min(3, left / 40000), 10);
+    }
+    this.approved = Object.assign({}, this.voted || this.approved);
+    this.voted = null;
+    this.money.running = this.approved.running + Math.min(0, left);   // debts stay
+    this.money.construction += this.approved.construction;
+    for (const p of this.staff) {
+      p.salary = Math.round(p.salary * (1 + COSTS.raise) / 100) * 100;
+    }
+  },
+});
+
+NEW_GAME_STEPS.push('startBudget');
+YEAR_START.unshift('firstBudget');
+EVENING.push('payDay');
+SUMMER_START.push('newBudgetYear');
+YEAR_DAYS.push(
+  { day: 11, text: 'Last day but one to change the budget requests', run: (school) => {
+    if (school.request.running === null) {
+      school.addNews('Budget requests are due tomorrow evening. Until you change them, the game asks for what\'s needed.', 'plain');
+    }
+  } },
+  { day: 12, evening: true, text: 'Budget requests are final', run: (school) => {
+    school.request = { running: school.requestNow('running'), construction: school.requestNow('construction') };
+    school.requestFinal = school.year;
+  } },
+  { day: 17, evening: true, text: 'The town votes', run: (school) => school.townVote() },
+);
+
+QUESTIONS.vote = {
+  title: () => 'The town has voted',
+  text: () => 'The money comes in this summer. If a vote is lost, you get the amount that was approved last.',
+  draw(page, args, y) {
+    const school = page.school;
+    const half = (page.width - 44) / 2;
+    ['running', 'construction'].forEach((kind, n) => {
+      const r = school.voteResults.find((v) => v.kind === kind);
+      const x = 16 + n * (half + 12);
+      page.text(x, y, kind === 'running' ? 'Running the school' : 'Construction', 'panelTitle');
+      page.plain(x, y + 19, (r.passed ? 'Passed' : 'Lost') + ' with ' + r.yes + '% yes', 'body', { color: r.passed ? '#91db69' : '#fca790' });
+      page.bar(x, y + 40, half, r.yes, r.passed ? 0x1ebc73 : 0xe83b3b);
+      page.plain(x, y + 54, 'Asked ' + moneyText(r.asked) + '\nYou get ' + moneyText(r.got), 'small');
+      page.causes(x, y + 92, half, r.causes, 7);
+    });
+    return y + 92 + 8 * 15 + 6;
+  },
+  options: (school) => {
+    const needed = sumCauses(school.nextYearCosts());
+    const short = needed - school.voted.running;
+    return [{ label: 'OK', safe: true, text: short > 0 ? 'Next year needs about ' + moneyText(needed) + ': ' + moneyText(short) + ' more than you get. Cut costs in summer (Budget, Staff).' : undefined, run: () => {} }];
+  },
+};
+
+SAVED.push('approved', 'policy', 'request', 'votesDone', 'lastAsked', 'voteResults', 'voted', 'requestFinal', 'toldBroke');

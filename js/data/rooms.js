@@ -13,7 +13,7 @@
 //            along the top wall, along the bottom wall, in the middle of the
 //            left and right walls, and in rows in between
 const ROOM_TYPES = {
-  classroom:  { label: 'Classroom', short: 'Class', teaching: true, seat: 'desk', needs: { desk: 6, teacherdesk: 1, board: 1 }, minSize: 16,
+  classroom:  { label: 'Classroom', short: 'Room', teaching: true, seat: 'desk', needs: { desk: 6, teacherdesk: 1, board: 1 }, minSize: 16,
     text: 'Any subject can be taught here.', front: ['board', 'bookshelf', 'plant'], desk: true, fill: 'desk' },
   lab:        { label: 'Science lab', short: 'Lab', teaching: true, seat: 'labbench', water: true, needs: { labbench: 6, teacherdesk: 1, board: 1, sink: 1 }, minSize: 16,
     text: 'Students learn science better here.', front: ['board', 'sink', 'sink'], desk: true, fill: 'labbench' },

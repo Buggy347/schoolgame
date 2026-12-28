@@ -122,10 +122,14 @@ Object.assign(SchoolScene.prototype, {
 
 // A grade as a letter: 91 is an A.
 function letterOf(grade) {
+  grade = grade === null || grade === undefined ? null : Math.round(grade);
   return grade === null || grade === undefined ? '–' : grade >= 90 ? 'A' : grade >= 80 ? 'B' : grade >= 70 ? 'C' : grade >= 60 ? 'D' : 'F';
 }
 function gradeColor(grade) {
+  grade = grade === null || grade === undefined ? null : Math.round(grade);
   return grade === null || grade === undefined ? '#9babb2' : grade >= 80 ? '#91db69' : grade >= 70 ? '#ffffff' : grade >= 60 ? '#f9c22b' : '#fca790';
 }
 
 NEW_GAME_STEPS.push('startPeople');
+
+SAVED.push('students', 'nextPersonId', 'schoolName', 'graduates');

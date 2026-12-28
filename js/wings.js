@@ -32,3 +32,5 @@ Object.assign(SchoolScene.prototype, {
     return this.wings[id];
   },
 });
+
+SAVED.push('wings', 'nextWingId');

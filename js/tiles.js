@@ -147,3 +147,5 @@ Object.assign(SchoolScene.prototype, {
     };
   },
 });
+
+SAVED.push('buildings', 'floors', 'covers', 'pipes', 'useAt', 'roomIdAt', 'closedAt', 'nextRoomId');

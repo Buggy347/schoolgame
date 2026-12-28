@@ -44,7 +44,9 @@ async function main() {
       page.report = (text) => notes.push(text);
       const check = (ok, text) => { if (!ok) problems.push(text); };
       if (!run.ownStart) {
+        await page.run('game.scene.getScene("Start").startNew()');
         await page.until('T.s && T.s.scene.isActive() && T.ui.ready');
+        await page.run('T.s.noAutosave = true');
       }
       await run(page, check);
       problems.push(...page.errors.map((e) => 'Error on the page: ' + e));

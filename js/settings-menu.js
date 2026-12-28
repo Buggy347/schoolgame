@@ -71,12 +71,12 @@ function makeSettingsPage(scene, cx, top, onBack) {
   };
 
   // UI size: the size the game is drawn at (UI_SIZES). It only changes when
-  // the page loads, and that loses the school (there's no saving yet). So the
-  // first click asks "Sure?", and a second one soon after does it.
+  // the page loads, so the school is saved first (autosave), and "Continue" on
+  // the start screen goes on. The first click asks "Sure?".
   const uiSize = (y) => {
     const sizeKeys = Object.keys(UI_SIZES);
     const sizeWidth = 82;
-    const note = uiText(scene, right, y + 31, 'This restarts the game: your school will be lost.', 'small').setOrigin(1, 0).setVisible(false);
+    const note = uiText(scene, right, y + 31, 'This restarts the game. Your school is saved: press Continue.', 'small').setOrigin(1, 0).setVisible(false);
     page.add(note);
     let asking = null;   // the size waiting for a second click
     sizeKeys.forEach((key, i) => {
@@ -85,6 +85,7 @@ function makeSettingsPage(scene, cx, top, onBack) {
         if (key === options.uiSize || asking) {
           if (asking === key) {
             setOption('uiSize', key);
+            autosaveNow(scene);
             location.reload();
           }
           return;

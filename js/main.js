@@ -16,5 +16,5 @@ loadFonts().finally(() => { game = new Phaser.Game({
   // Fit the browser window (keeping the shape), centered.
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   // All the scenes. Only the first one starts by itself; it launches the UI.
-  scene: [SchoolScene, UIScene],
+  scene: [StartScene, SchoolScene, UIScene],
 }); });

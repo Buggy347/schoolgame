@@ -12,6 +12,16 @@ Object.assign(SchoolScene.prototype, {
     // seems to move at the same speed on screen.
     const distance = CAMERA_SPEED * (delta / 1000) / this.viewZoom();
 
+    // Following someone (Find on map): until the player moves the camera, or
+    // they leave.
+    const keys = [this.cursors.left, this.cursors.right, this.cursors.up, this.cursors.down, ...Object.values(this.wasd)];
+    if (this.watching && (!this.watching.here || keys.some((k) => k.isDown))) {
+      this.watching = null;
+    }
+    if (this.watching) {
+      cam.centerOn(this.watching.x, this.watching.y);
+    }
+
     if (this.cursors.left.isDown || this.wasd.A.isDown)  { cam.scrollX -= distance; }
     if (this.cursors.right.isDown || this.wasd.D.isDown) { cam.scrollX += distance; }
     if (this.cursors.up.isDown || this.wasd.W.isDown)    { cam.scrollY -= distance; }

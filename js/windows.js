@@ -274,6 +274,7 @@ Object.assign(UIScene.prototype, {
     }
     this.window.win.layer.destroy();
     this.window = null;
+    this.typing = null;
     if (!quiet && this.school.windowClosed) {
       this.school.windowClosed();   // maybe another question is waiting (see alerts.js)
     }
