@@ -101,7 +101,17 @@ Object.assign(SchoolScene.prototype, {
 
   // A memory changes someone's mood for some school days.
   remember(person, text, amount, days = 4) {
-    person.memories.push({ text: text, amount: amount, days: days });
+    this.addMemory(person.memories, text, amount, days);
+  },
+  // The same thing again doesn't count double: half of the old one stays.
+  addMemory(memories, text, amount, days) {
+    const same = memories.find((m) => m.text === text);
+    if (same) {
+      same.amount = amount + same.amount * 0.5;
+      same.days = Math.max(same.days, days);
+    } else {
+      memories.push({ text: text, amount: amount, days: days });
+    }
   },
 
   // A line on a student's record.

@@ -63,5 +63,30 @@ const T = {
   },
   days(n) { T.minutes(n * (TIME.dayEnd - TIME.dayStart)); },
   open() { T.build(); if (!T.s.openSchool()) throw new Error('Can\'t open: ' + JSON.stringify(T.s.openingChecklist().filter((c) => !c.ok))); },
+  // Play one year, summer included, and tell how it went. summer(): what the
+  // player does in it.
+  year(summer) {
+    const s = T.s;
+    T.until(() => s.phase !== 'school' || s.day === 18);
+    const votes = s.voteResults.filter((v) => v.year === s.year).map((v) => v.kind[0] + (v.passed ? '+' : '-') + v.yes + ' ' + Math.round(v.asked / 1000)).join(' ');
+    T.until(() => s.phase !== 'school' || s.day === 20);
+    const top = (list) => list.filter((c) => !c.text.includes('rdinary')).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)).slice(0, 6)
+      .map((c) => c.text + ' ' + c.amount.toFixed(1)).join(', ');
+    const out = { year: s.year, students: s.students.length, staff: s.staff.length, tall: Object.values(s.approval).map(Math.round).join('/'), votes: votes,
+      running: Math.round(s.money.running / 1000), building: Math.round(s.money.construction / 1000), score: s.scores[0] && Math.round(s.scores[0].average),
+      grade: Math.round(average(s.students.map((x) => s.averageOf(x)).filter((g) => g !== null))),
+      problems: (s.counts.problems || 0) + ' (' + (s.counts.ignored || 0) + ' ignored)', dirt: Math.round(s.averageDirt()),
+      demands: s.demands.map((d) => d.kind + (s.demandState(d).met ? '+' : '-')).join(' '),
+      why: { S: top(s.groupCauses(s.students)), T: top(s.groupCauses(s.staff)), town: top(s.townCauses) } };
+    T.until(() => s.phase !== 'school');
+    out.warned = s.warnedIn;
+    out.phase = s.phase;
+    if (s.phase === 'over') return out;
+    while (s.asking()) T.answer();
+    if (summer) summer();
+    const year = s.year;
+    while (s.year === year) { s.finishSummer(); while (s.asking()) T.answer(); }
+    return out;
+  },
   look(x, y, zoom = 1) { T.s.setViewZoom(zoom); T.s.cameras.main.centerOn(x * 32, y * 32); },
 };

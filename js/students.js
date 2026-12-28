@@ -12,7 +12,7 @@ const STUDENT_PROBLEMS = {
   noExit: 'can\'t get out (add a door)',
 };
 const ARRIVE = { spread: 18, grace: 4 };                 // minutes: the first to the last student; still on time
-const LUNCH_RULES = { eat: 8,  perCook: 80 };            // minutes at the table; meals one cook can make
+const LUNCH_RULES = { eat: 6, perCook: 80, turns: 3 };   // minutes at the table; meals one cook can make; how often each seat is used
 const TOILET = { atLunch: 0.55, between: 0.07, minutes: 2, perStall: 15 };
 const SICK_CHANCE = 0.025;
 
@@ -194,6 +194,7 @@ Object.assign(SchoolScene.prototype, {
     const rooms = this.roomsFor('cafeteria');
     if (rooms.length === 0) {
       s.ate = false;
+      s.noLunch = 'No cafeteria';
       this.walkToHall(s);
       return;
     }
@@ -235,6 +236,7 @@ Object.assign(SchoolScene.prototype, {
 
   finishMeal(s, eaten) {
     s.ate = eaten && this.mealsLeft() > 0;
+    s.noLunch = s.ate ? null : !eaten ? 'No seat at lunch' : this.staffAtWork('cook').length === 0 ? 'No cook, no lunch' : 'The food ran out';
     this.mealsToday += s.ate ? 1 : 0;
     this.addDirt(this.roomAt(s.tileX, s.tileY), eaten ? 0.7 : 0);
   },

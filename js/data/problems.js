@@ -176,7 +176,7 @@ const PROBLEMS = {
 };
 
 const PROBLEM_RULES = {
-  perDay: 2.6, perStudent: 0.075,    // how many a day: this, plus this for every student
+  perDay: 2.8, perStudent: 0.04,    // how many a day: this, plus this for every student
   open: 2, openPerStudent: 0.025,    // the most at once
   reach: 1.7,                        // how close the principal has to be, in tiles
   officeTime: 1.5,                   // parents wait this much longer in a real office

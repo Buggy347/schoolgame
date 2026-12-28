@@ -3,7 +3,7 @@
 //  functions, so the tests can hold thousands of votes.
 
 const VOTE = {
-  base: 49,             // some people always say no
+  base: 50.5,             // some people always say no
   town: 0.5,            // each point of town approval over 50
   luck: 4,              // the real result is at most this far from the poll
   freeIncrease: 3,      // running: the first 3% more costs nothing...

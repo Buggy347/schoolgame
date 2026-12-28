@@ -26,7 +26,7 @@ Object.assign(SchoolScene.prototype, {
   },
 
   rememberTown(text, amount, days = YEAR.days) {
-    this.townMemories.push({ text: text, amount: amount, days: days });
+    this.addMemory(this.townMemories, text, amount, days);
   },
 
   // Every evening: everyone's mood, then the three numbers.
@@ -75,7 +75,7 @@ Object.assign(SchoolScene.prototype, {
     add('The classrooms', average(rooms.map((r) => this.roomQuality(r))) * 1.1);
     add('Fun electives', lessons.reduce((sum, l) => sum + (SUBJECTS[l.subject].fun || 0), 0));
     add('Teachers', average(lessons.map((l) => (l.teacher && this.personById(l.teacher) ? STAFF_TRAITS[this.personById(l.teacher).trait].studentMood || 0 : -2))) * 1.5);
-    add(s.ate ? 'A warm lunch' : 'No lunch', s.ate ? 4 : -8);
+    add(s.ate ? 'A warm lunch' : s.noLunch || 'No lunch', s.ate ? 4 : -8);
     add('No toilets', s.noToilet ? -9 : 0);
     add('Lines at the toilets', s.waitedToilet ? -4 : 0);
     s.noToilet = false;

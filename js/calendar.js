@@ -101,6 +101,7 @@ Object.assign(SchoolScene.prototype, {
       this.day++;
       if (this.day > YEAR.days) {
         this.endYear();
+        this.autosave();
         return;
       }
     } else if (this.phase === 'summer') {
@@ -108,6 +109,7 @@ Object.assign(SchoolScene.prototype, {
       this.day++;
       if (this.day > YEAR.summer) {
         this.startYear();
+        this.autosave();
         return;
       }
     }

@@ -64,4 +64,8 @@ OPENING_CHECKS.push(
   roomCheck('classroom', 4, 'close in an area, click it, and pick Classroom'),
   roomCheck('toilets', 1),
   roomCheck('cafeteria', 1),
+  (school) => {
+    const places = school.roomsFor('cafeteria').reduce((sum, r) => sum + r.seats.length, 0) * LUNCH_RULES.turns;
+    return { text: 'Lunch places (' + LUNCH_RULES.turns + ' turns a seat): ' + Math.min(places, START_STUDENTS) + ' of ' + START_STUDENTS, ok: places >= START_STUDENTS };
+  },
 );

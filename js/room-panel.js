@@ -19,6 +19,9 @@ PANELS.room = {
     const use = room.tiles.length ? school.seen(room.tiles[0], 'use') : room.use;
     const seats = room.seats.length;
     put(room.tiles.length + ' tiles' + (seats ? ' · room for ' + seats + ' students' : '') + ' · ' + (school.wings[room.wing] || {}).name);
+    if (room.use === 'cafeteria' && seats) {
+      put('Seats are used in turns: enough lunch places for about ' + seats * LUNCH_RULES.turns + ' students');
+    }
     if (room.use) {
       put(ROOM_TYPES[room.use].text, { color: THEME.color.dim });
       if (room.works) {
