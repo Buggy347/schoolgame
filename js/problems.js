@@ -14,6 +14,7 @@ Object.assign(SchoolScene.prototype, {
     this.problems = [];
     this.nextProblemId = 1;
     this.auto = false;        // autorespond
+    this.disorder = 0;        // ignored problems of the last days (see PROBLEM_RULES)
     this.promises = [];       // { student, name, grade, day }: better grades, promised to a parent
     this.brokenRooms = {};    // room id -> closed today
   },
@@ -271,24 +272,22 @@ Object.assign(SchoolScene.prototype, {
       me.manual = true;    // the player's own order goes first
       return;
     }
-    if (!this.auto || me.path.length > 0) {
+    if (!this.auto || !this.hasArrived(me)) {
       return;
     }
     const mine = this.problems.filter((p) => !p.helper);
-    if (mine.some((p) => this.distanceTo(me, p) <= PROBLEM_RULES.reach && (p.chosen !== null || PROBLEMS[p.kind].size === 'small'))) {
+    me.manual = false;
+    if (mine.some((p) => this.distanceTo(me, p) <= PROBLEM_RULES.reach)) {
       return;   // busy with one
     }
     const next = mine.filter((p) => p.noWay !== this.mapVersion)
-      .sort((a, b) => (a.until - this.distanceTo(me, a)) - (b.until - this.distanceTo(me, b)))[0];
-    me.manual = false;
+      .sort((a, b) => a.until - b.until)[0];
     if (next) {
-      if (this.distanceTo(me, next) > PROBLEM_RULES.reach) {
-        const path = this.findPathToAny(me.tileX, me.tileY, this.spotsBy(next.at).filter((t) => this.isWalkable(t.x, t.y)), 'principal');
-        if (path && path.length > 0) {
-          me.path = path;
-        } else {
-          next.noWay = this.mapVersion;
-        }
+      const path = this.findPathToAny(me.tileX, me.tileY, this.spotsBy(next.at).filter((t) => this.isWalkable(t.x, t.y)), 'principal');
+      if (path) {
+        me.path = path;
+      } else {
+        next.noWay = this.mapVersion;
       }
       return;
     }
@@ -363,7 +362,7 @@ Object.assign(SchoolScene.prototype, {
     }
     this.count('ignored');
     this.applyEffects(def.ignored || {}, p);
-    this.staff.forEach((s) => this.remember(s, 'Problems nobody solves', PROBLEM_RULES.ignoredStaff, PROBLEM_RULES.memory));
+    this.disorder++;
     this.addNews('Nobody came: ' + def.label.toLowerCase() + '. ' + p.text, 'bad', { x: this.tileX(p.at), y: this.tileY(p.at) });
   },
 
@@ -462,6 +461,7 @@ Object.assign(SchoolScene.prototype, {
 
   // Every evening: what comes back, and the promises.
   problemsEvening() {
+    this.disorder *= PROBLEM_RULES.disorder.fades;
     this.problems.slice().forEach((p) => this.closeProblem(p));
     for (const promise of this.promises) {
       promise.days--;
@@ -492,7 +492,7 @@ TIME_STEPS.push('updateProblems');
 MORNING.push('problemsMorning');
 EVENING.unshift('problemsEvening');
 DAY_EVENTS.push([PERIODS[1].end + 5, (school) => { if (school.phase === 'school') school.problemsAgain(); }]);
-SAVED.push('problems', 'nextProblemId', 'auto', 'promises', 'brokenRooms', 'later');
+SAVED.push('disorder', 'problems', 'nextProblemId', 'auto', 'promises', 'brokenRooms', 'later');
 
 QUESTIONS.problem = {
   title: (school, args) => PROBLEMS[school.problems.find((p) => p.id === args.id).kind].label,

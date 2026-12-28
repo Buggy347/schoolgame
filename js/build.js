@@ -185,7 +185,9 @@ Object.assign(SchoolScene.prototype, {
       const x = this.tileX(i);
       const y = this.tileY(i);
       const change = { floor: -1 };   // (-1: the wing gets its number when it's placed)
-      if (x === left || x === right || y === top || y === bottom) {
+      // (No second wall where the wing leans against a wall that's there.)
+      const open = (edge, dx, dy) => edge && !(this.isOnMap(x + dx, y + dy) && this.isWallKind(this.seenBuilding(this.tileIndex(x + dx, y + dy))) && this.seen(this.tileIndex(x + dx, y + dy), 'floor'));
+      if (open(x === left, -1, 0) || open(x === right, 1, 0) || open(y === top, 0, -1) || open(y === bottom, 0, 1)) {
         if (this.phase === 'planning' && this.isSomeoneAt(x, y)) {
           return { changes: [], why: 'Someone is standing in the way' };
         }

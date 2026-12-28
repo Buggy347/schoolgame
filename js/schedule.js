@@ -191,7 +191,7 @@ Object.assign(SchoolScene.prototype, {
       group.electives.forEach((e) => { given[e] = (given[e] || 0) + 1; });
     }
     const teachers = this.staff.filter((t) => t.role === 'teacher');
-    const rooms = Object.values(this.rooms).filter((r) => r.works && !r.foreign && ROOM_TYPES[r.use].teaching && !this.isRoomClosed(r))
+    const rooms = Object.values(this.rooms).filter((r) => r.works && !r.foreign && ROOM_TYPES[r.use].teaching && !this.isRoomClosed(r) && this.canReachRoom(r))
       .map((r) => ({ id: r.id, use: r.use, seats: r.seats.length }));
     for (const half of onlyHalves) {
       const needs = this.groups.flatMap((g) => this.subjectsFor(g, half).map((subject) => ({
@@ -245,7 +245,7 @@ Object.assign(SchoolScene.prototype, {
         continue;
       }
       const size = this.groupStudents(l.group).length;
-      const options = Object.values(this.rooms).filter((r) => this.roomFits(r, l.subject) && free(r, l))
+      const options = Object.values(this.rooms).filter((r) => this.roomFits(r, l.subject) && free(r, l) && this.canReachRoom(r))
         .sort((a, b) => Math.max(0, size - a.seats.length) - Math.max(0, size - b.seats.length) ||
           SUBJECTS[l.subject].rooms.indexOf(a.use) - SUBJECTS[l.subject].rooms.indexOf(b.use));
       l.movedFrom = l.movedFrom || l.room;

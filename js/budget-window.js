@@ -22,8 +22,7 @@ const BUDGET_TABS = {
     page.plain(16, 72, moneyText(school.money.running), 'heading', { color: school.money.running < 0 ? '#fca790' : '#ffffff' });
     const costs = school.runningCosts();
     const total = sumCauses(costs);
-    const daysLeft = school.phase === 'school' ? YEAR.days - school.day + (school.minute < TIME.dayEnd ? 1 : 0) : YEAR.days;
-    const after = school.money.running - total / YEAR.days * daysLeft;
+    const after = school.runningAtYearEnd();
     page.words(16, 94, 310, 'After ' + (school.phase === 'summer' ? 'next' : 'this') + ' year: about ' + moneyText(after) + (after < 0 ? '. That\'s not enough: cut costs.' : ' left, which goes back to the town.'),
       'small', { color: after < 0 ? '#fca790' : '#91db69' });
     page.text(16, 132, 'What a year costs', 'small', { color: THEME.color.title });
@@ -85,15 +84,21 @@ const BUDGET_TABS = {
         page.text(x, y + 8, 'What next year costs', 'small', { color: THEME.color.title });
         const costs = school.nextYearCosts();
         page.plain(x + width, y + 8, moneyText(sumCauses(costs)), 'small', { color: now < sumCauses(costs) ? '#fca790' : '#91db69' }).setOrigin(1, 0);
-        const extra = costs.filter((c) => c.text.includes('more') || c.text.includes('Raises'));
+        const extra = costs.filter((c) => /more|More|Raises/.test(c.text));
         y += 24;
         for (const c of extra) {
           page.plain(x, y, 'of that: ' + c.text, 'small', { color: THEME.color.dim });
           page.plain(x + width, y, moneyText(c.amount), 'small', { color: THEME.color.dim }).setOrigin(1, 0);
           y += 15;
         }
+        page.text(x, y + 4, 'Add a job next year', 'small', { color: THEME.color.title });
+        page.buttons(x, y + 21, width, ['maintenance', 'counselor', 'nurse', 'assistant', 'custodian'].map((role) => ({
+          label: ROLES[role].label.split(' ')[0], action: () => {
+            school.extraJobs = school.extraJobs.includes(role) ? school.extraJobs.filter((r) => r !== role) : school.extraJobs.concat(role);
+          }, opts: { picked: school.extraJobs.includes(role), locked: final },
+        })));
       } else {
-        const lacking = school.classroomsLacking(students);
+        const lacking = school.classroomsLacking(true);
         page.words(x, y + 8, width, lacking > 0 ? 'You will need about ' + counted(lacking, 'more classroom') + ' next year.' : 'There are enough classrooms for next year.', 'small', { color: THEME.color.dim });
       }
     });

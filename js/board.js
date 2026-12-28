@@ -39,7 +39,7 @@ Object.assign(SchoolScene.prototype, {
   boardReview() {
     const results = this.demands.map((d) => ({ text: demandText(d), met: this.demandState(d).met }));
     for (const r of results) {
-      this.rememberTown((r.met ? 'Kept: ' : 'Not done: ') + r.text, r.met ? DEMAND_RULES.met : DEMAND_RULES.failed, YEAR.days);
+      this.rememberTown((r.met ? 'Kept: ' : 'Not done: ') + r.text, r.met ? DEMAND_RULES.met : DEMAND_RULES.failed, DEMAND_RULES.days);
     }
     const overall = this.overallApproval();
     let verdict = 'fine';
@@ -48,6 +48,8 @@ Object.assign(SchoolScene.prototype, {
     } else if (this.warnedIn) {
       this.warnedIn = 0;
       verdict = 'saved';
+    } else if (overall < BOARD.warn && this.year === 1) {
+      verdict = 'hard';   // everyone gets a first year
     } else if (overall < BOARD.warn) {
       this.warnedIn = this.year;
       verdict = 'warned';
@@ -80,6 +82,7 @@ QUESTIONS.demands = {
 
 const VERDICTS = {
   fine: 'The board thanks you, and wishes you a good summer.',
+  hard: 'A hard first year. The board is patient, once: next year it will look more closely.',
   saved: 'The board is relieved: things got better. Its warning is taken back.',
   warned: 'The board warns you: approval is far too low. If it isn\'t at least ' + BOARD.enough + ' in a year, you will be let go.',
   fired: 'Approval is still too low. The board lets you go.',

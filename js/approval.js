@@ -84,7 +84,8 @@ Object.assign(SchoolScene.prototype, {
     add('Good grades', avg !== null && avg >= 84 ? 4 : 0);
     add('Bad grades', avg !== null && avg < 64 ? -5 : 0);
     add('Rushing to class', s.lateToday >= 2 ? -3 : 0);
-    add('A dirty school', -Math.max(0, this.averageDirt() - 25) / 5);
+    add('Nobody keeps order', Math.max(PROBLEM_RULES.disorder.most, this.disorder * PROBLEM_RULES.disorder.students));
+    add('A dirty school', -Math.max(0, this.averageDirt() - 25) / 7);
     add('Construction noise', average(rooms.map((r) => (this.noiseIn ? this.noiseIn(r) : 0))));
     add('A library', this.roomsFor('library').length > 0 ? 1.5 : 0);
     add('A counselor to talk to', this.hasRole('counselor') ? 2.5 : 0);
@@ -126,7 +127,8 @@ Object.assign(SchoolScene.prototype, {
       add('Had to move rooms', lessons.some((l) => l.movedFrom) ? -3 : 0);
       add('Pleasant rooms', average(lessons.map((l) => (this.rooms[l.room] ? this.roomQuality(this.rooms[l.room]) : 0))) * 0.8);
     }
-    add('A dirty school', -Math.max(0, this.averageDirt() - 25) / 6);
+    add('Problems nobody solves', Math.max(PROBLEM_RULES.disorder.most, this.disorder * PROBLEM_RULES.disorder.staff));
+    add('A dirty school', -Math.max(0, this.averageDirt() - 25) / 9);
     return causes;
   },
 
@@ -156,6 +158,8 @@ Object.assign(SchoolScene.prototype, {
       const each = this.approved.running / Math.max(1, this.students.length);
       add('Expensive for each student', -clamp((each - TAXES.perStudent) / 700, 0, 8));
     }
+    const portables = this.ownWings().filter((w) => w.kind === 'portable').length;
+    add('So many portable classrooms (' + portables + ')', Math.max(0, portables - WEAR.portablesFine) * WEAR.perPortable);
     for (const m of this.townMemories) {
       causes.push({ text: m.text, amount: m.amount });
     }

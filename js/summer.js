@@ -39,7 +39,7 @@ Object.assign(SchoolScene.prototype, {
       tasks.push({ text: 'Hire: ' + [...new Set(needs.map((n) => n.subject || ROLES[n.role].label.toLowerCase()))].join(', '),
         open: (ui) => ui.openWindow('plus', { tab: 'staff' }) });
     }
-    const lacking = this.classroomsLacking(this.students.length);
+    const lacking = this.classroomsLacking(false);
     if (lacking > 0) {
       tasks.push({ text: counted(lacking, 'classroom') + ' too few for ' + this.students.length + ' students', open: (ui) => ui.openPanel('build') });
     }

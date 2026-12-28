@@ -143,9 +143,10 @@ Object.assign(SchoolScene.prototype, {
     if (!wing || !wing.owned) {
       return [];
     }
+    const portable = wing.kind === 'portable' ? [{ text: 'Thin walls of a portable', amount: WEAR.portableQuality }] : [];
     return Object.keys(SYSTEMS).filter((key) => wing.broken[key] || wing.systems[key] < WEAR.worn).map((key) => ({
       text: (wing.broken[key] ? 'Broken ' : 'Worn ') + SYSTEMS[key].label.toLowerCase(), amount: wing.broken[key] ? WEAR.brokenQuality : WEAR.wornQuality,
-    }));
+    })).concat(portable);
   },
 });
 

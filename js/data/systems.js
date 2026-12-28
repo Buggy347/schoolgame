@@ -19,6 +19,7 @@ const WEAR = {
   ownRepairs: 0.5,     // ...and repairs cost this much
   repaired: 18,        // what a repair adds...
   repairedMost: 62,    // ...and how good it can get that way
-  portable: 1.5,       // portable classrooms wear faster
+  portable: 1.5,       // portable classrooms wear faster...
+  portableQuality: -1.5, portablesFine: 2, perPortable: -1.2,   // ...aren't nice, and the town minds more than two of them
   wornQuality: -0.6, brokenQuality: -2.5,
 };

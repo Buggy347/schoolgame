@@ -125,7 +125,7 @@ const PROBLEMS = {
   },
   flood: {
     label: 'Flooded toilets', icon: '≈', size: 'big', patience: 60, helper: 'maintenance', helperCost: 300,
-    weight: (school) => (school.roomsFor('toilets').length > 0 ? 0.35 + school.wearRisk('pipes') * 3 : 0),
+    weight: (school) => (school.roomsFor('toilets').length > 0 ? 0.12 + school.wearRisk('pipes') * 2.5 : 0),
     make: (school) => ({ at: school.spotIn('toilets') }),
     text: () => 'Water everywhere, and it keeps coming.',
     cause: () => 'Worn pipes flood more often. A maintenance worker can fix this alone.',
@@ -194,7 +194,7 @@ const PROBLEM_RULES = {
   reach: 1.7,                        // how close the principal has to be, in tiles
   officeTime: 1.5,                   // parents wait this much longer in a real office
   memory: 5,                         // school days these moods last
-  townMemory: 14,
-  ignoredStaff: -1.2,                // every ignored problem annoys the staff
+  townMemory: 9,
+  disorder: { fades: 0.85, students: -0.9, staff: -0.8, most: -11 },   // ignored problems add up: each costs this much mood, and a share fades every day
   promise: { days: 6, better: 2, kept: 1.5, broken: -4 },
 };

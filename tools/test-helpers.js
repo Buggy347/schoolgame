@@ -95,3 +95,123 @@ const T = {
   },
   look(x, y, zoom = 1) { T.s.setViewZoom(zoom); T.s.cameras.main.centerOn(x * 32, y * 32); },
 };
+
+// Whole careers, for the balance tests. T.career(kind, years) plays a kind of
+// principal and gives a report of every year.
+//   careful:  builds what's needed, asks for what can pass, keeps things repaired
+//   auto:     only autorespond and the suggested hires, sensible budgets
+//   careless: looks after nothing
+T.career = (kind, years = 10) => {
+  const s = T.s;
+  T.open();
+  s.setAuto(kind !== 'careless');
+  T.kinds = {};
+  const ignore = s.ignoreProblem;
+  s.ignoreProblem = function (p) { T.kinds[p.kind] = (T.kinds[p.kind] || 0) + 1; return ignore.call(this, p); };
+  const out = [];
+  if (kind === 'careless') {
+    T.choose = (q, options) => (q.kind === 'problem' ? options[options.length - 1] : null);
+  }
+  while (out.length < years && s.phase !== 'over') {
+    if (kind !== 'careless') {
+      T.until(() => s.day === 7);
+      T.ask(kind);
+    } else {
+      T.until(() => s.day === 7);
+      s.changeRequest('running', s.approved.running * 1.25);
+      s.changeRequest('construction', 400000);
+    }
+    const r = T.year(() => (kind === 'careless' ? null : T.summer(kind)));
+    r.rooms = s.roomsFor('classroom').length + ' rooms';
+    out.push(r);
+  }
+  return { years: out, ignored: T.kinds, built: T.built.join(' ') };
+};
+
+T.built = [];
+// The budget request: what's needed, and construction money if there's a good
+// chance for it.
+T.ask = (kind) => {
+  const s = T.s;
+  const lacking = s.classroomsLacking(true);
+  const wants = kind === 'careful' ? [300000, 250000, 200000, 150000, 120000, 100000] : [100000];
+  const enough = kind === 'careful' && lacking === 0 && s.money.construction > 300000;
+  for (const want of enough ? [100000, 60000, 0] : wants) {
+    s.changeRequest('construction', want);
+    if (votePoll(s.requestCauses('construction')).low >= 50) break;
+  }
+  if (kind !== 'careful') return;
+  if (!s.staff.some((p) => p.role === 'maintenance')) s.extraJobs = ['maintenance'];
+  // Running: what's needed, or as much of it as can pass (but never less than last time).
+  s.request.running = null;
+  let ask = s.requestNow('running');
+  for (let k = 0; k < 40 && ask - 5000 > s.approved.running && votePoll(s.requestCauses('running')).low < 49; k++) {
+    ask -= 5000;
+    s.changeRequest('running', ask);
+  }
+};
+T.summer = (kind) => {
+  const s = T.s;
+  if (kind === 'careful') {
+    // Worn systems: repair, or replace when there's money.
+    for (const w of s.wornSystems()) {
+      if (s.money.construction > s.systemCost(w.wing, w.key).price + 60000) s.planSystem(w.wing, w.key);
+      else if (s.money.running > 60000) s.repairSystem(w.wing, w.key);
+    }
+    let lacking = s.classroomsLacking(false);
+    const spend = () => s.money.construction - (s.draft ? s.aboutDraft().total : 0);
+    const seats = s.roomsFor('cafeteria').reduce((sum, r) => sum + r.seats.length, 0) * LUNCH_RULES.turns;
+    const wantsRoom = s.demands.find((d) => d.kind === 'room' && !s.demandState(d).met);
+    if ((lacking > 0 || seats < s.students.length) && spend() > 300000 && T.modules < 4) {
+      lacking -= T.module();
+    }
+    for (let k = 0; k < lacking && spend() > 40000 && T.portables < 6; k++) {
+      T.use('portable', 14 + (T.portables % 2) * 10, 1 + Math.floor(T.portables / 2) * 9);
+      T.portables++;
+      T.built.push(s.year + ':portable');
+    }
+    if (wantsRoom && lacking < 0 && spend() > 40000 && wantsRoom.args.use !== 'gym') {
+      const room = s.roomsFor('classroom')[0];
+      s.setRoomUse(room, wantsRoom.args.use);
+      s.placeChanges(s.furnishChanges(s.plannedRoomAt(room.tiles[0]), wantsRoom.args.use), {});
+      T.built.push(s.year + ':' + wantsRoom.args.use);
+    }
+    if (s.draft && !s.isDraftEmpty()) {
+      s.draft.big = spend() > 60000;
+      if (!s.startProject()) { T.built.push('NOT:' + s.whyNotStart()); s.dropDraft(); }
+    }
+    if (s.money.running > sumCauses(s.runningCosts()) + 35000 && !s.staff.some((p) => p.role === 'maintenance')) s.hire(s.applicants.find((a) => a.role === 'maintenance') || s.makeApplicant('maintenance'));
+  }
+  s.hireSuggested();
+};
+T.modules = 0;
+T.portables = 0;
+// More of the school to the west, two times (a room above and below a longer
+// hallway), then to the east (one above). Gives the classrooms added.
+T.module = () => {
+  const s = T.s;
+  const n = T.modules++;
+  T.built.push(s.year + ':module' + (n + 1));
+  if (n < 2) {
+    const left = 23 - 9 * (n + 1);
+    const wall = left + 9;
+    const bottom = n === 0 ? 50 : 46;
+    T.use('wing', left, 28, wall - 1, bottom);
+    T.use('wall', left + 1, 35, wall - 1, 35);
+    T.use('wall', left + 1, 39, wall - 1, 39);
+    if (n === 0) T.use('wall', wall, 46, wall, 50);
+    T.use('door', left + 4, 35);
+    T.use('door', left + 4, 39);
+    T.use('remove', wall, 36, wall, 38);
+    T.room(left + 4, 31, 'classroom');
+    T.room(left + 4, 42, n === 0 ? 'cafeteria' : 'classroom');
+    return n === 0 ? 1 : 2;
+  }
+  const wall = 55 + 9 * (n - 2);
+  T.use('wing', wall + 1, 28, wall + 9, 39);
+  T.use('wall', wall + 1, 35, wall + 8, 35);
+  T.use('door', wall + 4, 35);
+  T.use('remove', wall, 36, wall, 38);
+  T.room(wall + 4, 31, 'classroom');
+  return 1;
+};

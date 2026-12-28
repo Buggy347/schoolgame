@@ -9,7 +9,9 @@ const TAXES = { construction: 200000, perStudent: 12500 };   // what the town fi
 const COSTS = {
   power: 26,             // heating, light and water for one floor tile, a year
   food: 280,             // lunch for one student, a year
+  payBack: 0.05,         // the most debt to pay back in a year, as a share of the budget
   raise: 0.025,          // everyone's yearly raise
+  reserve: { base: 9000, tile: 6, wornTile: 14 },   // a year's emergencies and repairs, for each floor tile (more once it's worn)
   supplies: { none: 0, basic: 350, good: 650, rich: 1100 },   // class supplies for one student, a year
 };
 const SUPPLIES = {
@@ -28,6 +30,7 @@ Object.assign(SchoolScene.prototype, {
     this.request = { running: null, construction: null };   // null: not touched, see requestNow
     this.votesDone = 0;       // the year of the last vote
     this.lastAsked = 0;
+    this.extraJobs = [];      // jobs the player wants to add next year (keys of ROLES)
     this.voteResults = [];    // the newest first: { year, kind, asked, got, yes, passed }
     this.spentThisYear = {};
   },
@@ -77,10 +80,21 @@ Object.assign(SchoolScene.prototype, {
     this.toldBroke = this.money.running < 0;
   },
 
-  // How many teachers a school of this size needs.
-  teachersNeeded(students) {
-    const groups = 4 * Math.ceil(students / 4 / this.classSize);
-    return Math.ceil(groups * 4 / SCHEDULE_RULES.goodLoad);
+  // How many classes there are: now, or next year. (Every grade is split on
+  // its own: 25 freshmen are two classes.)
+  classesNeeded(next) {
+    const sizes = [9, 10, 11, 12].map((grade) => this.students.filter((s) => s.grade === grade).length);
+    if (next) {
+      const coming = this.forecast || { freshmen: Math.round(this.townKids), transfers: 0 };
+      sizes.pop();
+      sizes.unshift(coming.freshmen);
+      sizes.forEach((n, i) => { sizes[i] += coming.transfers / 4; });
+    }
+    return sizes.reduce((sum, n) => sum + Math.ceil(Math.round(n) / this.classSize), 0);
+  },
+  // How many teachers next year needs.
+  teachersNeeded() {
+    return Math.ceil(this.classesNeeded(true) * 4 / SCHEDULE_RULES.goodLoad);
   },
 
   // What next year will cost at the least: [{ text, amount }].
@@ -90,7 +104,7 @@ Object.assign(SchoolScene.prototype, {
     const salaries = this.staff.reduce((sum, p) => sum + this.salaryOf(p), 0);
     costs.push({ text: 'Raises for the staff', amount: salaries * COSTS.raise });
     const teachers = this.staff.filter((p) => p.role === 'teacher').length;
-    const more = Math.max(0, this.teachersNeeded(students) - teachers);
+    const more = Math.max(0, this.teachersNeeded() - teachers);
     if (more > 0) {
       costs.push({ text: counted(more, 'more teacher'), amount: more * ROLES.teacher.salary });
     }
@@ -100,7 +114,27 @@ Object.assign(SchoolScene.prototype, {
         costs.push({ text: counted(lacking, 'more ' + role), amount: lacking * ROLES[role].salary });
       }
     }
+    for (const role of this.extraJobs) {
+      costs.push({ text: 'One more ' + ROLES[role].label.toLowerCase(), amount: ROLES[role].salary });
+    }
+    costs.push({ text: 'More for repairs and emergencies', amount: this.yearlyReserve() });
+    const debt = -this.runningAtYearEnd();
+    if (debt > 0) {
+      // (A big one is paid back over some years.)
+      costs.push({ text: 'More to pay back debt (' + shortMoney(debt) + ')', amount: Math.min(debt, Math.max(15000, this.approved.running * COSTS.payBack)) });
+    }
     return costs;
+  },
+
+  // Money for what nobody can plan: breakdowns, plumbers, days off.
+  yearlyReserve() {
+    const r = COSTS.reserve;
+    return Math.round(this.ownWings().reduce((sum, w) => sum + this.wingTiles(w.id).length * (Math.min(...Object.values(w.systems)) < 60 ? r.wornTile : r.tile), r.base) / 1000) * 1000;
+  },
+  // What's left (or lacking) when this school year is over.
+  runningAtYearEnd() {
+    const days = this.phase === 'school' ? YEAR.days - this.day + 1 : YEAR.days;
+    return this.money.running - sumCauses(this.runningCosts()) / YEAR.days * days;
   },
 
   // ----- THE REQUEST -----
@@ -127,10 +161,10 @@ Object.assign(SchoolScene.prototype, {
     const growth = (next / Math.max(1, this.students.length) - 1) * 100;
     if (kind === 'running') {
       if (growth > 0) {
-        needs.push({ text: 'More students next year (' + next + ')', amount: growth * 0.4 });
+        needs.push({ text: 'More students next year (' + next + ')', amount: growth * 0.55 });
       }
     } else {
-      const lacking = this.classroomsLacking(next);
+      const lacking = this.classroomsLacking(true);
       if (lacking > 0) {
         needs.push({ text: counted(lacking, 'classroom') + ' too few next year', amount: 3 + lacking * 2 });
       }
@@ -152,9 +186,9 @@ Object.assign(SchoolScene.prototype, {
     return voteCauses(kind, this.requestNow(kind), this.approved[kind], this.voteInfo(kind));
   },
 
-  // Teaching rooms the school lacks for this many students.
-  classroomsLacking(students) {
-    const groups = 4 * Math.ceil(students / 4 / this.classSize);
+  // Teaching rooms the school lacks: now, or next year.
+  classroomsLacking(next) {
+    const groups = this.classesNeeded(next);
     const rooms = Object.values(this.rooms).filter((r) => r.works && !r.foreign && ROOM_TYPES[r.use].teaching).length;
     return Math.max(0, groups - rooms);
   },
@@ -163,6 +197,7 @@ Object.assign(SchoolScene.prototype, {
 
   townVote() {
     this.voted = {};
+    this.votedFor = this.studentsNextYear();
     this.lastAsked = 0;
     for (const kind of ['running', 'construction']) {
       const asked = this.requestNow(kind);
@@ -193,6 +228,7 @@ Object.assign(SchoolScene.prototype, {
       this.addNews(moneyText(left) + ' of running money went back to the town.', 'plain');
       this.rememberTown('Money given back', Math.min(3, left / 40000), 10);
     }
+    this.extraJobs = [];
     this.approved = Object.assign({}, this.voted || this.approved);
     this.voted = null;
     this.money.running = this.approved.running + Math.min(0, left);   // debts stay
@@ -244,4 +280,4 @@ QUESTIONS.vote = {
   },
 };
 
-SAVED.push('approved', 'policy', 'request', 'votesDone', 'lastAsked', 'voteResults', 'voted', 'requestFinal', 'toldBroke');
+SAVED.push('extraJobs', 'approved', 'policy', 'request', 'votesDone', 'lastAsked', 'voteResults', 'voted', 'votedFor', 'requestFinal', 'toldBroke');

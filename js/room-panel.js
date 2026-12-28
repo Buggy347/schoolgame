@@ -26,6 +26,9 @@ PANELS.room = {
     if (room.use) {
       put(ROOM_TYPES[room.use].text, { color: THEME.color.dim });
       if (room.works) {
+        if (!room.planned && !planning && !school.isRoomClosed(room) && !school.canReachRoom(room)) {
+          put('But nobody can walk here: it needs a door, or a way to the hallway.', { color: '#fca790' });
+        }
         put(room.planned ? 'Will work' : school.isRoomClosed(room) ? 'Closed' : 'Works', { color: room.planned ? '#8fd3ff' : school.isRoomClosed(room) ? '#f79617' : '#91db69' });
       } else {
         put('Needs: ' + room.missing.join(', '), { color: '#fca790' });

@@ -15,7 +15,7 @@ const SURPRISES = {
     ],
   },
   wiring: {
-    label: 'Dangerous wiring', icon: '⚡', text: 'The wires behind this wall are sixty years old, and warm.',
+    label: 'Dangerous wiring', icon: '↯', text: 'The wires behind this wall are sixty years old, and warm.',
     options: [
       { label: 'Replace them properly', cost: 6500, days: 1 },
       { label: 'Tape them up', cost: 600, days: 0, wear: { wiring: -25 } },

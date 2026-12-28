@@ -11,7 +11,7 @@ const DEMANDS = {
   scores: {
     weight: 3,
     text: (a) => 'Test scores of ' + a.goal + ' or more',
-    make: (school) => ({ goal: Math.round(clamp((school.scores[0] ? school.scores[0].average : 70) + 1.5, 70, 88)) }),
+    make: (school) => ({ goal: Math.round(clamp((school.scores[0] ? school.scores[0].average : 70) + 1, 68, 82)) }),
     check: (school, a) => {
       const now = school.scores[0] && school.scores[0].year === school.year ? school.scores[0].average : null;
       return { met: now !== null && Math.round(now) >= a.goal, text: now === null ? 'The tests are on day ' + TESTS.day + '.' : 'They were ' + now.toFixed(1) + '.' };
@@ -25,7 +25,7 @@ const DEMANDS = {
         return null;
       }
       const subject = CORE_SUBJECTS.slice().sort((a, b) => school.scores[0][a] - school.scores[0][b])[0];
-      return { subject: subject, goal: Math.round(clamp(school.scores[0][subject] + 2, 65, 86)) };
+      return { subject: subject, goal: Math.round(clamp(school.scores[0][subject] + 1.5, 65, 82)) };
     },
     check: (school, a) => {
       const now = school.scores[0] && school.scores[0].year === school.year ? school.scores[0][a.subject] : null;
@@ -34,11 +34,12 @@ const DEMANDS = {
   },
   taxes: {
     weight: 2,
-    text: () => 'Keep taxes down: ask at most 3% more than last year',
-    make: (school) => (school.year > 1 ? { total: school.approved.running + school.approved.construction } : null),
+    text: () => 'Keep taxes down: ask at most 3% more for each student',
+    make: (school) => (school.year > 1 ? { total: school.approved.running + school.approved.construction, students: school.students.length } : null),
     check: (school, a) => {
       const asked = school.votesDone === school.year ? school.lastAsked : school.requestNow('running') + school.requestNow('construction');
-      return { met: asked <= a.total * 1.03, text: 'Asked: ' + moneyText(asked) + ', at most ' + moneyText(a.total * 1.03) + '.' };
+      const most = a.total * 1.03 * Math.max(1, (school.votesDone === school.year && school.votedFor ? school.votedFor : school.studentsNextYear()) / Math.max(1, a.students));
+      return { met: asked <= most, text: 'Asked: ' + moneyText(asked) + ', at most ' + moneyText(most) + '.' };
     },
   },
   room: {
@@ -74,9 +75,9 @@ const DEMANDS = {
   },
   happy: {
     weight: 1,
-    text: () => 'Student approval of 60 or more',
-    make: () => ({}),
-    check: (school) => ({ met: school.approval.students >= 60, text: 'Now: ' + Math.round(school.approval.students) + '.' }),
+    text: (a) => 'Student approval of ' + a.goal + ' or more',
+    make: (school) => ({ goal: Math.round(clamp(school.approval.students + 4, 50, 65)) }),
+    check: (school, a) => ({ met: school.approval.students >= a.goal, text: 'Now: ' + Math.round(school.approval.students) + '.' }),
   },
   classes: {
     weight: 1,
@@ -88,7 +89,7 @@ const DEMANDS = {
     },
   },
 };
-const DEMAND_RULES = { met: 6, failed: -7, perYear: [1, 2, 2, 3] };   // perYear: how many in year 1, 2, 3 and after
+const DEMAND_RULES = { met: 6, failed: -5, days: 14, perYear: [1, 2, 2, 3] };   // points, and for how many school days;   // perYear: how many in year 1, 2, 3 and after
 
 function demandText(d) {
   return DEMANDS[d.kind].text(d.args);

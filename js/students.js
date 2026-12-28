@@ -191,10 +191,10 @@ Object.assign(SchoolScene.prototype, {
   },
 
   goToLunch(s) {
-    const rooms = this.roomsFor('cafeteria');
+    const rooms = this.roomsFor('cafeteria').filter((r) => this.canReachRoom(r));
     if (rooms.length === 0) {
       s.ate = false;
-      s.noLunch = 'No cafeteria';
+      s.noLunch = 'No cafeteria to go to';
       this.walkToHall(s);
       return;
     }
