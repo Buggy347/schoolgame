@@ -1,9 +1,11 @@
 // build.js - part of the school game (index.html lists every file).
-//  Building: the picked tool (TOOLS in data/buildings.js), dragging a line or
-//  a box, and placing or removing things. It works while paused too. (Methods
-//  of the school scene.)
+//  The build tools (TOOLS in data/buildings.js): picking one, dragging a line
+//  or a box, and what that would change. Before opening day the change happens
+//  at once; afterwards it goes into a plan for the crews (see plans.js).
+//  (Methods of the school scene.)
 
 const PREVIEW_COLORS = { good: 0x8fd3ff, bad: 0xe83b3b };
+const PORTABLE = { width: 9, height: 8 };   // a portable classroom, walls included
 
 Object.assign(SchoolScene.prototype, {
 
@@ -11,6 +13,8 @@ Object.assign(SchoolScene.prototype, {
     this.tool = null;   // the picked tool: a key of TOOLS, or null
     this.drag = null;   // the tile a drag started on: { x, y }, or null
     this.buildPreview = this.add.graphics().setDepth(7);
+    this.priceTag = uiText(this, 0, 0, '', 'panelTitle', { backgroundColor: '#2e222fe6', padding: { x: 6, y: 3 } })
+      .setDepth(8).setOrigin(0, 1).setVisible(false);
   },
 
   // Pick a tool, or put it away (null). Picking the same one again does too.
@@ -19,36 +23,67 @@ Object.assign(SchoolScene.prototype, {
     this.drag = null;
   },
 
+  // ----- WHAT THE PLAYER SEES -----
+  // The tile as it will be: with the plan being drawn, if there is one.
+
+  seen(i, key) {
+    const planned = this.plannedChange ? this.plannedChange(i) : null;
+    return planned && key in planned ? planned[key] : this[TILE_LAYERS[key]][i];
+  },
+  seenBuilding(i) {
+    return this.seen(i, 'building');
+  },
+
   // Every frame, with a tool picked: show what it would do, and do it once
   // the mouse button is let go (wherever the mouse is by then).
   updateBuilding() {
     this.buildPreview.clear();
+    this.priceTag.setVisible(false);
     if (!this.tool) {
       return;
     }
     const pointer = this.input.activePointer;
-    const tiles = this.toolTiles(this.tileUnderPointer(pointer));
+    const end = this.tileUnderPointer(pointer);
+    const tiles = this.toolTiles(end);
+    const result = this.toolChanges(this.tool, tiles);
     if (this.drag && !pointer.leftButtonDown()) {
       this.drag = null;
-      this.useTool(tiles);
+      this.useTool(result);
       return;
     }
-    const removing = !TOOLS[this.tool].build;
-    for (const t of tiles) {
-      const good = this.canUseTool(t.x, t.y);
-      const color = good && !removing ? PREVIEW_COLORS.good : PREVIEW_COLORS.bad;
-      this.buildPreview.fillStyle(color, good ? 0.5 : 0.2)
-        .fillRect(t.x * TILE_SIZE + 1, t.y * TILE_SIZE + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+    const price = this.changesPrice(result.changes) + (result.extra || 0);
+    const planning = this.phase === 'planning';
+    const refund = planning && result.removes;
+    const tooMuch = !refund && !this.canAfford('construction', price);
+    const good = new Set(result.changes.map(([i]) => i));
+    for (const i of tiles) {
+      const fine = good.has(i) && !tooMuch;
+      this.buildPreview.fillStyle(fine && !result.removes ? PREVIEW_COLORS.good : PREVIEW_COLORS.bad, good.has(i) ? 0.45 : 0.15)
+        .fillRect(this.tileX(i) * TILE_SIZE + 1, this.tileY(i) * TILE_SIZE + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+    }
+    const why = result.why || (tooMuch ? 'Too expensive: ' + moneyText(price) : '');
+    if (why || result.changes.length > 0) {
+      this.priceTag.setText(why || (refund ? 'Money back' : moneyText(price)))
+        .setColor(why ? '#fca790' : THEME.color.title)
+        .setScale(1 / this.viewZoom())
+        .setPosition(end.x * TILE_SIZE + TILE_SIZE + 4, end.y * TILE_SIZE)
+        .setVisible(true);
     }
   },
 
   // The tiles the tool covers, from where the drag started to "end" (only
-  // "end" while nothing is dragged).
+  // "end" while nothing is dragged), as tile numbers.
   toolTiles(end) {
     const start = this.drag || end;
+    const shape = TOOLS[this.tool].shape;
+    if (shape === 'stamp') {
+      const x = clamp(end.x - 4, 0, MAP_WIDTH - PORTABLE.width);
+      const y = clamp(end.y - 4, 0, MAP_HEIGHT - PORTABLE.height);
+      return this.boxTiles(x, y, x + PORTABLE.width - 1, y + PORTABLE.height - 1);
+    }
     let toX = end.x;
     let toY = end.y;
-    if (TOOLS[this.tool].shape === 'line') {
+    if (shape === 'line') {
       // Straight across or straight down, whichever the mouse moved further.
       if (Math.abs(end.x - start.x) >= Math.abs(end.y - start.y)) {
         toY = start.y;
@@ -56,44 +91,198 @@ Object.assign(SchoolScene.prototype, {
         toX = start.x;
       }
     }
-    const tiles = [];
-    for (let y = Math.min(start.y, toY); y <= Math.max(start.y, toY); y++) {
-      for (let x = Math.min(start.x, toX); x <= Math.max(start.x, toX); x++) {
-        tiles.push({ x: x, y: y });
+    return this.boxTiles(start.x, start.y, toX, toY);
+  },
+
+  // What a tool would do to these tiles: { changes: [[tile, change]...],
+  // why: a text when it can't be done, removes: true for the Remove tool,
+  // extra: a price on top }.
+  toolChanges(name, tiles) {
+    const tool = TOOLS[name];
+    if (tiles.some((i) => this.isForeign(i))) {
+      return { changes: [], why: 'This building isn\'t yours' };
+    }
+    if (tiles.some((i) => this.isBusyTile && this.isBusyTile(i))) {
+      return { changes: [], why: 'Another project is working here' };
+    }
+    if (tool.act === 'wing') {
+      return this.wingChanges(tiles);
+    }
+    if (tool.act === 'portable') {
+      return this.portableChanges(tiles);
+    }
+    if (tool.act === 'remove') {
+      return this.removeChanges(tiles);
+    }
+    if (tool.act === 'tempwall') {
+      return this.tempWallChanges ? this.tempWallChanges(tiles) : { changes: [], why: 'Only for work after opening day' };
+    }
+    const changes = [];
+    for (const i of tiles) {
+      const change = tool.cover ? this.coverChange(i, tool.cover) : this.placeChange(i, tool.build);
+      if (change) {
+        changes.push([i, change]);
       }
     }
-    return tiles;
+    return { changes: changes, why: changes.length === 0 ? this.whyNot(tiles[0], tool) : '' };
   },
 
-  // Would the picked tool change this tile?
-  canUseTool(x, y) {
-    const now = this.buildingAt(x, y);
-    const kind = TOOLS[this.tool].build;
-    if (!kind) {
-      return now !== null;   // removing: there must be something
+  whyNot(i, tool) {
+    if (this.isSchoolPath(this.tileX(i), this.tileY(i))) {
+      return 'The school path stays free';
     }
-    if (this.isSchoolPath(x, y)) {
-      return false;
+    if (tool.cover || !BUILDINGS[tool.build].wall) {
+      return this.seen(i, 'floor') ? 'Something is in the way' : 'Needs a floor: build a wing first';
     }
-    if (now !== null && !(BUILDINGS[kind].replaces || []).includes(now)) {
-      return false;
+    return '';
+  },
+
+  coverChange(i, cover) {
+    const wall = this.seenBuilding(i) !== null && BUILDINGS[this.seenBuilding(i)].wall && this.seenBuilding(i) !== 'door';
+    return this.seen(i, 'floor') && !wall && (this.seen(i, 'cover') || 'vinyl') !== cover ? { cover: cover } : null;
+  },
+
+  // Put a building on a tile: null if that's not possible.
+  placeChange(i, kind) {
+    const now = this.seenBuilding(i);
+    const b = BUILDINGS[kind];
+    if (now === kind || this.isSchoolPath(this.tileX(i), this.tileY(i))) {
+      return null;
+    }
+    // Walls, windows and doors take each other's place. Nothing else does.
+    if (now !== null && !(b.wall && BUILDINGS[now].wall)) {
+      return null;
+    }
+    if (!b.wall && !this.seen(i, 'floor')) {
+      return null;
     }
     // Not on top of someone, unless they can walk through it.
-    return BUILDINGS[kind].walk || !this.isSomeoneAt(x, y);
+    if (this.phase === 'planning' && !b.walk && this.isSomeoneAt(this.tileX(i), this.tileY(i))) {
+      return null;
+    }
+    return { building: kind };
   },
 
-  // Place (or remove) on every one of these tiles where it's possible.
-  useTool(tiles) {
-    const kind = TOOLS[this.tool].build || null;
-    const changing = tiles.filter((t) => this.canUseTool(t.x, t.y));
-    if (changing.length === 0) {
-      return;
+  // A new wing: a slab under the whole box, and walls on its outline. Where
+  // there's a floor already, everything stays as it is.
+  wingChanges(tiles) {
+    const xs = tiles.map((i) => this.tileX(i));
+    const ys = tiles.map((i) => this.tileY(i));
+    const left = Math.min(...xs);
+    const right = Math.max(...xs);
+    const top = Math.min(...ys);
+    const bottom = Math.max(...ys);
+    if (right - left + 1 < MIN_WING || bottom - top + 1 < MIN_WING) {
+      return { changes: [], why: 'At least ' + MIN_WING + ' × ' + MIN_WING + ' tiles' };
     }
-    for (const t of changing) {
-      this.buildings[this.tileIndex(t.x, t.y)] = kind;
+    if (tiles.some((i) => this.isSchoolPath(this.tileX(i), this.tileY(i)))) {
+      return { changes: [], why: 'The school path stays free' };
     }
-    this.mapVersion++;
-    this.drawMap();
+    const changes = [];
+    for (const i of tiles) {
+      if (this.seen(i, 'floor')) {
+        continue;
+      }
+      const x = this.tileX(i);
+      const y = this.tileY(i);
+      const change = { floor: -1 };   // (-1: the wing gets its number when it's placed)
+      if (x === left || x === right || y === top || y === bottom) {
+        if (this.phase === 'planning' && this.isSomeoneAt(x, y)) {
+          return { changes: [], why: 'Someone is standing in the way' };
+        }
+        change.building = 'wall';
+      }
+      changes.push([i, change]);
+    }
+    return { changes: this.withWing(changes, 'new'), why: changes.length === 0 ? 'There is a floor here already' : '' };
+  },
+
+  // Give new slabs their wing: the one next to them if it's from the same
+  // year (it was built together), or a new number.
+  withWing(changes, kind) {
+    let wingId = 0;
+    if (kind !== 'portable') {
+      for (const [i] of changes) {
+        const near = this.around4(i).map((n) => this.floors[n]).find((id) => id && this.wings[id].kind === kind &&
+          this.wings[id].built === this.year);
+        if (near) {
+          wingId = near;
+          break;
+        }
+      }
+    }
+    wingId = wingId || this.nextWingId;
+    changes.forEach(([, c]) => {
+      if (c.floor === -1) {
+        c.floor = wingId;
+        c.wingKind = kind;
+      }
+    });
+    return changes;
+  },
+
+  // A ready-made classroom, with a door at the bottom.
+  portableChanges(tiles) {
+    if (tiles.some((i) => this.seen(i, 'floor') || this.seenBuilding(i) || this.isSchoolPath(this.tileX(i), this.tileY(i)) ||
+        this.isSomeoneAt(this.tileX(i), this.tileY(i)))) {
+      return { changes: [], why: 'Needs 9 × 8 tiles of open grass' };
+    }
+    const left = this.tileX(tiles[0]);
+    const top = this.tileY(tiles[0]);
+    const right = left + PORTABLE.width - 1;
+    const bottom = top + PORTABLE.height - 1;
+    const door = this.tileIndex(left + 4, bottom);
+    const inside = tiles.filter((i) => this.tileX(i) > left && this.tileX(i) < right && this.tileY(i) > top && this.tileY(i) < bottom);
+    const layout = this.furnishLayout(inside, [door], 'classroom');
+    const changes = tiles.map((i) => {
+      const isInside = inside.includes(i);
+      const change = { floor: -1, prefab: true, building: i === door ? 'door' : isInside ? layout.get(i) || null : 'wall' };
+      if (isInside) {
+        change.use = 'classroom';
+      }
+      if (!isInside && this.tileY(i) === top && [2, 6].includes(this.tileX(i) - left)) {
+        change.building = 'window';
+      }
+      return [i, change];
+    });
+    return { changes: this.withWing(changes, 'portable'), extra: PRICES.portable };
+  },
+
+  // Remove: first what stands there; if nothing does, the floor itself.
+  removeChanges(tiles) {
+    const standing = tiles.filter((i) => this.seenBuilding(i));
+    if (standing.length > 0) {
+      return { changes: standing.map((i) => [i, { building: null }]), removes: true };
+    }
+    const floor = tiles.filter((i) => this.seen(i, 'floor') && !this.isSomeoneAt(this.tileX(i), this.tileY(i)));
+    return { changes: floor.map((i) => [i, { floor: 0 }]), removes: true };
+  },
+
+  // Do it. While planning: at once. Afterwards: into the plan.
+  useTool(result) {
+    if (result.changes.length === 0) {
+      if (result.why) {
+        this.note(result.why);
+      }
+      return false;
+    }
+    return this.placeChanges(result.changes, result);
+  },
+
+  // The one door every player's change goes through. opts: extra (a price on
+  // top), removes. Returns true if it was done.
+  placeChanges(changes, opts = {}) {
+    if (this.phase !== 'planning') {
+      return this.addToPlan(changes, opts);
+    }
+    if (!opts.removes && !this.canAfford('construction', this.changesPrice(changes))) {
+      this.note('Too expensive');
+      return false;
+    }
+    this.makeWings(changes);
+    this.applyChanges(changes);
+    this.updatePlanningMoney();
     playSound(this, 'click');
+    return true;
   },
 });

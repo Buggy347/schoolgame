@@ -1,35 +1,49 @@
 // top-bar.js - part of the school game (index.html lists every file).
-//  The bar at the top: the Menu button, the speed buttons, the day and time,
-//  and how the students are doing. Under it: what's wrong, and short notes.
-//  (Methods of the UI scene.)
+//  The bar at the top: the Menu button, the speed buttons, the date and time,
+//  the money, and how happy everyone is. Under it: short notes. (Methods of
+//  the UI scene.)
 
-const TOP_BAR = { height: 40, noteTime: 3000 };   // noteTime: how long a note shows, in ms
+const TOP_BAR = { height: 36, noteTime: 3500 };   // noteTime: how long a note shows, in ms
 
 Object.assign(UIScene.prototype, {
 
   makeTopBar() {
     // (Clickable, so a click on the bar doesn't reach the map.)
-    this.add.rectangle(0, 0, VIEW_WIDTH, TOP_BAR.height, THEME.color.panel, 0.9).setOrigin(0, 0).setInteractive();
+    this.add.rectangle(0, 0, VIEW_WIDTH, TOP_BAR.height, THEME.color.panel, 0.92).setOrigin(0, 0).setInteractive();
 
     // The Menu button does the same as Esc. (In fullscreen the browser uses
     // Esc itself, to leave fullscreen.)
-    let x = 8;
-    const menu = uiButton(this, x, 7, 'Menu', () => this.openMenu());
-    x += menu.width + 14;
-
+    const small = { size: 'small', pad: { x: 6, y: 4 } };
+    let x = 6;
+    const menu = uiButton(this, x, 6, 'Menu', () => this.openMenu(), small);
+    x += menu.width + 8;
     this.speedButtons = GAME_SPEEDS.map((choice) => {
-      const button = uiButton(this, x, 7, choice.label, () => this.school.setSpeed(choice.speed));
-      x += button.width + THEME.gap;
+      const button = uiButton(this, x, 6, choice.label, () => this.school.setSpeed(choice.speed), small);
+      x += button.width + 3;
       return { button: button, speed: choice.speed };
     });
 
     const middle = TOP_BAR.height / 2;
-    this.clockLabel = uiText(this, x + 12, middle, '', 'heading').setOrigin(0, 0.5);
-    this.studentLabel = uiText(this, VIEW_WIDTH - 12, middle, '', 'body').setOrigin(1, 0.5);
+    this.clockLabel = uiText(this, x + 8, middle, '', 'panelTitle', { color: THEME.color.text }).setOrigin(0, 0.5);
 
-    const onMap = { backgroundColor: '#2e222fe6', padding: { x: 10, y: 5 } };
-    this.troubleLabel = uiText(this, VIEW_WIDTH - 8, TOP_BAR.height + 8, '', 'panelTitle', onMap).setOrigin(1, 0);
-    this.noteLabel = uiText(this, VIEW_WIDTH / 2, TOP_BAR.height + 60, '', 'body', onMap).setOrigin(0.5, 0).setVisible(false);
+    // The money: building and running the school. A click opens the budget.
+    this.moneyLabel = uiText(this, VIEW_WIDTH - 178, middle, '', 'panelTitle', { plain: true }).setOrigin(1, 0.5)
+      .setInteractive({ useHandCursor: true });
+    this.moneyLabel.on('pointerdown', () => WINDOWS.budget && this.toggleWindow('budget'));
+
+    // The three groups: a letter and a bar each. A click tells why.
+    this.approvalBars = [['students', 'Students'], ['staff', 'Staff'], ['town', 'Town']].map(([key, label], n) => {
+      const left = VIEW_WIDTH - 170 + n * 57;
+      const name = uiText(this, left, 3, label, 'small');
+      const back = this.add.rectangle(left, 21, 50, 8, 0x3e3546).setOrigin(0, 0);
+      const bar = this.add.rectangle(left, 21, 50, 8, 0x1ebc73).setOrigin(0, 0);
+      const spot = this.add.rectangle(left, 0, 54, TOP_BAR.height, 0xffffff, 0.001).setOrigin(0, 0).setInteractive({ useHandCursor: true });
+      spot.on('pointerdown', () => WINDOWS.approval && this.toggleWindow('approval', { group: key }));
+      return { key: key, parts: [name, back, bar, spot], bar: bar };
+    });
+
+    const onMap = { backgroundColor: '#2e222fe6', padding: { x: 10, y: 5 }, align: 'center' };
+    this.noteLabel = uiText(this, VIEW_WIDTH / 2, TOP_BAR.height + 40, '', 'body', onMap).setOrigin(0.5, 0).setVisible(false).setDepth(200);
   },
 
   // Every frame. (The texts and buttons only redraw when something changed.)
@@ -38,15 +52,25 @@ Object.assign(UIScene.prototype, {
     for (const b of this.speedButtons) {
       paintButton(b.button, b.speed === school.speed ? 'picked' : 'normal');
     }
-    this.clockLabel.setText('Day ' + school.day + ' · ' + clockText(school.minute));
-    this.studentLabel.setText(school.studentSummary());
-    const trouble = school.studentTrouble();
-    this.troubleLabel.setText(trouble).setVisible(trouble !== '');
+    const planning = school.phase === 'planning';
+    this.clockLabel.setText(planning ? 'Planning' : school.dateText() + ' · ' + clockText(school.minute));
+    this.moneyLabel.setText(planning ? 'Construction fund ' + moneyText(school.money.construction)
+      : 'Building ' + shortMoney(school.money.construction) + '  Running ' + shortMoney(school.money.running));
+    this.moneyLabel.setColor(school.money.construction < 0 || school.money.running < 0 ? '#fca790' : THEME.color.title);
+    const shown = !planning && !!school.approval;
+    this.moneyLabel.setX(shown ? VIEW_WIDTH - 178 : VIEW_WIDTH - 10);
+    for (const a of this.approvalBars) {
+      a.parts.forEach((p) => p.setVisible(shown));
+      if (shown) {
+        const value = school.approval[a.key];
+        a.bar.setSize(Math.max(1, value / 2), 8).setFillStyle(barColor(value));
+      }
+    }
   },
 
   // A short message in the middle, gone after a few seconds.
   showNote(text) {
-    this.noteLabel.setText(text).setVisible(true);
+    this.noteLabel.setText(shortMessage(text)).setVisible(true);
     if (this.noteTimer) {
       this.noteTimer.remove();
     }

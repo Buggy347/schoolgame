@@ -1,0 +1,169 @@
+// building-art.js - part of the school game (index.html lists every file).
+//  How each building looks: a function that draws it with the pen "g", with
+//  the tile's top-left corner at (x, y). "near(dx, dy)" tells what stands on a
+//  neighbouring tile. (The colours are from the Resurrect 64 palette.)
+
+// A box: r(g, color, x, y, width, height).
+const artBox = (g, color, x, y, w, h) => g.fillStyle(color).fillRect(x, y, w, h);
+// A chair for someone sitting on the lower half of the tile.
+const artChair = (g, x, y) => artBox(g, 0x484a77, x + 9, y + 18, 14, 12);
+
+const BUILDING_ART = {
+  // A wall: light on top, with a dark edge on the sides where the wall ends.
+  wall(g, x, y, near, top = 0xc7dcd0, edge = 0x625565) {
+    const joins = (dx, dy) => near(dx, dy) !== null && near(dx, dy) !== undefined && BUILDINGS[near(dx, dy)].wall === true;
+    const T = TILE_SIZE;
+    artBox(g, top, x, y, T, T);
+    if (!joins(0, -1)) artBox(g, edge, x, y, T, 3);
+    if (!joins(0, 1)) artBox(g, edge, x, y + T - 3, T, 3);
+    if (!joins(-1, 0)) artBox(g, edge, x, y, 3, T);
+    if (!joins(1, 0)) artBox(g, edge, x + T - 3, y, 3, T);
+  },
+  // Does the wall here run up and down?
+  upright(near) {
+    const isWall = (k) => k !== null && k !== undefined && BUILDINGS[k].wall === true;
+    return (isWall(near(0, -1)) || isWall(near(0, 1))) && !(isWall(near(-1, 0)) || isWall(near(1, 0)));
+  },
+  window(g, x, y, near) {
+    BUILDING_ART.wall(g, x, y, near);
+    if (BUILDING_ART.upright(near)) {
+      artBox(g, 0x4d65b4, x + 9, y + 3, 14, 26);
+      artBox(g, 0x8fd3ff, x + 11, y + 5, 10, 22);
+    } else {
+      artBox(g, 0x4d65b4, x + 3, y + 9, 26, 14);
+      artBox(g, 0x8fd3ff, x + 5, y + 11, 22, 10);
+    }
+  },
+  // A door: a wooden panel across the opening. It turns to follow the walls.
+  door(g, x, y, near) {
+    const T = TILE_SIZE;
+    artBox(g, 0xab947a, x, y, T, T);
+    if (BUILDING_ART.upright(near)) {
+      artBox(g, 0x9e4539, x + 11, y, 10, T);
+      artBox(g, 0xf9c22b, x + 14, y + T - 9, 4, 4);   // the handle
+    } else {
+      artBox(g, 0x9e4539, x, y + 11, T, 10);
+      artBox(g, 0xf9c22b, x + T - 9, y + 14, 4, 4);
+    }
+  },
+  // Plastic sheets in a frame, with a warning stripe.
+  tempwall(g, x, y) {
+    artBox(g, 0xc7dcd0, x + 1, y + 1, 30, 30);
+    for (let k = 0; k < 4; k++) {
+      artBox(g, k % 2 ? 0x2e222f : 0xf79617, x + 1, y + 1 + k * 8, 30, 6);
+    }
+  },
+  desk(g, x, y) {
+    artChair(g, x, y);
+    artBox(g, 0x9e4539, x + 3, y + 3, 26, 13);
+    artBox(g, 0xe6904e, x + 3, y + 3, 26, 11);
+    artBox(g, 0xffffff, x + 12, y + 5, 8, 7);        // a sheet of paper
+  },
+  labbench(g, x, y) {
+    artChair(g, x, y);
+    artBox(g, 0x2e222f, x + 1, y + 2, 30, 15);
+    artBox(g, 0x625565, x + 1, y + 2, 30, 12);
+    artBox(g, 0x30e1b9, x + 6, y + 4, 5, 8);         // a flask
+    artBox(g, 0xa884f3, x + 20, y + 5, 5, 6);
+  },
+  easel(g, x, y) {
+    artBox(g, 0x9e4539, x + 6, y + 2, 20, 16);
+    artBox(g, 0xffffff, x + 8, y + 3, 16, 12);
+    artBox(g, 0xe83b3b, x + 10, y + 5, 5, 4);
+    artBox(g, 0x4d9be6, x + 16, y + 8, 6, 5);
+    artChair(g, x, y);
+  },
+  computer(g, x, y) {
+    artChair(g, x, y);
+    artBox(g, 0x7f708a, x + 2, y + 3, 28, 13);
+    artBox(g, 0x2e222f, x + 9, y + 2, 14, 9);
+    artBox(g, 0x4d9be6, x + 10, y + 3, 12, 7);
+  },
+  workbench(g, x, y) {
+    artChair(g, x, y);
+    artBox(g, 0x6e2727, x + 1, y + 2, 30, 15);
+    artBox(g, 0xab947a, x + 1, y + 2, 30, 12);
+    artBox(g, 0x9babb2, x + 5, y + 6, 10, 4);        // a saw
+    artBox(g, 0xe83b3b, x + 21, y + 4, 5, 8);        // a vise
+  },
+  instrument(g, x, y) {
+    artChair(g, x, y);
+    artBox(g, 0x2e222f, x + 8, y + 3, 16, 3);        // a music stand
+    artBox(g, 0xffffff, x + 9, y + 5, 14, 8);
+    artBox(g, 0xf9c22b, x + 13, y + 14, 6, 4);
+  },
+  table(g, x, y) {
+    artChair(g, x, y);
+    artBox(g, 0x165a4c, x, y + 3, 32, 13);
+    artBox(g, 0x239063, x, y + 3, 32, 11);
+  },
+  teacherdesk(g, x, y) {
+    artBox(g, 0x45293f, x + 9, y + 18, 14, 12);
+    artBox(g, 0x6e2727, x + 1, y + 1, 30, 17);
+    artBox(g, 0xcd683d, x + 1, y + 1, 30, 14);
+    artBox(g, 0x2e222f, x + 5, y + 4, 9, 7);
+    artBox(g, 0x1ebc73, x + 21, y + 4, 5, 5);
+  },
+  board(g, x, y) {
+    artBox(g, 0x625565, x + 1, y + 1, 30, 12);
+    artBox(g, 0xffffff, x + 3, y + 2, 26, 8);
+    artBox(g, 0x4d9be6, x + 6, y + 4, 12, 2);
+    artBox(g, 0xe83b3b, x + 6, y + 7, 7, 1);
+  },
+  counter(g, x, y) {
+    artBox(g, 0x625565, x, y + 2, 32, 18);
+    artBox(g, 0xc7dcd0, x, y + 2, 32, 14);
+    artBox(g, 0xf79617, x + 4, y + 5, 9, 7);
+    artBox(g, 0x1ebc73, x + 18, y + 5, 9, 7);
+  },
+  sofa(g, x, y) {
+    artBox(g, 0x165a4c, x + 1, y + 4, 30, 24);
+    artBox(g, 0x0eaf9b, x + 5, y + 11, 22, 15);
+  },
+  chair(g, x, y) {
+    artBox(g, 0x2e222f, x + 8, y + 7, 16, 18);
+    artBox(g, 0x4d65b4, x + 9, y + 11, 14, 13);
+  },
+  cot(g, x, y) {
+    artBox(g, 0x9babb2, x + 5, y + 1, 22, 30);
+    artBox(g, 0xffffff, x + 7, y + 3, 18, 26);
+    artBox(g, 0x8fd3ff, x + 7, y + 14, 18, 15);
+  },
+  stall(g, x, y) {
+    artBox(g, 0x625565, x, y, 3, 32);
+    artBox(g, 0x625565, x + 29, y, 3, 32);
+    artBox(g, 0xffffff, x + 9, y + 3, 14, 8);
+    g.fillStyle(0xffffff).fillEllipse(x + 16, y + 18, 14, 16);
+    g.fillStyle(0x8fd3ff).fillEllipse(x + 16, y + 18, 8, 10);
+  },
+  sink(g, x, y) {
+    artBox(g, 0x9babb2, x + 3, y + 3, 26, 18);
+    artBox(g, 0xffffff, x + 5, y + 5, 22, 14);
+    artBox(g, 0x8fd3ff, x + 9, y + 8, 14, 8);
+    artBox(g, 0x625565, x + 14, y + 3, 4, 6);
+  },
+  bookshelf(g, x, y) {
+    artBox(g, 0x6e2727, x + 1, y + 2, 30, 20);
+    [0xe83b3b, 0x4d9be6, 0xf9c22b, 0x1ebc73, 0xa884f3, 0xf79617].forEach((c, k) => artBox(g, c, x + 3 + k * 4.4, y + 5, 3.6, 13));
+  },
+  hoop(g, x, y) {
+    artBox(g, 0xffffff, x + 4, y + 4, 24, 5);
+    g.lineStyle(3, 0xe83b3b).strokeCircle(x + 16, y + 17, 7);
+  },
+  locker(g, x, y) {
+    [0, 1, 2].forEach((k) => {
+      artBox(g, 0x323353, x + 1 + k * 10, y + 2, 10, 20);
+      artBox(g, 0x4d65b4, x + 2 + k * 10, y + 3, 8, 17);
+      artBox(g, 0xc7dcd0, x + 7 + k * 10, y + 11, 2, 3);
+    });
+  },
+  bin(g, x, y) {
+    g.fillStyle(0x3e3546).fillCircle(x + 16, y + 16, 9);
+    g.fillStyle(0x7f708a).fillCircle(x + 16, y + 16, 6);
+  },
+  plant(g, x, y) {
+    g.fillStyle(0x9e4539).fillCircle(x + 16, y + 18, 8);
+    g.fillStyle(0x239063).fillCircle(x + 11, y + 13, 7).fillCircle(x + 21, y + 13, 7).fillCircle(x + 16, y + 9, 7);
+    g.fillStyle(0x91db69).fillCircle(x + 14, y + 11, 3);
+  },
+};

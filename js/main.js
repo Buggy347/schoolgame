@@ -3,7 +3,8 @@
 //  scenes defined in the other files.
 
 // The fonts first (fonts.js), so every text is measured with them.
-loadFonts().finally(() => new Phaser.Game({
+let game = null;   // (kept by name, so the test tools can reach it)
+loadFonts().finally(() => { game = new Phaser.Game({
   type: Phaser.AUTO,   // let Phaser pick the best renderer
   // The canvas: the view size times SCREEN_ZOOM (see settings.js).
   width: Math.round(VIEW_WIDTH * SCREEN_ZOOM),
@@ -16,4 +17,4 @@ loadFonts().finally(() => new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   // All the scenes. Only the first one starts by itself; it launches the UI.
   scene: [SchoolScene, UIScene],
-}));
+}); });

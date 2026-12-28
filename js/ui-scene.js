@@ -1,8 +1,7 @@
 // ui-scene.js - part of the school game (index.html lists every file).
 //  The UI scene: everything that stays put on screen. A see-through layer on
 //  top of the school, with its own camera that never moves, like a sticker on
-//  the camera lens. top-bar.js, build-bar.js and pause-menu.js add their
-//  methods to it.
+//  the camera lens. The files after it in index.html add their methods to it.
 
 class UIScene extends Phaser.Scene {
 
@@ -17,14 +16,26 @@ class UIScene extends Phaser.Scene {
     clickSounds(this);              // buttons click (see sound.js)
     fullscreenOnFirstClick(this);   // if the player keeps the game fullscreen
 
+    this.setupWindows();    // see windows.js
     this.makeTopBar();      // see top-bar.js
-    this.makeBuildBar();    // see build-bar.js
+    this.makeBottomBar();   // see bottom-bar.js
     this.makePauseMenu();   // see pause-menu.js
+    this.ready = true;
+    this.openPanel('checklist');
   }
 
   // Every frame: show how things are now.
   update() {
     this.updateTopBar();
-    this.updateBuildBar();
+    this.updateBottomBar();
+    this.updateWindows();
+    if (this.updateAlerts) {
+      this.updateAlerts();
+    }
+  }
+
+  // Does something in front stop the game (the menu, a window)?
+  isBlocking() {
+    return this.menuOpen || this.window !== null;
   }
 }

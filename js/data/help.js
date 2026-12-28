@@ -6,9 +6,10 @@ const CONTROLS = [
   ['Arrows / WASD', 'Move the camera'],
   ['Mouse wheel', 'Zoom'],
   ['Right-click', 'Send the principal there'],
+  ['Left-click', 'Look at a room or a person'],
   ['Left-drag', 'Build with the picked tool'],
   ['Right-click / Esc', 'Put the tool away'],
   ['Space', 'Pause or carry on'],
-  ['1 / 2 / 3', 'Game speed'],
+  ['1 / 2 / 3 / 4', 'Game speed'],
   ['Esc', 'Open or close the menu'],
 ];

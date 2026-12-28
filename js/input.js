@@ -13,7 +13,7 @@ Object.assign(SchoolScene.prototype, {
     // Mouse wheel: zoom in and out. "deltaY" is how far the wheel turned:
     // positive when you roll it toward you (zoom out), negative away (zoom in).
     this.input.on('wheel', (pointer, objectsUnderPointer, deltaX, deltaY) => {
-      if (!this.menuIsOpen()) {
+      if (!this.menuIsOpen() && !this.scene.get('UI').isOverPanel(pointer)) {
         this.setViewZoom(this.viewZoom() - deltaY * 0.001);
       }
     });
@@ -28,17 +28,19 @@ Object.assign(SchoolScene.prototype, {
         if (this.tool) {
           this.setTool(null);
         } else {
-          this.sendPrincipal(tile.x, tile.y);
+          this.sendPrincipal(tile.x, tile.y, true);
         }
       } else if (pointer.button === 0 && this.tool) {
         this.drag = tile;   // left: start building (see updateBuilding in build.js)
+      } else if (pointer.button === 0) {
+        this.clickMap(tile, pointer);
       }
     });
 
-    // Space: pause or carry on. 1, 2, 3: the speeds (GAME_SPEEDS).
+    // Space: pause or carry on. 1 to 4: the speeds (GAME_SPEEDS).
     // ('down' runs once per press.)
     const speedKey = (key, action) => key.on('down', () => {
-      if (!this.menuIsOpen()) {
+      if (!this.menuIsOpen() && !this.scene.get('UI').typing) {
         action();
       }
     });
@@ -54,11 +56,32 @@ Object.assign(SchoolScene.prototype, {
       const ui = this.scene.get('UI');
       if (ui.menuOpen) {
         ui.closeMenu();
+      } else if (ui.window) {
+        if (!WINDOWS[ui.window.name].mustAnswer) {
+          ui.closeWindow();
+        }
       } else if (this.tool) {
         this.setTool(null);
+      } else if (ui.panel && !PANELS[ui.panel.name].noClose) {
+        ui.closePanel();
       } else {
         ui.openMenu();
       }
     });
+  },
+
+  // A left-click on the map without a tool: a person's page, or the room's.
+  clickMap(tile, pointer) {
+    const ui = this.scene.get('UI');
+    const at = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    if (this.clickPerson && this.clickPerson(at)) {
+      return;
+    }
+    const room = this.roomAt(tile.x, tile.y);
+    if (room && !room.foreign) {
+      ui.openPanel('room', { room: room.id });
+    } else if (ui.panel && ui.panel.name === 'room') {
+      ui.closePanel();
+    }
   },
 });

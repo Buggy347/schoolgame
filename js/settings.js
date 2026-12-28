@@ -38,34 +38,50 @@ const SOUNDS = {
 };
 
 // ----- THE SCHOOL PATH -----
-// The paved path from the bottom edge of the map, where students come in and
-// leave. Students without a desk wait at its top. Nothing can be built on it.
-const SCHOOL_PATH = { left: 39, right: 40, top: 35, color: 0xab947a };
+// The paved path from the bottom edge of the map, where everyone comes in and
+// leaves. Nothing can be built on it.
+const SCHOOL_PATH = { left: 39, right: 40, top: 47, color: 0xab947a };
+const PRINCIPAL_START = { x: 40, y: 48 };   // the tile the principal starts on
 
-// ----- TIME (see clock.js) -----
+// ----- THE START -----
+const START_MONEY = 1200000;    // the construction fund for the first school
+const START_STUDENTS = 40;      // on the first day, in all four grades
+const MIN_WING = 4;             // the smallest wing, in tiles each way
+
+// ----- TIME (see clock.js and calendar.js) -----
 // The speed buttons: how many times faster than normal, and the key for each.
 const GAME_SPEEDS = [
   { speed: 0, label: 'Pause' },
   { speed: 1, label: '1×', key: 'ONE' },
   { speed: 2, label: '2×', key: 'TWO' },
   { speed: 4, label: '4×', key: 'THREE' },
+  { speed: 8, label: '8×', key: 'FOUR' },
 ];
 // Times of day are in minutes after midnight: 7.5 * 60 is 7:30 in the morning.
 const TIME = {
   msPerMinute: 400,       // one game minute, in real milliseconds at 1× (a day is about 4 minutes)
   dayStart: 7 * 60,       // the clock starts here each day...
-  studentsArrive: 7 * 60 + 20,   // ...the first student comes in...
-  studentsLeave: 15 * 60,        // ...they all go home...
+  arrive: 7 * 60 + 20,    // ...the first student comes in...
+  leave: 15 * 60,         // ...classes are over...
   dayEnd: 17 * 60,        // ...and the next day begins (the night is skipped)
 };
+// The four classes of a day, and lunch.
+const PERIODS = [
+  { start: 8 * 60, end: 9 * 60 + 20 },
+  { start: 9 * 60 + 40, end: 11 * 60 },
+  { start: 12 * 60, end: 13 * 60 + 20 },
+  { start: 13 * 60 + 40, end: 15 * 60 },
+];
+const LUNCH = { start: 11 * 60, end: 11 * 60 + 40 };   // then they walk to class
+const YEAR = { days: 20, quarter: 5, half: 10, summer: 4 };
 
 // ----- PEOPLE (see people.js) -----
-const STUDENT_COUNT = 8;
-const STUDENT_GAP = 2;    // game minutes between one student arriving and the next
+// A tile holds this many walkers before it slows them, and never slower than this.
+const CROWD = { free: 3, slowest: 0.45 };
 // How fast they walk, in tiles per second at 1×.
-const WALK_SPEED = { principal: 4.5, student: 3.2 };
-const PRINCIPAL_START = { x: 40, y: 32 };   // the tile the principal starts on
+const WALK_SPEED = { principal: 5.5, student: 4, staff: 4.2, crew: 4 };
 const SHIRT_COLORS = [0x4d9be6, 0xe83b3b, 0x1ebc73, 0xf9c22b, 0xa884f3, 0xf79617, 0x0eaf9b, 0xf04f78];
+const STAFF_COLORS = { teacher: 0x323353, custodian: 0x165a4c, cook: 0xffffff, nurse: 0x8ff8e2, counselor: 0x905ea9, maintenance: 0xcd683d, assistant: 0x3e3546 };
 const SKIN_COLORS = [0xfdcbb0, 0xe6904e, 0x9e4539, 0xfca790, 0xcd683d];
 const HAIR_COLORS = [0x45293f, 0x2e222f, 0x7a3045, 0xfbb954];
 

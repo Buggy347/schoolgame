@@ -3,6 +3,16 @@
 //  frame. Its other methods are added by the files after it in index.html,
 //  with Object.assign(SchoolScene.prototype, { ... }): "add these functions,
 //  as if they were written inside the class".
+//
+//  Time only goes by in step(): the tests call it directly, to play days in
+//  seconds. Everything that's drawn is brought up to date in update().
+
+const LONGEST_STEP = 100;   // ms of game time: a longer time is done in several steps
+
+// What a new game starts with, and what goes by with time: the methods to
+// run, in order. Each file adds its own.
+const NEW_GAME_STEPS = ['makeTiles', 'startWings', 'startClock', 'startMoney', 'makePrincipal'];
+const TIME_STEPS = ['advanceClock', 'updatePrincipal'];
 
 class SchoolScene extends Phaser.Scene {
 
@@ -15,30 +25,34 @@ class SchoolScene extends Phaser.Scene {
     loadSounds(this);   // (shared by all scenes, see sound.js)
   }
 
-  // Then this, once.
-  create() {
+  // Then this, once for every game. data: { save } to go on from a save.
+  create(data) {
+    this.newGame();
     this.makeMapPicture();   // see map.js
-    this.startClock();       // see clock.js
-    this.makePrincipal();    // see principal.js
-    this.makeStudents();     // see students.js
     this.setupBuilding();    // see build.js
 
-    // Start in the middle of the map, at normal zoom (see camera.js).
+    // Start near the school path, at normal zoom (see camera.js).
     this.setViewZoom(1);
-    this.cameras.main.centerOn(MAP_WIDTH * TILE_SIZE / 2, MAP_HEIGHT * TILE_SIZE / 2);
+    this.cameras.main.centerOn(this.tileCenter(PRINCIPAL_START.x), this.tileCenter(PRINCIPAL_START.y - 8));
 
     this.setupControls();    // keyboard and mouse, see input.js
 
     // The UI scene: a see-through layer on top, for things that stay put on
-    // screen (the top bar, the build bar, the pause menu).
+    // screen (the bars, the windows, the pause menu).
     this.scene.launch('UI');
+  }
+
+  newGame() {
+    for (const method of NEW_GAME_STEPS) {
+      this[method]();
+    }
   }
 
   // And this every frame. "delta" is the time since the last frame, in ms
   // (about 16 at 60 frames a second).
   update(time, delta) {
     if (this.menuIsOpen()) {
-      return;   // paused: the world stands still
+      return;   // the world stands still
     }
     // These work while the game is paused too.
     this.moveCamera(delta);
@@ -46,17 +60,33 @@ class SchoolScene extends Phaser.Scene {
 
     // Everything that takes time goes by game time: none while paused, more
     // at a higher speed.
-    const gameMs = delta * this.speed;
-    if (gameMs > 0) {
-      this.advanceClock(gameMs);
-      this.updateStudents(gameMs);
-      this.updatePrincipal(gameMs);
+    let ms = Math.min(delta, 250) * this.speed;
+    while (ms > 0 && !this.menuIsOpen()) {
+      this.step(Math.min(ms, LONGEST_STEP));
+      ms -= LONGEST_STEP;
     }
-    this.drawPrincipalLine();
+    this.showPeople();
+    this.showPrincipal();
+    this.drawOverlay();
   }
 
-  // Is the pause menu open?
+  // Let some game time go by.
+  step(ms) {
+    for (const method of TIME_STEPS) {
+      this[method](ms);
+    }
+  }
+
+  // Is the pause menu or a window open?
   menuIsOpen() {
-    return this.scene.get('UI').menuOpen;
+    return this.scene.get('UI').isBlocking();
+  }
+
+  // A short note on screen.
+  note(text) {
+    const ui = this.scene.get('UI');
+    if (ui.ready) {
+      ui.showNote(text);
+    }
   }
 }

@@ -1,6 +1,12 @@
 // pathfinding.js - part of the school game (index.html lists every file).
 //  Finding a way around walls and furniture. Copied from Historia and made
 //  simpler. (Methods of the school scene.)
+//
+//  WHO is walking matters ("who" below):
+//    'school'     students and staff: not into places closed for construction
+//    'principal'  everywhere there's a way
+//    'crew'       everywhere, also through temporary walls. Through real walls
+//                 only when there's no other way (they never get locked in)
 
 Object.assign(SchoolScene.prototype, {
 
@@ -13,18 +19,18 @@ Object.assign(SchoolScene.prototype, {
   //
   // Returns a list of tiles to walk, like [{x: 3, y: 4}, {x: 4, y: 5}, ...]
   // (without the start tile), or null if there's no way there.
-  findPath(startX, startY, goalX, goalY) {
-    return this.findPathToAny(startX, startY, [{ x: goalX, y: goalY }]);
+  findPath(startX, startY, goalX, goalY, who) {
+    return this.findPathToAny(startX, startY, [{ x: goalX, y: goalY }], who);
   },
 
   // The same, with several goal tiles: it goes to whichever is closest.
-  findPathToAny(startX, startY, goals) {
+  findPathToAny(startX, startY, goals, who = 'school') {
     const W = MAP_WIDTH;
     const size = MAP_WIDTH * MAP_HEIGHT;
     const isGoal = new Uint8Array(size);
     let anyGoal = false;
     for (const g of goals) {
-      if (this.canStopAt(g.x, g.y)) {
+      if (this.canStopAt(g.x, g.y, who)) {
         isGoal[this.tileIndex(g.x, g.y)] = 1;
         anyGoal = true;
       }
@@ -73,8 +79,8 @@ Object.assign(SchoolScene.prototype, {
           continue;
         }
         const next = this.tileIndex(nx, ny);
-        const total = cost[current] + d.cost;
-        if (total < cost[next] && this.canStep(x, y, nx, ny, isGoal[next] === 1)) {
+        const total = cost[current] + d.cost + this.stepExtra(next, who);
+        if (total < cost[next] && this.canStep(x, y, nx, ny, isGoal[next] === 1, who)) {
           cost[next] = total;
           cameFrom[next] = current;
           heap.push(total * size + next);
@@ -84,19 +90,136 @@ Object.assign(SchoolScene.prototype, {
     return null;   // the water ran out of tiles without reaching a goal
   },
 
+  // DISTANCE MAPS: when a whole class walks to the same room, one search
+  // from the room outward gives everyone their way. Kept until the map
+  // changes. key: a name for it; goals: a function that lists the goal tiles.
+  distanceMap(key, goals) {
+    this.distanceMaps = this.distanceMaps || new Map();
+    const kept = this.distanceMaps.get(key);
+    if (kept && kept.version === this.mapVersion) {
+      return kept.cost;
+    }
+    const size = MAP_WIDTH * MAP_HEIGHT;
+    const cost = new Int32Array(size).fill(0x7fffffff);
+    const done = new Uint8Array(size);
+    const heap = new MinHeap();
+    for (const i of goals()) {
+      if (this.isWalkable(this.tileX(i), this.tileY(i))) {
+        cost[i] = 0;
+        heap.push(i);
+      }
+    }
+    while (heap.size > 0) {
+      const current = heap.pop() % size;
+      if (done[current]) {
+        continue;
+      }
+      done[current] = 1;
+      const x = this.tileX(current);
+      const y = this.tileY(current);
+      for (const d of STEPS) {
+        const nx = x + d.dx;
+        const ny = y + d.dy;
+        if (!this.isOnMap(nx, ny)) {
+          continue;
+        }
+        // (The walker steps the other way: from the next tile to this one.)
+        const next = this.tileIndex(nx, ny);
+        const total = cost[current] + d.cost + this.stepExtra(current, 'school');
+        if (total < cost[next] && this.isWalkable(nx, ny) && this.canStep(nx, ny, x, y, false, 'school')) {
+          cost[next] = total;
+          heap.push(total * size + next);
+        }
+      }
+    }
+    // (Maps of an older version are of no use any more.)
+    for (const [k, map] of this.distanceMaps) {
+      if (map.version !== this.mapVersion) {
+        this.distanceMaps.delete(k);
+      }
+    }
+    this.distanceMaps.set(key, { version: this.mapVersion, cost: cost });
+    return cost;
+  },
+
+  // Walk downhill on a distance map: the way from a tile to the nearest goal.
+  // null if there's no way.
+  followMap(startX, startY, cost) {
+    const path = [];
+    let x = startX;
+    let y = startY;
+    let here = cost[this.tileIndex(x, y)];
+    while (here !== 0) {
+      let best = null;
+      let bestCost = here;
+      for (const d of STEPS) {
+        const nx = x + d.dx;
+        const ny = y + d.dy;
+        if (!this.isOnMap(nx, ny)) {
+          continue;
+        }
+        const c = cost[this.tileIndex(nx, ny)];
+        if (c < 0x7fffffff && c + d.cost <= bestCost && this.canStep(x, y, nx, ny, false, 'school')) {
+          bestCost = c + d.cost;
+          best = { x: nx, y: ny, cost: c };
+        }
+      }
+      if (!best || path.length > 400) {
+        return null;
+      }
+      x = best.x;
+      y = best.y;
+      here = best.cost;
+      path.push({ x: x, y: y });
+    }
+    return path;
+  },
+
+  // Can people walk through this tile?
+  isWalkable(x, y) {
+    if (!this.isOnMap(x, y)) {
+      return false;
+    }
+    const building = this.buildings[this.tileIndex(x, y)];
+    return building === null || BUILDINGS[building].walk;
+  },
+  isWalkableFor(x, y, who) {
+    if (who === 'crew') {
+      return this.isOnMap(x, y);
+    }
+    return this.isWalkable(x, y);
+  },
+
+  // Extra cost for a step onto this tile: nobody likes to cut through someone
+  // else's room, and crews only climb through walls when they have to.
+  stepExtra(i, who) {
+    if (who === 'crew') {
+      const building = this.buildings[i];
+      return building && !BUILDINGS[building].walk && building !== 'tempwall' ? 150 : 0;
+    }
+    return this.useAt[i] ? 15 : 0;
+  },
+
   // Can someone's walk end on this tile? On any open tile, and on things
   // people use, like a desk (they can't walk THROUGH those).
-  canStopAt(x, y) {
+  canStopAt(x, y, who = 'school') {
     const building = this.buildingAt(x, y);
-    return this.isWalkable(x, y) || (building !== null && BUILDINGS[building].use === true);
+    return this.isWalkableFor(x, y, who) || (building !== null && BUILDINGS[building].use === true);
   },
 
   // Is the step from (x0, y0) to the next tile (x1, y1) allowed? "isLast":
   // it's the last one of the walk. A diagonal step may not cut a corner: both
   // tiles beside it must be open.
-  canStep(x0, y0, x1, y1, isLast) {
-    if (!(isLast ? this.canStopAt(x1, y1) : this.isWalkable(x1, y1))) {
+  canStep(x0, y0, x1, y1, isLast, who = 'school') {
+    if (!(isLast ? this.canStopAt(x1, y1, who) : this.isWalkableFor(x1, y1, who))) {
       return false;
+    }
+    if (who === 'school') {
+      // Closed for construction: only out of it, never in.
+      const next = this.tileIndex(x1, y1);
+      if (this.closedAt[next] && !this.closedAt[this.tileIndex(x0, y0)]) {
+        return false;
+      }
     }
     return x0 === x1 || y0 === y1 || (this.isWalkable(x1, y0) && this.isWalkable(x0, y1));
   },
