@@ -41,7 +41,7 @@ class StartScene extends Phaser.Scene {
     }
     const left = Math.floor(VIEW_WIDTH / size / 2) - 8;
     const top = Math.floor(VIEW_HEIGHT / size) - 5;
-    const plan = ['WWWWNWWWWNWWWWWWW', 'W b.pW.b..Wtttt.W', 'W.d.d.W.d.dW....W', 'W.....D....D....W', 'WWWWWWWWDWWWWWWWW'].map((r) => r.replace(/ /g, '.').slice(0, 17));
+    const plan = ['WWWWNWWWWNWWWWWWW', 'W.b.p.W.b..WttttW', 'Wd.d.dWd.d.W....W', 'W.....D....D....W', 'WWWWWWWWDWWWWWWWW'];
     const kinds = { W: 'wall', N: 'window', D: 'door', b: 'board', p: 'plant', d: 'desk', t: 'table' };
     plan.forEach((row, y) => [...row].forEach((c, x) => {
       const px = (left + x) * size;

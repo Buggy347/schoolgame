@@ -1,0 +1,187 @@
+// data/problems.js - part of the school game (index.html lists every file).
+//  What can go wrong during a school day, and what the principal can do.
+//
+//   label:    its name in the list;  icon: on the map
+//   size:     'small': being there for "minutes" is enough. 'big': the player
+//             picks one of "options"
+//   patience: minutes until it's too late: then "ignored" happens, or it
+//             becomes something "worse"
+//   helper:   a staff role that can deal with it without the principal
+//   weight(school): how likely it is now, compared to the others
+//   make(school):   who and where: { at (a tile number), students, teacher }, or null
+//   text(school, p): what happened;  cause(school): what the player could change
+//   options:  { label, minutes, effects (or a function that gives them), safe }
+//
+//  EFFECTS: students (mood of those involved), teacher (mood of the teacher
+//  involved), everyone (mood of all students), staff (mood of all staff), town
+//  (opinion), cost (running money), grade (on the current course), record (a
+//  line on the student's record), suspend (days), again (the chance it happens
+//  again soon), dirt (in the room), off (the teacher's days off), closeRoom
+//  (the room is out of use today), follow (another problem that comes of it,
+//  with its chance), promise (see problems.js).
+
+const PROBLEMS = {
+  spill: {
+    label: 'Spill', icon: '~', size: 'small', minutes: 4, patience: 50, helper: 'custodian',
+    weight: (school) => (school.slotNow() === 'lunch' ? 5 : 1.5),
+    make: (school) => ({ at: school.slotNow() === 'lunch' && school.spotIn('cafeteria') || school.spotInHall() }),
+    text: () => 'Someone dropped a full tray.',
+    ignored: { dirt: 30, everyone: -0.5 },
+  },
+  graffiti: {
+    label: 'Graffiti', icon: '#', size: 'small', minutes: 6, patience: 90, helper: 'custodian',
+    weight: (school) => 0.8 + Math.max(0, 55 - school.approval.students) / 15,
+    make: (school) => ({ at: school.spotIn('toilets') || school.spotInHall() }),
+    text: () => 'Somebody wrote on the wall. It isn\'t even funny.',
+    ignored: { dirt: 25, town: -0.7 },
+  },
+  locker: {
+    label: 'Jammed locker', icon: '▯', size: 'small', minutes: 4, patience: 30, helper: 'maintenance',
+    weight: (school) => (school.hasFurniture('locker') ? 1.5 : 0),
+    make: (school) => school.withStudents(1, { at: school.spotNear('locker') }),
+    text: (school, p) => school.namesIn(p) + ' can\'t get at their books.',
+    ignored: { students: -4 },
+  },
+  lost: {
+    label: 'Lost student', icon: '?', size: 'small', minutes: 3, patience: 25, helper: 'counselor',
+    weight: (school) => (school.day <= 4 ? 4 : 0),
+    make: (school) => school.withStudents(1, { at: school.spotInHall(), test: (s) => s.since === school.year }),
+    text: (school, p) => school.namesIn(p) + ' is new, and can\'t find the way.',
+    ignored: { students: -5 },
+  },
+  sick: {
+    label: 'Sick student', icon: '+', size: 'small', minutes: 5, patience: 35, helper: 'nurse',
+    weight: () => 1.5,
+    make: (school) => school.withStudents(1, { at: school.spotInHall() }),
+    text: (school, p) => school.namesIn(p) + ' doesn\'t feel well.',
+    ignored: { students: -6, town: -0.6 },
+  },
+  skipping: {
+    label: 'Skipping class', icon: '»', size: 'small', minutes: 3, patience: 55, helper: 'counselor',
+    weight: (school) => (school.inClassTime() ? 2 : 0),
+    make: (school) => school.withStudents(chance(0.3) ? 2 : 1, { at: school.spotIn('toilets') || school.spotInHall() }),
+    text: (school, p) => school.namesIn(p) + (p.students.length > 1 ? ' are' : ' is') + ' not where they should be.',
+    ignored: { town: -0.8, record: 'Skipped class' },
+  },
+  argument: {
+    label: 'Argument', icon: '!', size: 'small', minutes: 4, patience: 18, helper: 'counselor', worse: 'fight',
+    weight: (school) => (school.inClassTime() ? 0.4 : 3) * school.crowding(),
+    make: (school) => school.withStudents(2, { at: school.slotNow() === 'lunch' && school.spotIn('cafeteria') || school.spotInHall() }),
+    text: (school, p) => school.namesIn(p) + ' are shouting at each other. It could turn into a fight.',
+    cause: () => 'Full hallways and unhappy students bring more of these.',
+  },
+  fight: {
+    label: 'Fight', icon: '✶', size: 'big', patience: 22,
+    weight: (school) => (school.inClassTime() ? 0 : 0.8) * school.crowding(),
+    make: (school) => school.withStudents(2, { at: school.slotNow() === 'lunch' && school.spotIn('cafeteria') || school.spotInHall() }),
+    text: (school, p) => school.namesIn(p) + ' are fighting.',
+    cause: () => 'Full hallways and unhappy students bring more fights. A counselor helps.',
+    ignored: { students: -8, everyone: -1.5, town: -2.5, staff: -1.5, record: 'In a fight that nobody stopped' },
+    options: [
+      { label: 'Talk it out', minutes: 14, effects: { students: 3, again: 0.35, record: 'A fight, talked out' } },
+      { label: 'Detention', minutes: 5, safe: true, effects: { students: -4, staff: 0.5, again: 0.15, record: 'Detention for fighting' } },
+      { label: 'Suspend them for 2 days', minutes: 6, effects: { students: -9, staff: 1.5, town: -0.8, suspend: 2, again: 0.05, record: 'Suspended for fighting' } },
+    ],
+  },
+  bullying: {
+    label: 'Bullying', icon: '☹', size: 'big', patience: 60,
+    weight: (school) => 0.7 * school.crowding(),
+    make: (school) => school.withStudents(2, { at: school.spotInHall() }),
+    text: (school, p) => {
+      const [a, b] = p.students.map((id) => school.nameOf(school.personById(id)));
+      return a + ' has been picking on ' + b + ' for a while. ' + b + ' finally told someone.';
+    },
+    ignored: { students: -8, everyone: -1, town: -1.5, record: 'Bullying that nobody stopped' },
+    options: [
+      { label: 'Talk with both of them', minutes: 16, safe: true, effects: { students: 2, again: 0.25, record: 'A talk about bullying' } },
+      { label: 'Punish the bully', minutes: 6, effects: { students: -2, staff: 0.5, again: 0.2, record: 'Bullying' } },
+      { label: 'Ask the counselor to follow up', minutes: 5, needs: 'counselor', effects: { students: 5, again: 0.05, record: 'Sees the counselor about bullying' } },
+    ],
+  },
+  cheating: {
+    label: 'Cheating', icon: '✎', size: 'big', patience: 60,
+    weight: (school) => (school.inClassTime() ? 1.3 : 0),
+    make: (school) => school.withClassStudent(),
+    text: (school, p) => school.namesIn(p) + ' was caught with the answers. ' + school.nameOf(school.personById(p.teacher)) + ' wants you to decide.',
+    ignored: { teacher: -7, record: 'Cheated on a test' },
+    options: [
+      { label: 'Fail the test', minutes: 4, effects: { grade: -8, students: -6, teacher: 4, again: 0.03, record: 'Failed a test for cheating' } },
+      { label: 'Take the test again', minutes: 5, effects: { grade: -2, students: 1, teacher: -4, again: 0.25, record: 'Cheated, took the test again' } },
+      { label: 'Call home', minutes: 7, safe: true, effects: { grade: -4, students: -3, teacher: 1, again: 0.08, follow: ['parent', 0.15], record: 'Cheated, parents called' } },
+    ],
+  },
+  parent: {
+    label: 'Angry parent', icon: '☎', size: 'big', patience: 80, office: true,
+    weight: (school) => 0.8 + Math.max(0, 55 - school.approval.town) / 20,
+    make: (school) => school.withUnhappyParent(),
+    text: (school, p) => 'A parent of ' + school.namesIn(p) + ' is here. "' + pick(['My child is learning nothing', 'Nobody ever calls me back', 'These grades can\'t be right']) + '!" They blame ' + school.nameOf(school.personById(p.teacher)) + '.',
+    cause: () => 'A working office gives you more time.',
+    ignored: { town: -2.5 },
+    options: [
+      { label: 'Listen patiently', minutes: 20, safe: true, effects: { town: 1.2, teacher: -2 } },
+      { label: 'Stand by the teacher', minutes: 8, effects: { town: -1.8, teacher: 7, staff: 1.5 } },
+      { label: 'Promise better grades', minutes: 8, effects: { town: 2.5, teacher: -3, promise: true } },
+    ],
+  },
+  flood: {
+    label: 'Flooded toilets', icon: '≈', size: 'big', patience: 60, helper: 'maintenance', helperCost: 300,
+    weight: (school) => (school.roomsFor('toilets').length > 0 ? 0.35 + (school.wearRisk ? school.wearRisk('pipes') : 0) * 3 : 0),
+    make: (school) => ({ at: school.spotIn('toilets') }),
+    text: () => 'Water everywhere, and it keeps coming.',
+    cause: () => 'Worn pipes flood more often. A maintenance worker can fix this alone.',
+    ignored: { dirt: 60, everyone: -1.5, town: -0.8, closeRoom: true },
+    options: [
+      { label: 'Emergency plumber', minutes: 4, effects: { cost: 2500 }, safe: true },
+      { label: 'Close it for today', minutes: 4, effects: { closeRoom: true, dirt: 30, everyone: -0.6 } },
+    ],
+  },
+  upset: {
+    label: 'Upset staff member', icon: '♥', size: 'big', patience: 90,
+    weight: (school) => school.staff.filter((p) => p.here && p.mood < 48).length * 0.5 + 0.2,
+    make: (school) => school.withUpsetStaff(),
+    text: (school, p) => school.nameOf(school.personById(p.teacher)) + ' has had enough today, and wants to talk to you.',
+    cause: () => 'Why someone is unhappy is on their page in PlusSchool.',
+    ignored: { teacher: -8, staff: -1 },
+    options: [
+      { label: 'Listen', minutes: 15, safe: true, effects: { teacher: 6 } },
+      { label: 'Give them a day off', minutes: 4, effects: { teacher: 13, off: 1, cost: 250 } },
+      { label: 'Tell them to carry on', minutes: 3, effects: { teacher: -7, staff: -0.7 } },
+    ],
+  },
+  council: {
+    label: 'Student council', icon: '✋', size: 'big', patience: 120,
+    weight: () => 0.6,
+    make: (school) => school.withStudents(1, { at: school.spotInHall(), who: 'leader' }),
+    text: (school, p) => school.namesIn(p) + ' speaks for the student council. ' + pick(['They want music in the hallways at lunch.', 'They want a costume day.', 'They want the cafeteria to try new food.', 'They want a longer break, just this once.']),
+    ignored: { everyone: -1 },
+    options: [
+      { label: 'Yes', minutes: 4, effects: { everyone: 2, staff: -1.2 } },
+      { label: 'Yes, and pay for something special', minutes: 5, effects: { everyone: 3.5, cost: 1500 } },
+      { label: 'Not now', minutes: 3, safe: true, effects: { everyone: -0.6, staff: 0.4 } },
+    ],
+  },
+  reporter: {
+    label: 'Reporter', icon: '✉', size: 'big', patience: 90,
+    weight: () => 0.4,
+    make: (school) => ({ at: school.spotInHall() }),
+    text: () => 'The town\'s newspaper wants to write about the school.',
+    cause: () => 'A clean school with happy students makes a good story.',
+    ignored: { town: -1 },
+    options: [
+      { label: 'Show them around', minutes: 25, effects: (school) => ({ town: school.averageDirt() < 25 && school.approval.students >= 50 ? 3 : -2.5 }) },
+      { label: 'A short interview', minutes: 8, safe: true, effects: { town: 0.8 } },
+      { label: 'No comment', minutes: 2, effects: { town: -0.8 } },
+    ],
+  },
+};
+
+const PROBLEM_RULES = {
+  perDay: 2.6, perStudent: 0.075,    // how many a day: this, plus this for every student
+  open: 2, openPerStudent: 0.025,    // the most at once
+  reach: 1.7,                        // how close the principal has to be, in tiles
+  officeTime: 1.5,                   // parents wait this much longer in a real office
+  memory: 5,                         // school days these moods last
+  townMemory: 14,
+  ignoredStaff: -1.2,                // every ignored problem annoys the staff
+  promise: { days: 6, better: 2, kept: 1.5, broken: -4 },
+};
