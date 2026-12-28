@@ -16,6 +16,7 @@ class UIScene extends Phaser.Scene {
     this.sideTexts = [];
     this.sideKey = '';
     this.noteTimer = null;
+    this.hint = null;
     this.input.keyboard.removeAllKeys(true);
     this.input.keyboard.removeAllListeners();
     this.input.removeAllListeners();
@@ -41,9 +42,8 @@ class UIScene extends Phaser.Scene {
     this.updateTopBar();
     this.updateBottomBar();
     this.updateWindows();
-    if (this.updateAlerts) {
-      this.updateAlerts();
-    }
+    this.updateAlerts();
+    this.updateHints();
   }
 
   // Does something in front stop the game (the menu, a window)?

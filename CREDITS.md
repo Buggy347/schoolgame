@@ -26,6 +26,8 @@ Sound files in `sounds/`.
 - Free to use in personal, educational and commercial projects; credit is welcome but not required.
 - Used for: `click.ogg`, `open.ogg`.
 
+`bell.wav` and `hammer.wav` were made for this game by `tools/make-sounds.py`.
+
 ## Fonts
 
 The fonts are packed inside `js/data/font-files.js`; their licenses are in `fonts/`.

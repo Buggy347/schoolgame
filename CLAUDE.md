@@ -6,6 +6,13 @@ The design document is below. Follow it, and update it when the user decides som
 
 @DESIGN.md
 
+## Where things are
+
+- `CODE-MAP.md`: which file owns what, and how to run the tests. Start there, and update it when a file is added.
+- `PLAN.md`: every system in detail. Read the part you need.
+- Most numbers are in tables: `js/settings.js` and `js/data/`.
+- After a change to rules or numbers, `node tools/play-test.js <name>` plays that part in a hidden browser. It counts as a browser run (see Working style).
+
 ## The reference folder
 
 `reference/` is a full copy of Historia, to copy code from.

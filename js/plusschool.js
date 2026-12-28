@@ -8,15 +8,15 @@ WINDOWS.plus = {
   width: 780,
   height: 560,
   title: '',
+  ownClose: true,   // (its ✕ is in the blue bar)
   draw(page, args, school) {
     args.tab = args.tab || 'home';
     page.add(page.ui.add.rectangle(1, 1, page.width - 2, 38, PLUS.blue).setOrigin(0, 0));
     page.plain(12, 7, '✚ PlusSchool', 'heading');
-    const close = page.button(page.width - 6, 8, '✕', () => page.ui.closeWindow(), { origin: [1, 0], stay: true });
+    page.button(page.width - 6, 8, '✕', () => page.ui.closeWindow(), { origin: [1, 0], stay: true });
     page.buttons(140, 9, page.width - 180, Object.entries(PLUS_TABS).map(([key, t]) => ({
       label: t.label, action: () => { args.tab = key; args.person = null; args.course = null; }, opts: { picked: args.tab === key },
     })));
-    page.plain(close.x - close.width - 8, 40, '', 'small');
     PLUS_TABS[args.tab].draw(page, args, school);
   },
 };
@@ -108,7 +108,7 @@ const PLUS_TABS = {
     draw(page, args, school) {
       page.text(16, 50, 'State tests', 'panelTitle');
       if (school.scores.length === 0) {
-        page.plain(16, 72, 'The first state tests are on day ' + TESTS.day + ', the results on day ' + TESTS.results + '.', 'small');
+        page.plain(110, 54, 'The first state tests are on day ' + TESTS.day + ', the results on day ' + TESTS.results + '.', 'small');
       }
       const years = school.scores.slice().reverse();
       page.chart(44, 76, 420, 170, CORE_SUBJECTS.map((s) => ({ label: s === 'Social Studies' ? 'Social St.' : s, color: SUBJECTS[s].color, values: years.map((y) => y[s]) })), 50, 100);

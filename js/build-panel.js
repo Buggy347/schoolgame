@@ -54,6 +54,10 @@ PANELS.checklist = {
       const label = page.words(26, y, page.width - 36, check.text, 'small', { color: check.ok ? THEME.color.dim : THEME.color.text });
       y += label.height + 4;
     }
+    if (school.ownWings().length === 0) {
+      page.button(page.width / 2, y + 2, 'Build an example school', () => school.buildExample(), { origin: [0.5, 0] });
+      y += 26;
+    }
     page.button(page.width / 2, y + 6, 'Open school', () => school.openSchool(),
       { size: 'large', origin: [0.5, 0], locked: !school.canOpen(), paint: 'picked' });
     return y + 48;

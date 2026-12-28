@@ -39,9 +39,9 @@ class SchoolScene extends Phaser.Scene {
     this.makeMapPicture();   // see map.js
     this.setupBuilding();    // see build.js
 
-    // Start near the school path, at normal zoom (see camera.js).
-    this.setViewZoom(1);
-    this.cameras.main.centerOn(this.tileCenter(PRINCIPAL_START.x), this.tileCenter(PRINCIPAL_START.y - 8));
+    // Start above the school path, zoomed out a bit (see camera.js).
+    this.setViewZoom(START_ZOOM);
+    this.cameras.main.centerOn(this.tileCenter(PRINCIPAL_START.x), this.tileCenter(PRINCIPAL_START.y - 9));
 
     this.setupControls();    // keyboard and mouse, see input.js
 

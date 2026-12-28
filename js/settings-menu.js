@@ -115,6 +115,8 @@ function makeSettingsPage(scene, cx, top, onBack) {
     });
   };
 
+  const hints = (y) => toggle(y, () => options.hints, () => setOption('hints', !options.hints));
+
   // The rows, top to bottom: a label on the left, the controls on the
   // right.
   const SETTINGS_ROWS = [
@@ -122,6 +124,7 @@ function makeSettingsPage(scene, cx, top, onBack) {
     { label: 'Interface sounds', make: (y) => volume(y, 'ui') },
     { label: 'UI size', make: uiSize },
     { label: 'Fullscreen', make: fullscreen },
+    { label: 'Hints', make: hints },
   ];
   let y = top;
   for (const row of SETTINGS_ROWS) {

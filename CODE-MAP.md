@@ -1,0 +1,98 @@
+# Code map: which file owns what
+
+There are no build tools: `index.html` loads every file in order, and they share their names. A file can use anything from the files above it at once, and anything from later files only while the game runs. Every file starts with a comment that says more than this list.
+
+## How it fits together
+
+- **Two scenes:** `SchoolScene` (the world) and `UIScene` (what stays put on screen). Most files add methods to one of them with `Object.assign(....prototype, { ... })`.
+- **Lists that files add themselves to**, so a new system needs no change in the old ones:
+
+| List | What it's for |
+|---|---|
+| `NEW_GAME_STEPS` | what a new school starts with |
+| `SAVED` | the fields that go into a save (forgetting one = it's lost after loading) |
+| `TIME_STEPS`, `DAY_EVENTS` | what runs all the time; what happens at a time of day |
+| `MORNING`, `EVENING`, `SUMMER_EVENING` | what happens every day |
+| `YEAR_DAYS`, `YEAR_END`, `SUMMER_START`, `YEAR_START` | what happens in the year |
+| `OPENING_CHECKS` | the checklist before opening day |
+| `QUESTIONS`, `SIDE_SOURCES` | windows that need an answer; lines on the left |
+| `WINDOWS`, `PANELS`, `PLUS_TABS`, `BUDGET_TABS`, `BOTTOM_BUTTONS`, `CONTROLS` | the interface |
+
+- **Causes** (`causes.js`): a grade, mood, vote or cost is a list of `{ text, amount }`. The same list makes the number and explains it. Never change such a number without a cause.
+- **One way to change a tile:** `applyChanges` in `tiles.js`. Planning, crews and tests all use it.
+- **`step(ms)`** plays on without drawing. The tests play whole years with it.
+
+## Tables: change numbers here first
+
+| File | Holds |
+|---|---|
+| `js/settings.js` | the map, the times of the day, the start money, speeds, sounds |
+| `js/data/buildings.js` | what can be built, prices, the build tools |
+| `js/data/rooms.js` | the kinds of room and what they need |
+| `js/data/subjects.js` | subjects, class sizes, rules of the schedule |
+| `js/data/traits.js` | personality and background, the jobs and their salaries |
+| `js/data/problems.js` | problems, their choices and effects |
+| `js/data/demands.js` | what the town can want |
+| `js/data/systems.js` | roof, heating, pipes, wiring: how fast they wear |
+| `js/data/surprises.js` | what hides in old walls |
+| `js/data/names.js`, `js/data/help.js` | names; the Controls page |
+
+Some rules sit at the top of their own file: `VOTE` (`votes.js`), `APPROVAL` (`approval.js`), `BOARD` (`board.js`), `CREW` and `NOISE` (`projects.js`), `HINTS` (`hints.js`).
+
+## The school (world)
+
+| File | Owns |
+|---|---|
+| `school-scene.js` | creating the world, and what runs every frame |
+| `tiles.js`, `map.js`, `building-art.js` | what is on every tile; drawing it; how things look |
+| `rooms.js`, `furnish.js` | finding rooms and rating them; filling them with furniture |
+| `build.js`, `money.js` | the build tools; the two accounts and prices |
+| `opening.js`, `example-school.js` | the checklist and opening day; the ready-made school |
+| `pathfinding.js`, `people.js` | finding the way; walking and drawing people |
+| `principal.js`, `students.js`, `staff.js` | what each of them does all day |
+| `clock.js`, `calendar.js` | time and speed; what happens on which day |
+| `camera.js`, `input.js` | the camera; keys and mouse |
+
+## The school (office)
+
+| File | Owns |
+|---|---|
+| `records.js`, `grades.js`, `report-cards.js` | who the students are; learning; report cards, state tests, history |
+| `schedule.js`, `hiring.js` | who teaches what, when and where; applicants |
+| `problems.js` | problems, autorespond, choices |
+| `approval.js`, `board.js` | moods and the town's opinion; demands, the yearly review, being fired |
+| `budget.js`, `votes.js` | costs and the yearly request; the town vote |
+| `summer.js` | who leaves, the list of summer tasks |
+
+## Construction after opening day
+
+| File | Owns |
+|---|---|
+| `plans.js` | the plan being drawn: phases, price, gaps, temporary walls |
+| `projects.js`, `crews.js` | paid projects and their steps; the workers |
+| `wings.js`, `surprises.js` | wear, breakdowns, repairs; hidden surprises, surveys, the old building |
+
+## The interface
+
+| File | Owns |
+|---|---|
+| `ui-kit.js`, `title-case.js`, `fonts.js`, `data/font-files.js` | the look: colours, texts, buttons, windows, fonts |
+| `ui-scene.js`, `windows.js` | the UI layer; windows, panels, tables, charts |
+| `top-bar.js`, `bottom-bar.js`, `alerts.js`, `hints.js` | the bars; news and questions; hints |
+| `build-panel.js`, `room-panel.js`, `project-panel.js` | the panels |
+| `plusschool.js`, `staff-window.js`, `schedule-editor.js` | PlusSchool and its bigger tabs |
+| `approval.js`, `budget-window.js`, `building-window.js` | the other windows |
+| `pause-menu.js`, `settings-menu.js`, `options.js`, `start-scene.js` | the menu, the settings, the start screen |
+| `sound.js`, `save.js`, `main.js` | sounds; saving; starting the game |
+| `dev-tools.js` | the test panel (F9) |
+
+## Tests
+
+`node tools/play-test.js` plays the game in a hidden Chrome (nothing to install but Node). Add words to run only the tests with those names (`node tools/play-test.js save votes`), and `--shots` to keep pictures in `screenshots/`.
+
+| File | Owns |
+|---|---|
+| `tools/play-test.js`, `tools/browser.js` | running the tests; the hidden Chrome |
+| `tools/test-helpers.js` | `T`: builds, plays days and whole careers, finds overlapping texts |
+| `tools/tests/*.js` | the tests, by subject. `20-careers.js` checks the balance, `40-interface.js` clicks every button |
+| `tools/make-sounds.py` | makes the bell and the hammer |

@@ -120,22 +120,32 @@ Object.assign(UIScene.prototype, {
     const lines = this.sideLines().concat(this.newsLines.map((n) => ({
       text: n.item.text, color: { good: '#91db69', bad: '#fca790', plain: '#c7dcd0' }[n.item.tone], at: n.item.at,
     })));
-    const key = JSON.stringify(lines.map((l) => [l.text, l.color]));
+    // (It ends above the hint and the build panel.)
+    const under = this.hint ? this.hintBox.y : VIEW_HEIGHT - BOTTOM_BAR.height - (this.panels.bottom ? this.panels.bottom.height + 6 : 0);
+    const key = JSON.stringify([under, lines.map((l) => [l.text, l.color])]);
     if (key === this.sideKey) {
       return;   // nothing new
     }
     this.sideKey = key;
     (this.sideTexts || []).forEach((t) => t.destroy());
     let y = TOP_BAR.height + 6;
-    this.sideTexts = lines.map((l) => {
+    let full = false;
+    this.sideTexts = lines.map((l, n) => {
+      if (full) {
+        return null;
+      }
       const label = uiText(this, 6, y, l.text, 'small', { plain: true, color: l.color, backgroundColor: '#2e222fd9', padding: { x: 7, y: 3 },
         wordWrap: { width: 250 } }).setDepth(90);
+      if (y + label.height + (n < lines.length - 1 ? 24 : 0) > under - 4) {
+        full = true;   // no room for more
+        return label.setText('...and ' + (lines.length - n) + ' more');
+      }
       y += label.height + 3;
       if (l.at || l.action) {
         label.setInteractive({ useHandCursor: true }).on('pointerdown', () => (l.action ? l.action() : this.goTo(l.at)));
       }
       return label;
-    });
+    }).filter((label) => label);
   },
 
   // Lines about right now: { text, color, at, action }. (problems.js adds its own.)

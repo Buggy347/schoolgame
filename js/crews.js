@@ -85,6 +85,9 @@ Object.assign(SchoolScene.prototype, {
       return;
     }
     job.left -= minutes;
+    if (this.speed <= 2 && step.noisy && chance(0.02)) {
+      this.hammerSound(w);
+    }
     if (job.left <= 0) {
       if (this.finishJob(project, phase, step, job)) {
         step.jobs = step.jobs.filter((j) => j !== job);
@@ -94,6 +97,13 @@ Object.assign(SchoolScene.prototype, {
         job.after = this.minute + 3;
         w.job = null;
       }
+    }
+  },
+
+  // Only a crew that can be seen is heard.
+  hammerSound(w) {
+    if (this.cameras.main.worldView.contains(w.x, w.y)) {
+      playSound(this, 'hammer');
     }
   },
 

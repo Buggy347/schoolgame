@@ -25,6 +25,7 @@ const TEXT_RESOLUTION = SCREEN_ZOOM;   // texts are drawn this many times finer
 // ----- THE CAMERA -----
 const CAMERA_SPEED = 500;  // how fast the camera moves, in pixels per second
 const MIN_ZOOM = 0.5;      // most zoomed out (see more of the map)
+const START_ZOOM = 0.7;    // where a game starts: a first school fits on the screen
 const MAX_ZOOM = 2;        // most zoomed in (see things bigger)
 
 // ----- SOUNDS (see sound.js) -----
@@ -34,6 +35,8 @@ const SOUNDS = {
   list: {
     click: { file: 'sounds/click.ogg', volume: 0.6 },  // any button
     open:  { file: 'sounds/open.ogg',  volume: 0.5 },  // opening the menu
+    bell:  { file: 'sounds/bell.wav',  volume: 0.25 }, // classes start and end
+    hammer: { file: 'sounds/hammer.wav', volume: 0.2 }, // a crew at work, on the screen
   },
 };
 

@@ -11,5 +11,8 @@ const CONTROLS = [
   ['Right-click / Esc', 'Put the tool away'],
   ['Space', 'Pause or carry on'],
   ['1 / 2 / 3 / 4', 'Game speed'],
-  ['Esc', 'Open or close the menu'],
+  ['B H P M V J G', 'Panels and windows (see the buttons)'],
+  ['R', 'Autorespond: the principal acts alone'],
+  ['N', 'Start the school year (in summer)'],
+  ['Esc', 'Close what\'s open, or open the menu'],
 ];

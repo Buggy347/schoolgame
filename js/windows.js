@@ -6,7 +6,8 @@
 //  A WINDOW is in the middle; the school stands still while it's open.
 //  A PANEL is at the side; the school goes on, and it's redrawn now and then.
 
-// name -> { title, width, height, draw(page, args, school) }
+// name -> { title, width, height, draw(page, args, school) }, and maybe
+//   mustAnswer: it can't be closed;  ownClose: it draws its own ✕
 // (title may be a function; width and height are the most it takes)
 const WINDOWS = {};
 const PANELS = {};
@@ -262,7 +263,7 @@ Object.assign(UIScene.prototype, {
     if (title) {
       page.plain(14, 9, title, 'title');
     }
-    if (!def.mustAnswer) {
+    if (!def.mustAnswer && !def.ownClose) {
       page.button(width - 6, 6, '✕', () => this.closeWindow(), { origin: [1, 0], textSize: 'body', bold: true, stay: true });
     }
     def.draw(page, open.args, this.school);

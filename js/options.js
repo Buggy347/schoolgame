@@ -12,6 +12,7 @@ const OPTION_DEFAULTS = {
   ui: 1,               // interface sounds (clicks, panels), 0 to 1
   uiSize: 'normal',    // a key of UI_SIZES
   fullscreen: false,   // go fullscreen at the first click
+  hints: true,         // hints for new players
 };
 
 // UI size = the size the game is drawn at, before it is stretched to fill

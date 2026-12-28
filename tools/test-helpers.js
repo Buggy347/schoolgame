@@ -28,24 +28,10 @@ const T = {
     return find();
   },
 
-  // The first school: four classrooms above a hallway, the rest below it.
+  // The first school: the game's own example, and the staff it needs.
   build() {
-    T.use('wing', 23, 28, 55, 45);
-    T.use('wall', 24, 35, 54, 35);
-    T.use('wall', 24, 39, 54, 39);
-    for (const x of [31, 39, 47]) T.use('wall', x, 29, x, 34);
-    for (const x of [27, 35, 43, 51]) T.use('door', x, 35);
-    for (const x of [38, 41, 47, 51]) T.use('wall', x, 40, x, 44);
-    T.use('remove', 39, 39, 40, 39);
-    T.use('door', 39, 45, 40, 45);
-    for (const x of [28, 34, 44, 49, 53]) T.use('door', x, 39);
-    for (const x of [26, 29, 34, 37, 42, 45, 50, 53]) T.use('window', x, 28);
-    for (const x of [27, 35, 43, 51]) T.room(x, 31, 'classroom');
-    T.room(30, 42, 'cafeteria');
-    T.room(44, 42, 'toilets');
-    T.room(49, 42, 'office');
-    T.room(53, 42, 'staffroom');
-    if (T.s.hireSuggested) T.s.hireSuggested();
+    if (!T.s.buildExample()) throw new Error('The example can\'t be built');
+    T.s.hireSuggested();
   },
 
   // Play until a condition is true (or too long).
@@ -215,3 +201,58 @@ T.module = () => {
   T.room(wall + 4, 31, 'classroom');
   return 1;
 };
+
+// ----- THE INTERFACE -----
+
+// Every visible thing on the UI, with its place: [{ thing, box, root }].
+T.things = () => {
+  const out = [];
+  const visit = (thing, root) => {
+    if (!thing.visible) return;
+    if (thing.list) return thing.list.forEach((t) => visit(t, root || thing));
+    if (thing.getBounds) out.push({ thing: thing, box: thing.getBounds(), root: root });
+  };
+  T.ui.children.list.forEach((t) => visit(t, null));
+  return out;
+};
+// Texts that lie over each other, or stick out of their window: [sentence].
+T.audit = () => {
+  const wrong = [];
+  const all = T.things();
+  const texts = all.filter((o) => o.thing.type === 'Text' && o.thing.text.trim());
+  const roots = new Map();
+  for (const o of all) {
+    // The box of a window or panel: its biggest rectangle.
+    if (o.root && o.thing.type === 'Rectangle' && o.box.width < VIEW_WIDTH) {
+      const old = roots.get(o.root);
+      if (!old || o.box.width * o.box.height > old.width * old.height) roots.set(o.root, o.box);
+    }
+  }
+  const name = (o) => '"' + o.thing.text.slice(0, 40).replace(/\n/g, ' / ') + '"';
+  for (const o of texts) {
+    const b = o.box;
+    if (b.left < -1 || b.top < -1 || b.right > VIEW_WIDTH + 1 || b.bottom > VIEW_HEIGHT + 1) wrong.push(name(o) + ' is off the screen');
+    const r = roots.get(o.root);
+    if (r && (b.left < r.left || b.right > r.right + 1 || b.bottom > r.bottom + 1 || b.top < r.top)) wrong.push(name(o) + ' sticks out of its window');
+  }
+  for (let a = 0; a < texts.length; a++) {
+    for (let b = a + 1; b < texts.length; b++) {
+      if (texts[a].root !== texts[b].root) continue;
+      const A = texts[a].box;
+      const B = texts[b].box;
+      const w = Math.min(A.right, B.right) - Math.max(A.left, B.left);
+      const h = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top);
+      if (w > 3 && h > 5) wrong.push(name(texts[a]) + ' and ' + name(texts[b]) + ' overlap');
+    }
+  }
+  return wrong;
+};
+// The buttons of the open window or panel (a slot of ui.panels), where to click them.
+T.clickables = (slot) => {
+  const ui = T.ui;
+  const root = slot ? ui.panels[slot] && ui.panels[slot].container : ui.window && ui.window.win.container;
+  return T.things().filter((o) => o.root && (o.root === root || (ui.window && !slot && o.root === ui.window.win.layer)) && o.thing.input && o.thing.input.enabled && o.thing.listenerCount('pointerdown') > 0)
+    .map((o) => ({ label: o.thing.text || 'row', x: o.box.centerX, y: o.box.centerY, state: o.thing.paintState || '' }));
+};
+// What the player sees and what the school is, as one text: did a click do something?
+T.sign = () => JSON.stringify(T.s.snapshot()) + T.things().map((o) => (o.thing.text || '') + (o.thing.paintState || '') + Math.round(o.box.x) + ',' + Math.round(o.box.y)).join('|');

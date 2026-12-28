@@ -80,9 +80,9 @@ class StartScene extends Phaser.Scene {
     if (load) {
       SAVE_SLOTS.forEach((slot, n) => {
         const save = openSlot(slot.key);
-        const b = add(uiButton(this, 20, 56 + n * 42, slot.name + (save ? '' : ': empty'), () => save && this.goOn(save), { width: 110, paint: save ? 'normal' : 'locked' }));
+        const b = add(uiButton(this, 20, 56 + n * 42, slot.name + (save ? '' : ': empty'), () => save && this.goOn(save), { width: 124, paint: save ? 'normal' : 'locked' }));
         if (save) {
-          add(uiText(this, 140, 56 + n * 42, save.info + '\n' + new Date(save.time).toLocaleString(), 'small', { plain: true, wordWrap: { width: 250 } }));
+          add(uiText(this, 152, 56 + n * 42, save.info + '\n' + new Date(save.time).toLocaleString(), 'small', { plain: true, wordWrap: { width: 238 } }));
         }
         return b;
       });

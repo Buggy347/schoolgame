@@ -18,6 +18,14 @@ function clockText(minutes) {
 // its own.)
 const DAY_EVENTS = [];
 
+// The bell: at the start and the end of every class (not at high speed: it
+// would never stop).
+PERIODS.forEach((p) => [p.start, p.end].forEach((at) => DAY_EVENTS.push([at, (school) => {
+  if (school.phase === 'school' && school.speed <= 2) {
+    playSound(school, 'bell');
+  }
+}])));
+
 Object.assign(SchoolScene.prototype, {
 
   startClock() {

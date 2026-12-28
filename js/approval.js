@@ -208,7 +208,7 @@ WINDOWS.approval = {
     const list = args.group === 'town' ? school.townCauses : school.groupCauses(people);
     page.text(16, 110, 'Why, as it was last evening', 'panelTitle');
     if (args.group !== 'town') {
-      page.plain(16, 128, 'The average of ' + people.length + ' people. Each one has their own reasons: see PlusSchool.', 'small', { color: THEME.color.dim });
+      page.plain(16, 128, 'The average of ' + people.length + ' people. PlusSchool shows each one.', 'small', { color: THEME.color.dim });
     }
     page.causes(16, 148, 290, list, 18);
     page.text(340, 110, args.group === 'town' ? 'What the town wants this year' : 'The unhappiest', 'panelTitle');

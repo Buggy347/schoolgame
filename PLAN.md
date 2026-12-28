@@ -1,6 +1,6 @@
 # School game: the plan in detail
 
-The short version is DESIGN.md. This file has the decisions, how every system works, and the order it was built in. Numbers here were starting points: the ones in use are in `js/settings.js` and `js/data/`.
+The short version is DESIGN.md. This file has the decisions, how every system works, and the order it was built in. The numbers in use are in `js/settings.js` and `js/data/`.
 
 ## Decisions
 
@@ -59,7 +59,7 @@ The short version is DESIGN.md. This file has the decisions, how every system wo
 
 ## A3. The principal
 
-- You right-click to move, as now. Problems show an icon on the map and a line in a list; clicking the line moves the camera there.
+- You right-click to move. Problems show an icon on the map and a line in a list; clicking the line moves the camera there.
 - Each problem has a **patience timer**. Too slow, and it gets worse (an argument becomes a fight).
 - **Small:** stand there a few seconds. **Big:** the game pauses and offers 2-3 choices, showing what each is likely to do.
 - **Autorespond (a button and a key):** the principal goes to the most urgent problem alone and picks the safe choice. It gives average results, so playing yourself is better but never required. Your own right-click always goes first.
@@ -126,7 +126,7 @@ Three bars from 0 to 100. Clicking one lists every cause with its number.
 
 **Town demands:** 1-3 each year, such as "Math scores of 75", "keep taxes down", "a real gym", "a shop class", "fewer suspensions". They sometimes conflict on purpose.
 
-**Being fired:** at the yearly review, an average (students 30%, staff 30%, town 40%) under 30 brings a warning. If it is still under 40 a year later, the game ends with a summary of your career.
+**Being fired:** at the yearly review, an average (students 30%, staff 30%, town 40%) under 30 brings a warning. If it is still under 40 a year later, the game ends with a summary of your career. (The first year never brings a warning, only a stern word.)
 
 ## A8. Money and the town vote
 
@@ -142,13 +142,13 @@ Two separate accounts:
 3. **Vote on day 17.** Yes: you get the amount in summer. No: you get the **last approved amount**, which won't cover new students or raises.
 4. **After a no,** you choose what to cut.
 
-Starting formula, to be tuned by playing:
+The formula (`VOTE` in `js/votes.js`):
 
-`yes % = 50 + (town approval - 50) / 2 - size of increase + need shown (0 to 10) ± 4 luck`
+`yes % = 50.5 + (town approval - 50) / 2 - size of increase + need shown (0 to 10) ± 4 luck`
 
 For the running vote, the first 3% of increase is free, then each 1% costs 0.8 points. For construction, each 1% of the total budget costs 0.3 points, so a wing is possible for a trusted principal.
 
-*One thing to watch:* after one big construction approval, "last approved" would give you that large sum every year. Your rule stays; the balance is that voters turn against unspent money, and town approval drops after each failed vote.
+After one big construction approval, "last approved" gives you that large sum every year. The balance: voters turn against unspent money, and town approval drops after each failed vote.
 
 ## A9. Construction and renovation
 
@@ -196,51 +196,38 @@ A room is an area closed in by walls and doors. You choose its use, and the game
 
 ---
 
-# B. The order of building
+# B. What was built, and in which order
 
-Order matters: each step uses the ones above it. "Passes when" is tested automatically before I go on.
+0. Test tools
+1. Planning before opening day
+2. Rooms, floors, furniture
+3. Teachers, the schedule, the first 40 students
+4. Individual students, grades, PlusSchool
+5. Saving, loading, the start screen
+6. Problems, choices, autorespond
+7. The school year and summer
+8. Approval and the board
+9. Budget, demands and the town vote
+10. Plans, crews, temporary walls, noise
+11. Conversions, with both prices side by side
+12. Phases, portables, moving classes
+13. Wear by wing
+14. Hidden surprises and the old building
+15. The schedule editor
+16. Hints, sounds, balance, tests for the whole interface
 
-| # | Step | Main files (new unless marked) | Copied from Historia | Passes when |
-|---|---|---|---|---|
-| 0 | Test tools | `tools/play-test.js`, `js/dev-tools.js` | `tools/screenshots.js` (idea) | The current game runs with no errors |
-| 1 | Planning before opening day | `money.js`, `opening.js`; `build.js`, `map.js` changed | - | A test school is built within the budget and opens |
-| 2 | Rooms, floors, furniture | `rooms.js`, `data/rooms.js`, `room-window.js` | `rooms.js` | Every room type is recognised, and names what it lacks |
-| 3 | Teachers, periods, automatic schedule, 40 students | `schedule.js`, `staff.js`, `distance-maps.js`, `data/subjects.js` | `movement.js` (parts) | No double-booked teacher, room or student; at least 95% on time in a compact school |
-| 4 | Individual students, grades, PlusSchool | `records.js`, `grades.js`, `plusschool.js`, `data/names.js`, `data/traits.js`, `data/backgrounds.js` | `names.js`, `traits.js`, `villagers-window.js`, `villager-info.js` | Every grade equals the sum of its shown reasons |
-| 5 | Saving, loading, start screen | `save.js`, `start-scene.js` | `save.js`, `save-migrations.js`, `start-scene.js` | Save, load, save again gives the same data |
-| 6 | Problems, choices, autorespond | `problems.js`, `problem-window.js`, `data/problems.js` | `choices.js`, `alerts.js` | Every problem can start, be solved each way, and get worse |
-| 7 | The school year | `calendar.js`, `report-cards.js`, `summer.js` | `calendar.js` (parts) | 10 years run through; seniors leave, freshmen arrive |
-| 8 | Approval and the board | `approval.js`, `board.js`, `approval-window.js` | `mood.js`, `politics.js` (causes) | Neglect gets you warned, then fired, never without a warning |
-| 9 | Budget, salaries, hiring, demands, votes | `budget.js`, `votes.js`, `hiring.js`, `budget-window.js`, `data/demands.js` | - | A failed vote gives exactly the last approved amount |
-| 10 | Crews, blueprints, temporary walls, noise | `projects.js`, `crews.js`, `project-window.js` | `building.js` (parts) | Work never starts while students can reach it |
-| 11 | Conversions, price comparison | `renovation.js` | - | No conversion costs over a quarter of building new |
-| 12 | Phases, portables, moving classes | `phases.js` | - | Classes with a free room keep running; the rest are warned about |
-| 13 | Wear by wing, repairs | `wings.js`, `data/systems.js` | - | Neglected wings break down; maintained ones don't |
-| 14 | Hidden surprises, the old building | `surprises.js`, `data/surprises.js` | - | Each surprise can be found, surveyed and fixed |
-| 15 | Schedule editor | `schedule-editor.js` | `work-grid.js` | Clashes are refused, with the reason |
-| 16 | 150 students, hints, sounds, balance, cleanup | `hints.js`, all data tables | `hints.js` | Everything in part D |
+Which file owns what: `CODE-MAP.md`.
 
-**Each step also updates** `index.html` (load order), `data/help.js` (new keys), the save (new data) and `CODE-MAP.md` (which file owns what).
-
-**Not in this build:** sports and clubs, buses, snow days, friendships, accessibility upgrades, energy-saving renovation, other school types, sandbox mode.
+**Not built:** sports and clubs, buses, snow days, friendships, accessibility upgrades, energy-saving renovation, other school types, sandbox mode.
 
 # C. Technical rules
 
-- **Tables, not code.** Rooms, problems, traits, prices, demands and surprises each get a table in `js/data/`, like `BUILDINGS` now.
+- **Tables, not code.** Rooms, problems, traits, prices, demands and surprises each have a table in `js/data/`.
 - **Causes everywhere.** Grades, moods and votes are lists of `{ text, amount }` added together. The same list gives the number and the explanation.
-- **Walking with 150 people.** Now each student searches the whole map alone. Instead, each destination room gets one shared "distance map", reused until `mapVersion` changes.
-- **Drawing.** `drawMap()` redraws the whole map on every change. It changes to redraw only the changed tiles.
+- **Walking with 150 people.** Each destination has one shared "distance map", reused until `mapVersion` changes.
+- **Drawing.** Only the changed tiles are drawn again.
 - **Building has one path.** Planning, crews and conversions all go through the same "change this tile" function, so floors, walls, prices and saves can't disagree.
 - **Saves** use keys that start with `schoolgame-` and carry a version number.
 - **Pure rules** (votes, grades, schedule, prices) are functions that don't need Phaser, so Node can test them thousands of times.
 - **Reuse the look:** `uiText`, `uiButton`, `uiWindow` and `uiModal` from `js/ui-kit.js` for every window.
 - `reference/` is never edited or loaded.
-
-**Details for step 1, which everything rests on**
-- The new `this.floors` list in `js/map.js` marks tiles with a slab, and which wing they belong to. The wing number is there from the start, because step 13 needs it.
-- The **New wing** tool lays slab in the whole box and walls on its outline, and skips slab that's already there. It can't cover the school path or put a wall on someone.
-- The price shows while you drag; too expensive is red and refused. Removing gives a full refund while planning, none after.
-- Furniture needs a floor. Walls and doors may stand outdoors.
-- `advanceClock` in `js/clock.js` does nothing while planning, but the principal can walk around.
-- The opening checklist grows with the steps: desks and a way in (1), working classrooms and toilets (2), a teacher for each class (3).
-

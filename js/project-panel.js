@@ -118,4 +118,3 @@ function drawDraft(page, args, school, y, put, width) {
 }
 
 BOTTOM_BUTTONS.push({ label: 'Projects', key: 'J', action: (ui) => ui.togglePanel('project'), on: (ui) => ui.isPanelOpen('project'), show: (ui) => ui.school.phase !== 'planning' });
-CONTROLS.push(['J', 'Projects: plans and crews'], ['G', 'Building: repairs and replacing']);

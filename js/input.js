@@ -51,6 +51,13 @@ Object.assign(SchoolScene.prototype, {
       }
     }
 
+    // F9: the test panel (see dev-tools.js).
+    this.input.keyboard.addKey('F9').on('down', () => {
+      if (!this.scene.get('UI').isBlocking()) {
+        this.scene.get('UI').togglePanel('dev');
+      }
+    });
+
     // Esc: close the menu, or put the tool away, or else open the menu.
     this.input.keyboard.addKey('ESC').on('down', () => {
       const ui = this.scene.get('UI');
