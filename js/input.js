@@ -62,8 +62,10 @@ Object.assign(SchoolScene.prototype, {
         }
       } else if (this.tool) {
         this.setTool(null);
-      } else if (ui.panel && !PANELS[ui.panel.name].noClose) {
-        ui.closePanel();
+      } else if (ui.panels.bottom) {
+        ui.closePanel('bottom');
+      } else if (ui.panels.side && !PANELS[ui.panels.side.name].noClose) {
+        ui.closePanel('side');
       } else {
         ui.openMenu();
       }
@@ -77,11 +79,12 @@ Object.assign(SchoolScene.prototype, {
     if (this.clickPerson && this.clickPerson(at)) {
       return;
     }
-    const room = this.roomAt(tile.x, tile.y);
+    const i = this.tileIndex(tile.x, tile.y);
+    const room = this.plannedRoomAt(i) || this.roomAt(tile.x, tile.y);   // (with the plan, if there is one)
     if (room && !room.foreign) {
-      ui.openPanel('room', { room: room.id });
-    } else if (ui.panel && ui.panel.name === 'room') {
-      ui.closePanel();
+      ui.openPanel('room', { tile: i });
+    } else if (ui.isPanelOpen('room')) {
+      ui.closePanel('side');
     }
   },
 });

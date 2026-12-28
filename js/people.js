@@ -124,9 +124,10 @@ Object.assign(SchoolScene.prototype, {
   },
 
   // Is someone on this tile, or stepping onto or off it?
-  isSomeoneAt(x, y) {
-    return this.peopleHere().some((p) => (p.tileX === x && p.tileY === y) ||
-      (Math.floor(p.x / TILE_SIZE) === x && Math.floor(p.y / TILE_SIZE) === y));
+  // (notCrew: crews don't count.)
+  isSomeoneAt(x, y, notCrew) {
+    return this.peopleHere().some((p) => !(notCrew && p.isCrew) && ((p.tileX === x && p.tileY === y) ||
+      (Math.floor(p.x / TILE_SIZE) === x && Math.floor(p.y / TILE_SIZE) === y)));
   },
 
   // ----- WALKING -----

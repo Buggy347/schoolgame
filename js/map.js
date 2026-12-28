@@ -108,10 +108,9 @@ Object.assign(SchoolScene.prototype, {
         room.tiles.forEach((i) => box(i, 0xe83b3b, 0.1));
       }
     }
-    if (this.drawPlans) {
-      this.drawPlans(g, box);   // see plans.js
-    }
+    this.drawPlans(g, box);   // see plans.js
     this.showRoomLabels();
+    this.showSurprises();
   },
 
   // Each room's name, in its middle.

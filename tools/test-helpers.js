@@ -8,6 +8,10 @@ const T = {
 
   // Use a tool on a box of tiles, like a drag with the mouse.
   use(tool, x0, y0, x1 = x0, y1 = y0) {
+    if (TOOLS[tool].shape === 'stamp') {   // (its corner is at x0, y0)
+      x1 = x0 + PORTABLE.width - 1;
+      y1 = y0 + PORTABLE.height - 1;
+    }
     const r = T.s.toolChanges(tool, T.s.boxTiles(x0, y0, x1, y1));
     if (!T.s.useTool(r)) {
       throw new Error(tool + ' at ' + [x0, y0, x1, y1] + ' failed: ' + (r.why || 'too expensive?'));
@@ -15,12 +19,13 @@ const T = {
   },
   // Give the room around a tile a use, and furnish it.
   room(x, y, use) {
-    const room = T.s.roomAt(x, y);
+    const find = () => T.s.plannedRoomAt(T.s.tileIndex(x, y)) || T.s.roomAt(x, y);
+    const room = find();
     if (!room) throw new Error('No room at ' + x + ',' + y);
     if (room.use !== use && !T.s.setRoomUse(room, use)) throw new Error('No use ' + use);
-    const changes = T.s.furnishChanges(T.s.roomAt(x, y), use);
+    const changes = T.s.furnishChanges(find(), use);
     if (changes.length && !T.s.placeChanges(changes, {})) throw new Error('Not furnished: ' + use);
-    return T.s.roomAt(x, y);
+    return find();
   },
 
   // The first school: four classrooms above a hallway, the rest below it.

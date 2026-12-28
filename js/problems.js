@@ -153,6 +153,34 @@ Object.assign(SchoolScene.prototype, {
     const lesson = this.lessons.find((l) => l.group === s.group && l.half === this.half() && l.teacher);
     return lesson ? { at: this.spotIn('office') || this.spotInHall(), students: [s.id], teacher: lesson.teacher, seated: true } : null;
   },
+  // A class that hears the construction now.
+  withNoisyClass() {
+    const lessons = this.lessons.filter((l) => l.half === this.half() && l.period === this.periodNow() && l.teacher && this.rooms[l.room] && this.noiseIn(this.rooms[l.room]) < 0);
+    if (lessons.length === 0) {
+      return null;
+    }
+    const lesson = pick(lessons);
+    const teacher = this.personById(lesson.teacher);
+    return teacher && teacher.here ? { at: this.tileIndex(teacher.tileX, teacher.tileY), teacher: teacher.id, seated: true } : null;
+  },
+  // Another room for the class this teacher has now, for the rest of the half-year.
+  moveNoisyClass(teacher) {
+    const lesson = this.lessonOfTeacher(teacher.id, Math.max(0, this.periodNow()));
+    if (!lesson) {
+      return false;
+    }
+    const free = Object.values(this.rooms).filter((r) => this.roomFits(r, lesson.subject) && this.noiseIn(r) === 0 &&
+      !this.lessons.some((o) => o.half === lesson.half && o.period === lesson.period && o.room === r.id));
+    if (free.length === 0) {
+      this.addNews('There\'s no quiet room free for ' + lesson.group + '.', 'bad');
+      return false;
+    }
+    lesson.room = free[0].id;
+    this.addNews(lesson.group + ' ' + lesson.subject + ' moves to ' + this.roomName(free[0]) + '.', 'plain');
+    // Those in class now walk there.
+    this.groupStudents(lesson.group).filter((s) => s.here && s.slot === lesson.period).forEach((s) => { const at = s.arrived[lesson.period]; this.goToSlot(s); s.arrived[lesson.period] = at; });
+    return true;
+  },
   withUpsetStaff() {
     const people = this.staff.filter((p) => p.here && !p.busy).sort((a, b) => a.mood - b.mood).slice(0, 3);
     if (people.length === 0) {
@@ -402,6 +430,8 @@ Object.assign(SchoolScene.prototype, {
     if (e.follow && chance(e.follow[1])) {
       this.later = (this.later || []).concat({ kind: e.follow[0], students: p.students, teacher: p.teacher, days: 1 });
     }
+    if (e.pauseWork) this.projects.forEach((o) => { o.paused = true; });
+    if (e.moveClass && teacher) this.moveNoisyClass(teacher);
     if (e.promise && students[0]) {
       const grade = this.averageOf(students[0]) || GRADES.start;
       this.promises.push({ student: students[0].id, name: this.nameOf(students[0]), grade: grade, days: PROBLEM_RULES.promise.days });
@@ -423,6 +453,8 @@ Object.assign(SchoolScene.prototype, {
     if (e.suspend) parts.push('they miss ' + counted(e.suspend, 'day'));
     if (e.off) parts.push('no teacher tomorrow');
     if (e.closeRoom) parts.push('the room is out of use today');
+    if (e.pauseWork) parts.push('the crews lose the rest of the day');
+    if (e.moveClass) parts.push('if a quiet room is free');
     if (e.promise) parts.push('the grades must really get better');
     if (e.again !== undefined) parts.push(e.again >= 0.25 ? 'may well happen again' : e.again >= 0.1 ? 'might happen again' : 'won\'t happen again soon');
     return parts.length > 0 ? parts.join(', ') : 'No side effects';

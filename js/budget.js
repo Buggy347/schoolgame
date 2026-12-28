@@ -24,7 +24,7 @@ Object.assign(SchoolScene.prototype, {
 
   startBudget() {
     this.approved = Object.assign({}, FIRST_BUDGET);   // the amounts last approved by the town
-    this.policy = { salary: 0, supplies: 'basic' };
+    this.policy = { salary: 0, supplies: 'basic', autoRepair: true };
     this.request = { running: null, construction: null };   // null: not touched, see requestNow
     this.votesDone = 0;       // the year of the last vote
     this.lastAsked = 0;

@@ -4,32 +4,33 @@
 
 PANELS.room = {
   draw(page, args, school) {
-    const room = school.rooms[args.room];
-    if (!room) {
+    // (With the plan, if the room is part of one.)
+    const room = school.plannedRoomAt(args.tile) || school.rooms[school.roomIdAt[args.tile]];
+    if (!room || room.foreign) {
       return null;
     }
     const planning = school.phase === 'planning';
     const width = page.width - 20;
-    page.text(10, 7, school.roomName(room), 'panelTitle');
+    page.text(10, 7, room.planned ? (room.use ? ROOM_TYPES[room.use].label : 'Room') + ' (Planned)' : school.roomName(room), 'panelTitle');
     let y = 26;
     const put = (text, extra) => {
       const label = page.words(10, y, width, text, 'small', extra);
       y += label.height + 3;
     };
-    const use = room.tiles.length ? school.seen(room.tiles[0], 'use') : room.use;
+    const use = room.use;
     const seats = room.seats.length;
-    put(room.tiles.length + ' tiles' + (seats ? ' · room for ' + seats + ' students' : '') + ' · ' + (school.wings[room.wing] || {}).name);
+    put(room.tiles.length + ' tiles' + (seats ? ' · room for ' + seats + ' students' : '') + ' · ' + (school.wings[room.wing] || { name: 'new wing' }).name);
     if (room.use === 'cafeteria' && seats) {
       put('Seats are used in turns: enough lunch places for about ' + seats * LUNCH_RULES.turns + ' students');
     }
     if (room.use) {
       put(ROOM_TYPES[room.use].text, { color: THEME.color.dim });
       if (room.works) {
-        put(school.isRoomClosed(room) ? 'Closed for construction' : 'Works', { color: school.isRoomClosed(room) ? '#f79617' : '#91db69' });
+        put(room.planned ? 'Will work' : school.isRoomClosed(room) ? 'Closed' : 'Works', { color: room.planned ? '#8fd3ff' : school.isRoomClosed(room) ? '#f79617' : '#91db69' });
       } else {
         put('Needs: ' + room.missing.join(', '), { color: '#fca790' });
       }
-      if (ROOM_TYPES[room.use].teaching && !planning && school.lessonsIn) {
+      if (ROOM_TYPES[room.use].teaching && !planning && !room.planned) {
         const lessons = school.lessonsIn(room.id);
         put(lessons.length ? lessons.map((l) => 'Class ' + (l.period + 1) + ': ' + l.subject + ' ' + l.group).join('\n') : 'No classes here this half-year');
       }
@@ -40,8 +41,9 @@ PANELS.room = {
     }
 
     // What it's for.
-    if (use !== room.use) {
-      put('Planned: ' + (use ? ROOM_TYPES[use].label : 'hallway'), { color: '#8fd3ff' });
+    if (room.tiles.some((i) => school.isBusyTile(i))) {
+      put('A crew works here.', { color: '#f79617' });
+      return y + 6;
     }
     if (args.choosing) {
       page.text(10, y, 'Use it as', 'small', { color: THEME.color.title });
@@ -70,12 +72,13 @@ Object.assign(SchoolScene.prototype, {
   setRoomUse(room, use) {
     const pipes = use && ROOM_TYPES[use].water && !room.water;
     const planning = this.phase === 'planning';
+    const water = use && ROOM_TYPES[use].water;
     const changes = room.tiles.map((i) => {
       const change = { use: use };
       if (pipes) {
         change.pipes = 1;
-      } else if (planning && room.water && !(use && ROOM_TYPES[use].water)) {
-        change.pipes = 0;   // (still planning: the pipes are taken back)
+      } else if (!water && (planning ? room.water : this.seen(i, 'pipes') && !this.pipes[i])) {
+        change.pipes = 0;   // (they're not there yet: the pipes are taken back)
       }
       return [i, change];
     });

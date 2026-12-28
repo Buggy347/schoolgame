@@ -47,18 +47,19 @@ module.exports = {
     await page.run(() => T.look(39, 30, 1));
     await page.wait(100);
     await page.key('b', 'KeyB', 66);
-    const at = await page.run(() => { const b = T.ui.panel.container.list.find((o) => o.text && o.text.startsWith('New Wing')); return { x: T.ui.panel.x + b.x + 10, y: T.ui.panel.y + b.y + 8 }; });
+    const at = await page.run(() => { const b = T.ui.panels.bottom.container.list.find((o) => o.text && o.text.startsWith('New Wing')); return { x: T.ui.panels.bottom.x + b.x + 10, y: T.ui.panels.bottom.y + b.y + 8 }; });
     await page.click(at.x, at.y);
     check(await page.run('T.s.tool') === 'wing', 'the wing tool is picked');
     await page.drag(250, 150, 450, 330);
     await page.wait(200);
-    check(await page.run('Object.keys(T.s.rooms).length') === 1, 'a wing was drawn');
+    check(await page.run('Object.values(T.s.rooms).filter((r) => !r.foreign).length') === 1, 'a wing was drawn');
     await page.click(500, 150, 'right');
     check(await page.run('T.s.tool') === null, 'right-click puts the tool away');
     await page.click(350, 240);
     await page.wait(150);
-    check(await page.run('T.ui.panel && T.ui.panel.name') === 'room', 'a click opens the room');
+    check(await page.run('T.ui.panels.side && T.ui.panels.side.name') === 'room', 'a click opens the room');
     await page.picture('room-panel');
+    await page.key('Escape', 'Escape', 27);   // (the build panel, the room panel, then the menu)
     await page.key('Escape', 'Escape', 27);
     await page.key('Escape', 'Escape', 27);
     check(await page.run('T.ui.menuOpen'), 'Esc opens the menu');

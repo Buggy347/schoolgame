@@ -8,6 +8,7 @@ module.exports = {
       const out = { bad: [], solved: 0 };
       T.until(() => s.minute > 520);
       // A locker, a counselor's office... not needed: only what can start now.
+      s.noiseIn = () => -4;   // (as if a crew works next door)
       for (const [kind, def] of Object.entries(PROBLEMS)) {
         const answers = def.size === 'big' ? def.options.length : 1;
         for (let n = 0; n < answers; n++) {

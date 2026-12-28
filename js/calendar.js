@@ -70,6 +70,7 @@ Object.assign(SchoolScene.prototype, {
   startDay() {
     this.taken = {};
     this.mealsToday = 0;
+    this.crewsMorning();
     if (this.phase === 'school') {
       this.runAll(MORNING);
       this.runYearDay(false);

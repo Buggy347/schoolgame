@@ -27,7 +27,7 @@ Object.assign(SchoolScene.prototype, {
   // The tile as it will be: with the plan being drawn, if there is one.
 
   seen(i, key) {
-    const planned = this.plannedChange ? this.plannedChange(i) : null;
+    const planned = this.plannedChange(i);
     return planned && key in planned ? planned[key] : this[TILE_LAYERS[key]][i];
   },
   seenBuilding(i) {
@@ -51,7 +51,7 @@ Object.assign(SchoolScene.prototype, {
       this.useTool(result);
       return;
     }
-    const price = this.changesPrice(result.changes) + (result.extra || 0);
+    const price = result.temp ? (result.removes ? 0 : result.changes.length * BUILDINGS.tempwall.cost) : this.changesPrice(result.changes);
     const planning = this.phase === 'planning';
     const refund = planning && result.removes;
     const tooMuch = !refund && !this.canAfford('construction', price);
@@ -95,14 +95,13 @@ Object.assign(SchoolScene.prototype, {
   },
 
   // What a tool would do to these tiles: { changes: [[tile, change]...],
-  // why: a text when it can't be done, removes: true for the Remove tool,
-  // extra: a price on top }.
+  // why: a text when it can't be done, removes: true for the Remove tool }.
   toolChanges(name, tiles) {
     const tool = TOOLS[name];
     if (tiles.some((i) => this.isForeign(i))) {
       return { changes: [], why: 'This building isn\'t yours' };
     }
-    if (tiles.some((i) => this.isBusyTile && this.isBusyTile(i))) {
+    if (tiles.some((i) => this.isBusyTile(i))) {
       return { changes: [], why: 'Another project is working here' };
     }
     if (tool.act === 'wing') {
@@ -115,7 +114,7 @@ Object.assign(SchoolScene.prototype, {
       return this.removeChanges(tiles);
     }
     if (tool.act === 'tempwall') {
-      return this.tempWallChanges ? this.tempWallChanges(tiles) : { changes: [], why: 'Only for work after opening day' };
+      return this.tempWallChanges(tiles);
     }
     const changes = [];
     for (const i of tiles) {
@@ -203,8 +202,8 @@ Object.assign(SchoolScene.prototype, {
     let wingId = 0;
     if (kind !== 'portable') {
       for (const [i] of changes) {
-        const near = this.around4(i).map((n) => this.floors[n]).find((id) => id && this.wings[id].kind === kind &&
-          this.wings[id].built === this.year);
+        const near = this.around4(i).map((n) => this.seen(n, 'floor')).find((id) => id && (this.wings[id]
+          ? this.wings[id].kind === kind && this.wings[id].built === this.year : (this.plannedWings || {})[id] === kind));
         if (near) {
           wingId = near;
           break;
@@ -245,7 +244,8 @@ Object.assign(SchoolScene.prototype, {
       }
       return [i, change];
     });
-    return { changes: this.withWing(changes, 'portable'), extra: PRICES.portable };
+    changes[0][1].cost = PRICES.portable;   // (the whole price is on its first tile)
+    return { changes: this.withWing(changes, 'portable') };
   },
 
   // Remove: first what stands there; if nothing does, the floor itself.
@@ -269,11 +269,11 @@ Object.assign(SchoolScene.prototype, {
     return this.placeChanges(result.changes, result);
   },
 
-  // The one door every player's change goes through. opts: extra (a price on
-  // top), removes. Returns true if it was done.
+  // The one door every player's change goes through. opts: removes. Returns
+  // true if it was done.
   placeChanges(changes, opts = {}) {
     if (this.phase !== 'planning') {
-      return this.addToPlan(changes, opts);
+      return opts.temp ? this.placeTemps(changes) : this.addToPlan(changes);
     }
     if (!opts.removes && !this.canAfford('construction', this.changesPrice(changes))) {
       this.note('Too expensive');

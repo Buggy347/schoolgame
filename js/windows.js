@@ -218,23 +218,23 @@ Object.assign(UIScene.prototype, {
 
   setupWindows() {
     this.window = null;   // the open window: { name, args, win }
-    this.panel = null;    // the open side panel
+    this.panels = { side: null, bottom: null };   // the open panels
     this.pageOld = false; // something changed: draw again
     this.input.on('wheel', (pointer, over, dx, dy) => {
-      const open = this.window || (this.panel && this.isOverPanel(pointer) ? this.panel : null);
+      const open = this.window || this.panelUnder(pointer);
       if (open && open.page && open.page.onWheel) {
         open.page.onWheel(Math.sign(dy));
       }
     });
   },
 
-  isOverPanel(pointer) {
-    if (!this.panel) {
-      return false;
-    }
+  // The panel the mouse is on, or null.
+  panelUnder(pointer) {
     const at = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
-    const p = this.panel;
-    return at.x >= p.x && at.x <= p.x + p.width && at.y >= p.y && at.y <= p.y + p.height;
+    return Object.values(this.panels).find((p) => p && at.x >= p.x && at.x <= p.x + p.width && at.y >= p.y && at.y <= p.y + p.height) || null;
+  },
+  isOverPanel(pointer) {
+    return this.panelUnder(pointer) !== null;
   },
 
   // ----- WINDOWS -----
@@ -292,16 +292,18 @@ Object.assign(UIScene.prototype, {
     }
   },
 
-  // ----- SIDE PANELS -----
+  // ----- PANELS -----
+  // Two can be open together: one at the side, and one at the bottom (the
+  // build tools).
 
   openPanel(name, args = {}) {
-    this.closePanel();
-    this.panel = { name: name, args: args, x: 0, y: 0, width: 0, height: 0 };
-    this.drawPanel();
+    const slot = PANELS[name].bottom ? 'bottom' : 'side';
+    this.closePanel(slot);
+    this.panels[slot] = { name: name, args: args, slot: slot, x: 0, y: 0, width: 0, height: 0 };
+    this.drawPanel(this.panels[slot]);
   },
 
-  drawPanel() {
-    const open = this.panel;
+  drawPanel(open) {
     const def = PANELS[open.name];
     const width = def.width || PANEL.width;
     const old = open.container;
@@ -313,16 +315,16 @@ Object.assign(UIScene.prototype, {
     if (old) {
       old.destroy();
     }
-    if (height === null || this.panel !== open) {
+    if (height === null || this.panels[open.slot] !== open) {
       container.destroy();   // there's nothing to show (any more)
-      if (this.panel === open) {
+      if (this.panels[open.slot] === open) {
         open.container = null;
-        this.panel = null;
+        this.panels[open.slot] = null;
       }
       return;
     }
     if (!def.noClose) {
-      page.button(width - 4, 4, '✕', () => this.closePanel(), { origin: [1, 0], stay: true });
+      page.button(width - 4, 4, '✕', () => this.closePanel(open.slot), { origin: [1, 0], stay: true });
     }
     box.setSize(width, height).setInteractive();
     box.input.hitArea.setSize(width, height);
@@ -336,10 +338,10 @@ Object.assign(UIScene.prototype, {
     container.setPosition(open.x, open.y);
   },
 
-  closePanel() {
-    if (this.panel) {
-      const closing = this.panel;
-      this.panel = null;
+  closePanel(slot) {
+    const closing = this.panels[slot];
+    if (closing) {
+      this.panels[slot] = null;
       if (closing.container) {
         closing.container.destroy();
       }
@@ -348,9 +350,12 @@ Object.assign(UIScene.prototype, {
       }
     }
   },
+  isPanelOpen(name) {
+    return Object.values(this.panels).some((p) => p && p.name === name);
+  },
   togglePanel(name, args) {
-    if (this.panel && this.panel.name === name) {
-      this.closePanel();
+    if (this.isPanelOpen(name)) {
+      this.closePanel(PANELS[name].bottom ? 'bottom' : 'side');
     } else {
       this.openPanel(name, args);
     }
@@ -358,19 +363,18 @@ Object.assign(UIScene.prototype, {
 
   // Every frame: draw again what's out of date.
   updateWindows() {
-    if (!this.panel && !this.window && this.school.phase === 'planning') {
+    if (!this.panels.side && !this.window && this.school.phase === 'planning') {
       this.openPanel('checklist');   // back to it when nothing else is open
     }
-    if (this.pageOld) {
-      this.pageOld = false;
-      if (this.window) {
-        this.drawWindow();
+    const old = this.pageOld;
+    this.pageOld = false;
+    if (old && this.window) {
+      this.drawWindow();
+    }
+    for (const panel of Object.values(this.panels)) {
+      if (panel && (old || (!this.window && performance.now() - panel.drawn > PANEL.refresh && !PANELS[panel.name].still))) {
+        this.drawPanel(panel);
       }
-      if (this.panel) {
-        this.drawPanel();
-      }
-    } else if (this.panel && !this.window && performance.now() - this.panel.drawn > PANEL.refresh && !PANELS[this.panel.name].still) {
-      this.drawPanel();
     }
   },
 });

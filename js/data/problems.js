@@ -125,7 +125,7 @@ const PROBLEMS = {
   },
   flood: {
     label: 'Flooded toilets', icon: '≈', size: 'big', patience: 60, helper: 'maintenance', helperCost: 300,
-    weight: (school) => (school.roomsFor('toilets').length > 0 ? 0.35 + (school.wearRisk ? school.wearRisk('pipes') : 0) * 3 : 0),
+    weight: (school) => (school.roomsFor('toilets').length > 0 ? 0.35 + school.wearRisk('pipes') * 3 : 0),
     make: (school) => ({ at: school.spotIn('toilets') }),
     text: () => 'Water everywhere, and it keeps coming.',
     cause: () => 'Worn pipes flood more often. A maintenance worker can fix this alone.',
@@ -146,6 +146,19 @@ const PROBLEMS = {
       { label: 'Listen', minutes: 15, safe: true, effects: { teacher: 6 } },
       { label: 'Give them a day off', minutes: 4, effects: { teacher: 13, off: 1, cost: 250 } },
       { label: 'Tell them to carry on', minutes: 3, effects: { teacher: -7, staff: -0.7 } },
+    ],
+  },
+  noise: {
+    label: 'Noise complaint', icon: '♪', size: 'big', patience: 60,
+    weight: (school) => (school.inClassTime() && school.noisyProject() ? 2.5 : 0),
+    make: (school) => school.withNoisyClass(),
+    text: (school, p) => school.nameOf(school.personById(p.teacher)) + ' can\'t hear a word over the construction.',
+    cause: () => 'Noisy work can wait until after 3:00 (a choice in the plan), or for summer.',
+    ignored: { teacher: -6, staff: -1, everyone: -0.5 },
+    options: [
+      { label: 'Stop the noise for today', minutes: 4, safe: true, effects: { teacher: 4, pauseWork: true } },
+      { label: 'Move this class', minutes: 6, effects: { teacher: 1, moveClass: true } },
+      { label: 'Carry on', minutes: 3, effects: { teacher: -6, staff: -0.5 } },
     ],
   },
   council: {

@@ -8,7 +8,7 @@ const BOTTOM_BAR = { height: 36 };
 //   key:    the key that does the same
 //   action: what a click does;  on: is it picked now?;  show: is it there at all?
 const BOTTOM_BUTTONS = [
-  { label: 'Build', key: 'B', action: (ui) => ui.togglePanel('build'), on: (ui) => !!ui.panel && ui.panel.name === 'build' },
+  { label: 'Build', key: 'B', action: (ui) => ui.togglePanel('build'), on: (ui) => ui.isPanelOpen('build') },
 ];
 
 Object.assign(UIScene.prototype, {
@@ -58,7 +58,7 @@ Object.assign(UIScene.prototype, {
     this.toolHint.setVisible(tool !== null);
     if (tool) {
       this.toolHint.setText(TOOLS[tool].hint + ' Right-click to stop.');
-      const panel = this.panel && PANELS[this.panel.name].bottom ? this.panel.height + 6 : 0;
+      const panel = this.panels.bottom ? this.panels.bottom.height + 6 : 0;
       this.toolHint.setY(VIEW_HEIGHT - BOTTOM_BAR.height - 6 - panel);
     }
   },

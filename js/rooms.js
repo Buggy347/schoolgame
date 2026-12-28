@@ -69,24 +69,25 @@ Object.assign(SchoolScene.prototype, {
     this.numberRooms();
   },
 
-  // Work out what's in a room, and what it still needs.
-  checkRoom(room) {
+  // Work out what's in a room, and what it still needs. look(tile, layer):
+  // what is on a tile (a plan looks at what it will be, see plans.js).
+  checkRoom(room, look = (i, key) => this[TILE_LAYERS[key]][i]) {
     room.count = {};
     let sumX = 0;
     let sumY = 0;
     for (const i of room.tiles) {
       sumX += this.tileX(i);
       sumY += this.tileY(i);
-      const kind = this.buildings[i];
+      const kind = look(i, 'building');
       if (kind) {
         room.count[kind] = (room.count[kind] || 0) + 1;
       }
     }
-    room.count.window = room.walls.filter((i) => this.buildings[i] === 'window').length;
+    room.count.window = room.walls.filter((i) => look(i, 'building') === 'window').length;
     room.middle = { x: Math.round(sumX / room.tiles.length), y: Math.round(sumY / room.tiles.length) };
-    room.wing = mostCommon(room.tiles.map((i) => this.floors[i]));
+    room.wing = mostCommon(room.tiles.map((i) => look(i, 'floor')));
     room.foreign = this.isForeign(room.tiles[0]);
-    room.water = room.tiles.some((i) => this.pipes[i]);
+    room.water = room.tiles.some((i) => look(i, 'pipes'));
     room.missing = [];
     const type = ROOM_TYPES[room.use];
     room.seats = [];
@@ -108,9 +109,9 @@ Object.assign(SchoolScene.prototype, {
       }
       if (type.seat === 'floor') {
         // Standing room: every third free tile.
-        room.seats = room.tiles.filter((i) => !this.buildings[i]).filter((i, n) => n % 3 === 0);
+        room.seats = room.tiles.filter((i) => !look(i, 'building')).filter((i, n) => n % 3 === 0);
       } else if (type.seat) {
-        room.seats = room.tiles.filter((i) => this.buildings[i] === type.seat);
+        room.seats = room.tiles.filter((i) => look(i, 'building') === type.seat);
       }
     }
     room.works = !!type && room.missing.length === 0;

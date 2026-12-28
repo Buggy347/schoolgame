@@ -24,7 +24,7 @@ Object.assign(SchoolScene.prototype, {
     let value = 0;
     const piped = [];
     for (let i = 0; i < this.floors.length; i++) {
-      if (this.isForeign(i)) {
+      if (this.isForeign(i) || this.isPortable(i)) {
         continue;
       }
       if (this.floors[i]) {
@@ -39,7 +39,14 @@ Object.assign(SchoolScene.prototype, {
         piped.push(i);
       }
     }
-    return value + this.countGroups(piped) * PRICES.pipes;
+    const portables = new Set(this.floors.filter((id) => id && this.wings[id] && this.wings[id].kind === 'portable'));
+    return value + this.countGroups(piped) * PRICES.pipes + portables.size * PRICES.portable;
+  },
+
+  // Part of a portable classroom? Those are bought whole.
+  isPortable(i) {
+    const wing = this.wings[this.floors[i]];
+    return !!wing && wing.kind === 'portable';
   },
 
   // A wall on the edge of a wing: it comes with the wing.
@@ -77,6 +84,9 @@ Object.assign(SchoolScene.prototype, {
     let price = 0;
     let work = 0;
     const now = this.buildings[i];
+    if (change.prefab) {
+      return { price: change.cost || 0, work: PRICES.prefabWork };   // it comes ready-made
+    }
     if (change.floor > 0 && !this.floors[i]) {
       price += PRICES.shell;
       work += PRICES.shellWork;
