@@ -5,6 +5,7 @@
 //  The tests are in tools/tests/*.js: each file exports { 'name': async (page, check) => ... }.
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { openGame, ROOT } = require('./browser.js');
 
@@ -23,10 +24,13 @@ async function main() {
       }
     }
   }
+  // Several at once, each in its own browser. Tests marked "alone" (they
+  // measure speed) wait until the others are done.
   let failed = 0;
-  for (const [name, run] of tests) {
+  const runOne = async ([name, run]) => {
     const started = Date.now();
     const problems = [];
+    const notes = [];
     let page;
     try {
       page = await openGame(run.options || {});
@@ -37,6 +41,7 @@ async function main() {
           await page.shot(path.join(ROOT, 'screenshots', file + '.png'));
         }
       };
+      page.report = (text) => notes.push(text);
       const check = (ok, text) => { if (!ok) problems.push(text); };
       if (!run.ownStart) {
         await page.until('T.s && T.s.scene.isActive() && T.ui.ready');
@@ -51,8 +56,19 @@ async function main() {
     }
     failed += problems.length > 0 ? 1 : 0;
     console.log((problems.length ? 'FAILED  ' : 'ok      ') + name + '  (' + ((Date.now() - started) / 1000).toFixed(1) + ' s)' +
-      problems.map((p) => '\n          ' + p).join(''));
-    for (const line of (run.report || [])) console.log('          ' + line);
+      problems.concat(notes).map((p) => '\n          ' + p).join(''));
+  };
+  const together = tests.filter(([, run]) => !run.alone);
+  let next = 0;
+  const worker = async () => {
+    while (next < together.length) {
+      await runOne(together[next++]);
+    }
+  };
+  const atOnce = Math.max(1, Math.min(6, Math.floor(os.cpus().length / 2)));
+  await Promise.all(Array.from({ length: atOnce }, worker));
+  for (const test of tests.filter(([, run]) => run.alone)) {
+    await runOne(test);
   }
   console.log(failed ? failed + ' of ' + tests.length + ' tests failed.' : 'All ' + tests.length + ' tests passed.');
   process.exitCode = failed ? 1 : 0;

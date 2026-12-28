@@ -61,7 +61,7 @@ class SchoolScene extends Phaser.Scene {
     // Everything that takes time goes by game time: none while paused, more
     // at a higher speed.
     let ms = Math.min(delta, 250) * this.speed;
-    while (ms > 0 && !this.menuIsOpen()) {
+    while (ms > 0 && !this.menuIsOpen() && !this.asking()) {
       this.step(Math.min(ms, LONGEST_STEP));
       ms -= LONGEST_STEP;
     }

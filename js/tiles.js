@@ -58,6 +58,11 @@ Object.assign(SchoolScene.prototype, {
     this.findRooms();
     this.drawTiles(tiles);
     this.overlayOld = true;
+    if (this.phase === 'planning') {
+      this.scheduleOld = true;   // (see hiring.js)
+    } else if (this.phase === 'school' && this.lessons) {
+      this.checkLessonRooms();
+    }
   },
 
   // ----- ASKING ABOUT TILES -----
