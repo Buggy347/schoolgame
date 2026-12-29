@@ -25,6 +25,9 @@ const BUILDINGS = {
   workbench:   { label: 'Workbench', cost: 650, use: true, work: 112 },
   instrument:  { label: 'Music seat', cost: 450, use: true, work: 64 },
   table:       { label: 'Table seat', cost: 150, use: true, work: 64 },
+  // A cafeteria table is six of each: a bench, the table, and a bench (LUNCH_TABLE).
+  bench:       { label: 'Bench seat', cost: 75, use: true, work: 32 },
+  cafetable:   { label: 'Cafeteria table', cost: 100, work: 40 },
   // For the people who work here.
   teacherdesk: { label: 'Staff desk', cost: 400, use: true, work: 80 },
   board:       { label: 'Whiteboard', cost: 350, work: 80 },
@@ -35,6 +38,11 @@ const BUILDINGS = {
   // Toilets.
   stall:       { label: 'Toilet stall', cost: 900, use: true, work: 200 },
   sink:        { label: 'Sink', cost: 500, work: 144 },
+  // To keep the building going.
+  shelf:       { label: 'Supply shelf', cost: 350, work: 64 },
+  mopsink:     { label: 'Mop sink', cost: 600, work: 144 },
+  boiler:      { label: 'Boiler', cost: 9000, work: 500 },
+  electric:    { label: 'Electric panel', cost: 3500, work: 300 },
   // For a better room.
   bookshelf:   { label: 'Bookshelf', cost: 300, work: 64, nice: 0.4, niceMax: 2 },
   hoop:        { label: 'Basketball hoop', cost: 1200, work: 160 },
@@ -46,18 +54,21 @@ for (const b of Object.values(BUILDINGS)) {
   b.walk = b.walk === true;
 }
 
-// Floor coverings. A new wing comes with plain vinyl. suits: the kinds of
-// room it makes better (keys of ROOM_TYPES; 'hall' = a hallway).
+// Floors. A new building comes with plain vinyl. suits: the kinds of room it
+// makes better (keys of ROOM_TYPES; 'hall' = a hallway).
 const COVERS = {
-  vinyl:  { label: 'Vinyl floor', cost: 40, work: 20, colors: [0x9babb2, 0x92a1a8], suits: ['hall', 'classroom', 'cafeteria', 'lab', 'art'] },
+  vinyl:  { label: 'Vinyl floor', cost: 40, work: 20, colors: [0x9babb2, 0x92a1a8], suits: ['hall', 'classroom', 'cafeteria', 'lab', 'art', 'custodian', 'mechanical'] },
   carpet: { label: 'Carpet', cost: 45, work: 20, colors: [0x484a77, 0x434570], suits: ['library', 'office', 'staffroom', 'counseling', 'music', 'computers'] },
   wood:   { label: 'Wooden floor', cost: 60, work: 25, colors: [0xcd683d, 0xc4623a], suits: ['gym', 'library', 'staffroom', 'workshop'] },
-  tiles:  { label: 'Tiled floor', cost: 55, work: 25, colors: [0xc7dcd0, 0xb8cfc3], suits: ['toilets', 'cafeteria', 'lab', 'nurse', 'art'] },
+  tiles:  { label: 'Tiled floor', cost: 55, work: 25, colors: [0xc7dcd0, 0xb8cfc3], suits: ['boys', 'girls', 'single', 'cafeteria', 'lab', 'nurse', 'art', 'custodian'] },
 };
+
+// A cafeteria table, in tiles: six students sit on each side.
+const LUNCH_TABLE = { width: 6, height: 3, rows: ['bench', 'cafetable', 'bench'] };
 
 // Prices that aren't a building's (see money.js and plans.js).
 const PRICES = {
-  shell: 1500,        // one tile of a new wing: slab, roof, heating, wiring, outside walls
+  shell: 1500,        // one tile of new building: floor, roof, heating, wiring, outside walls
   shellWork: 45,      // worker-minutes for it
   pipes: 8000,        // water pipes for one room
   pipesWork: 1500,
@@ -65,7 +76,7 @@ const PRICES = {
   demolishWork: 70,
   clear: 10,          // taking away furniture
   clearWork: 20,
-  removeShell: 120,   // tearing down one tile of a wing
+  removeShell: 120,   // tearing down one tile of building
   removeShellWork: 40,
   renovationCap: 0.25,   // renovating never costs more than this share of building the same space new
   portable: 25000,
@@ -75,22 +86,25 @@ const PRICES = {
 // The tools, in groups (the tabs of the Build panel).
 //   build:  what it places (a key of BUILDINGS)
 //   cover:  the floor it lays (a key of COVERS)
-//   act:    'wing', 'remove', 'portable' or 'tempwall': something special (see build.js)
-//   shape:  what a drag covers: a straight 'line', a 'box', or a fixed 'stamp'
+//   act:    'wing', 'remove', 'portable', 'tempwall' or 'lunchtable': something special (see build.js)
+//   shape:  what a drag covers: a straight 'line', a 'box', or a fixed 'stamp' ("size", in tiles)
+const PORTABLE = { width: 9, height: 8 };   // a portable classroom, walls included
 const TOOLS = {
-  wing: { group: 'structure', label: 'New wing', act: 'wing', shape: 'box', hint: 'Drag a box: a slab with a roof, and walls around it.' },
+  wing: { group: 'structure', label: 'New building', act: 'wing', shape: 'box', hint: 'Drag a box: you get the floor, the roof and the outside walls in one go.' },
   wall: { group: 'structure', build: 'wall', shape: 'line', hint: 'Drag to draw a line of walls.' },
   window: { group: 'structure', build: 'window', shape: 'line', hint: 'Click or drag over walls to put windows in them.' },
   door: { group: 'structure', build: 'door', shape: 'line', hint: 'Click a wall to put a door in it.' },
   remove: { group: 'structure', label: 'Remove', act: 'remove', shape: 'box', hint: 'Drag a box: first what stands there goes, then the floor.' },
-  portable: { group: 'structure', label: 'Portable classroom', act: 'portable', shape: 'stamp', hint: 'Click on open grass: a ready-made classroom for 20.' },
+  portable: { group: 'structure', label: 'Portable classroom', act: 'portable', shape: 'stamp', size: PORTABLE, hint: 'Click on open grass: a ready-made classroom for 20.' },
   tempwall: { group: 'structure', label: 'Temporary wall', act: 'tempwall', shape: 'line', hint: 'Closes the work off from students. The crew takes it down afterwards.' },
+  lunchtable: { group: 'seats', label: 'Cafeteria table', act: 'lunchtable', shape: 'stamp', size: LUNCH_TABLE, hint: 'Click on a free floor: a table with benches, six students on each side.' },
 };
 const TOOL_GROUPS = [
   { key: 'structure', label: 'Structure' },
   { key: 'floors', label: 'Floors' },
   { key: 'seats', label: 'Student seats', items: ['desk', 'labbench', 'easel', 'computer', 'workbench', 'instrument', 'table'] },
-  { key: 'furniture', label: 'Furniture', items: ['teacherdesk', 'board', 'counter', 'sofa', 'chair', 'cot', 'stall', 'sink', 'bookshelf', 'hoop', 'locker', 'bin', 'plant'] },
+  { key: 'furniture', label: 'Furniture', items: ['teacherdesk', 'board', 'bookshelf', 'locker', 'sofa', 'chair', 'plant', 'bin', 'hoop', 'cot'] },
+  { key: 'service', label: 'Water and service', items: ['stall', 'sink', 'counter', 'shelf', 'mopsink', 'boiler', 'electric'] },
 ];
 for (const group of TOOL_GROUPS) {
   for (const kind of group.items || []) {
@@ -98,7 +112,7 @@ for (const group of TOOL_GROUPS) {
   }
 }
 for (const [kind, cover] of Object.entries(COVERS)) {
-  TOOLS[kind] = { group: 'floors', cover: kind, label: cover.label, shape: 'box', hint: 'Drag a box to lay this floor.' };
+  TOOLS[kind] = { group: 'floors', cover: kind, label: cover.label, shape: 'box', hint: 'Drag a box. On grass it lays a new floor with a roof; inside it changes the floor.' };
 }
 for (const tool of Object.values(TOOLS)) {
   if (tool.build) {

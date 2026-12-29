@@ -31,14 +31,18 @@ const plus = (tab, more = {}) => ['plus: ' + tab + Object.keys(more).join(' '), 
 const AREAS = {
   planning: [
     ['checklist', 'side', () => T.ui.openPanel('checklist')],
-    ...['structure', 'floors', 'seats', 'furniture'].map((g) => ['build ' + g, 'bottom', (g) => T.ui.openPanel('build', { group: g }), g]),
+    ...['structure', 'floors', 'seats', 'furniture', 'service'].map((g) => ['build ' + g, 'bottom', (g) => T.ui.openPanel('build', { group: g }), g]),
     ['room', 'side', () => T.ui.openPanel('room', { tile: T.s.tileIndex(27, 31) })],
     ['room choosing', 'side', () => T.ui.openPanel('room', { tile: T.s.tileIndex(27, 31), choosing: true })],
     plus('staff'),
+    ['wings empty', 'bottom', () => { T.s.startZones(); T.ui.openPanel('zones'); }],
+    ['wings', 'bottom', () => { T.s.startZones(); T.s.setZone(T.s.addZone(), { grade: 9 }); T.s.addZone(); T.s.paintZone([T.s.tileIndex(27, 31)], 1); T.s.zoneId = 1; T.ui.openPanel('zones'); }],
+    ['dev tools', '', () => T.ui.openWindow('dev')],
   ],
   students: [plus('home'), plus('students'), plus('students', { person: 'student' })],
   schedule: [plus('schedule'), plus('schedule', { lesson: true }), plus('scores')],
-  people: [plus('staff', { list: 'team' }), plus('staff', { list: 'applicants' }), plus('staff', { person: 'staff' }), plus('staff', { person: 'staff', sure: true }),
+  people: [plus('staff', { list: 'team' }), ['vacant', '', () => { T.s.staff.filter((p) => ['cook', 'custodian'].includes(p.role) || p === T.s.staff.find((o) => o.role === 'teacher')).forEach((p) => T.s.leaveStaff(p)); T.ui.openWindow('plus', { tab: 'staff' }); }],
+    ['vacant applicants', '', () => T.ui.openWindow('plus', { tab: 'staff', list: 'applicants', need: { role: 'cook', label: 'Cook' } })], plus('staff', { list: 'applicants' }), plus('staff', { person: 'staff' }), plus('staff', { person: 'staff', sure: true }),
     ...['students', 'staff', 'town'].map((g) => ['approval ' + g, '', (g) => T.ui.openWindow('approval', { group: g }), g])],
   money: [
     ...['now', 'next', 'votes'].map((t) => ['budget ' + t, '', (t) => T.ui.openWindow('budget', { tab: t }), t]),
@@ -54,7 +58,8 @@ const AREAS = {
   tools: [
     ['build', 'bottom', () => { clean(); T.ui.openPanel('build'); }],
     ['build seats', 'bottom', () => { clean(); T.ui.openPanel('build', { group: 'seats' }); }],
-    ['test panel', 'side', () => T.ui.openPanel('dev')],
+    ['wings', 'bottom', () => { T.s.startZones(); T.s.addZone(); T.ui.openPanel('zones'); }],
+    ['dev tools', '', () => T.ui.openWindow('dev')],
   ],
 };
 

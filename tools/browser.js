@@ -28,9 +28,11 @@ function findBrowser() {
   return found;
 }
 
-// Open the game. opts: uiSize ('normal', 'small', 'smaller'). Returns a page:
+// Open the game. opts: uiSize ('normal', 'small', 'smaller'), width, height,
+// ratio (real pixels per CSS pixel). Returns a page:
 //   run(code or function, ...args)  run it in the game, and get what it returns
 //   click(x, y, button), drag(x1, y1, x2, y2), key(name)   in view pixels
+//   resize(width, height, ratio)   another window size, while playing
 //   shot(file)   a picture; errors: every error the page reported; close()
 async function openGame(opts = {}) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'schoolgame-test-'));
@@ -86,7 +88,8 @@ async function openGame(opts = {}) {
   await send('Runtime.enable');
   await send('Log.enable');
   await send('Page.enable');
-  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false, screenWidth: width, screenHeight: height });
+  const setSize = (w, h, ratio = 1) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: ratio, mobile: false, screenWidth: w, screenHeight: h });
+  await setSize(width, height, opts.ratio);
   if (opts.uiSize) {
     await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('schoolgame-options', JSON.stringify({ uiSize: '${opts.uiSize}' })); } catch (e) {}` });
   }
@@ -123,6 +126,11 @@ async function openGame(opts = {}) {
       const held = { left: 1, right: 2, none: 0 }[button];
       await send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button, buttons: type === 'mouseReleased' ? 0 : held, clickCount: 1 });
       await wait(60);
+    },
+    // Make the browser window another size (ratio: real pixels per CSS pixel).
+    async resize(w, h, ratio) {
+      await setSize(w, h, ratio);
+      await wait(1000);
     },
     async click(x, y, button = 'left') {
       await page.mouse('mouseMoved', x, y, 'none');

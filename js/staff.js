@@ -88,8 +88,45 @@ Object.assign(SchoolScene.prototype, {
           this.takeOff(p);
         } else if (p.role === 'custodian') {
           this.cleanRoom(p, ms);
+        } else if (p.role === 'teacher') {
+          this.wander(p);
         }
       }
+    }
+  },
+
+  // During class a teacher walks around: to a free spot in their own room, or
+  // back to the desk. They never leave the room.
+  wander(p) {
+    const period = this.periodNow();
+    const lesson = period >= 0 ? this.lessonOfTeacher(p.id, period) : null;
+    const room = lesson && this.rooms[lesson.room];
+    if (!room || p.place !== 'room-' + room.id || this.minute < PERIODS[period].start || this.minute > PERIODS[period].end - 4) {
+      p.wanderAt = 0;
+      return;
+    }
+    if (!p.wanderAt) {
+      p.wanderAt = this.minute + Math.random() * WANDER.most;
+    }
+    if (this.minute < p.wanderAt) {
+      if (p.path.length === 0 && !p.seat) {
+        p.facing = Math.PI;   // (standing: toward the class)
+      }
+      return;
+    }
+    p.wanderAt = this.minute + WANDER.least + Math.random() * (WANDER.most - WANDER.least);
+    const free = room.tiles.filter((i) => !this.buildings[i]);
+    const desk = chance(WANDER.desk) ? room.tiles.find((i) => this.buildings[i] === 'teacherdesk' && (!this.taken[i] || this.taken[i] === p.id)) : undefined;
+    const goal = desk !== undefined ? desk : pick(free);
+    const path = goal === undefined ? null : this.findPath(p.tileX, p.tileY, this.tileX(goal), this.tileY(goal));
+    if (!path || path.some((t) => this.roomIdAt[this.tileIndex(t.x, t.y)] !== room.id)) {
+      return;
+    }
+    this.leaveSeat(p);
+    p.path = path;
+    if (goal === desk) {
+      p.seat = desk;
+      this.taken[desk] = p.id;
     }
   },
 
@@ -131,7 +168,7 @@ Object.assign(SchoolScene.prototype, {
     if (!room) {
       return;
     }
-    const kinds = p.role === 'cook' ? ['counter'] : p.role === 'custodian' ? [] : ['teacherdesk', 'sofa', 'table', 'chair'];
+    const kinds = p.role === 'cook' ? ['counter'] : p.role === 'custodian' && room.use !== 'custodian' ? [] : ['teacherdesk', 'sofa', 'table', 'chair'];
     this.walkIntoRoom(p, room, room.tiles.filter((i) => kinds.includes(this.buildings[i]))
       .sort((a, b) => kinds.indexOf(this.buildings[a]) - kinds.indexOf(this.buildings[b])));
   },
@@ -154,24 +191,31 @@ Object.assign(SchoolScene.prototype, {
     const taken = this.staff.filter((o) => o !== p && o.role === 'custodian').map((o) => o.place);
     let best = null;
     for (const room of Object.values(this.rooms)) {
-      if (room.dirt > 12 && !room.foreign && !this.isRoomClosed(room) && !taken.includes('room-' + room.id) && (!best || room.dirt > best.dirt)) {
+      if (room.dirt > 12 && !this.isRoomClosed(room) && !taken.includes('room-' + room.id) && (!best || room.dirt > best.dirt)) {
         best = room;
       }
     }
-    return best ? 'room-' + best.id : p.place || 'hall';
+    // Nothing to clean: back to their own office.
+    const office = this.roomsFor('custodian')[0];
+    return best ? 'room-' + best.id : office ? 'room-' + office.id : p.place || 'hall';
   },
 
   cleanRoom(p, ms) {
     const room = p.place && this.rooms[p.place.slice(5)];
     if (room) {
-      const speed = DIRT.cleaned * (0.6 + p.skill / 125) * ((STAFF_TRAITS[p.trait] || {}).speed || 1);
+      const speed = DIRT.cleaned * (0.6 + p.skill / 125) * ((STAFF_TRAITS[p.trait] || {}).speed || 1) * (this.roomsFor('custodian').length > 0 ? 1 : DIRT.noOffice);
       room.dirt = Math.max(0, room.dirt - speed * ms / TIME.msPerMinute);
     }
   },
 });
 
+// A teacher walks to another spot every least to most minutes; desk: the
+// chance that it's back to the desk.
+const WANDER = { least: 3, most: 9, desk: 0.35 };
+
 // scale: how fast rooms get dirty; cleaned: dirt a custodian takes away in a minute.
-const DIRT = { scale: 1, cleaned: 2.2 };
+// noOffice: without a custodian's office they only get this much done.
+const DIRT = { scale: 1, cleaned: 2.2, noOffice: 0.5 };
 
 NEW_GAME_STEPS.push('startStaff');
 TIME_STEPS.push('updateStaff');

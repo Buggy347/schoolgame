@@ -1,5 +1,5 @@
 // data/systems.js - part of the school game (index.html lists every file).
-//  What wears out in a building. Every wing has all four, from 100 (new) to 0.
+//  What wears out in a building. Every section has all four, from 100 (new) to 0.
 //    years:  how long until it's worn out completely
 //    price:  replacing it, for each floor tile (construction money)
 //    work:   worker-minutes for each tile
@@ -22,4 +22,5 @@ const WEAR = {
   portable: 1.5,       // portable classrooms wear faster...
   portableQuality: -1.5, portablesFine: 2, perPortable: -1.2,   // ...aren't nice, and the town minds more than two of them
   wornQuality: -0.6, brokenQuality: -2.5,
+  noMechanical: 1.5, coldQuality: -1.5,   // without a working mechanical room: faster wear, and colder rooms
 };

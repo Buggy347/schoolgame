@@ -5,6 +5,9 @@
 //  A person is plain data (so it can be saved), plus a picture that's made
 //  when it's first shown and never saved.
 
+const FACE_DOWN = ['sofa', 'chair', 'stall', 'counter'];   // furniture where people look down (south)
+const TURN_SHARE = 0.3;   // how much of a turn is made in one frame
+
 Object.assign(SchoolScene.prototype, {
 
   // Give an object everything a walking person needs. who: 'school',
@@ -27,9 +30,9 @@ Object.assign(SchoolScene.prototype, {
     return this.hidePictures(person);
   },
 
-  // The picture and the sign don't belong in a save: hide them from JSON.
+  // The picture, the sign and which way they look don't belong in a save: hide them from JSON.
   hidePictures(person) {
-    for (const key of ['picture', 'sign']) {
+    for (const key of ['picture', 'sign', 'figure', 'facing']) {
       Object.defineProperty(person, key, { value: null, writable: true, enumerable: false, configurable: true });
     }
     return person;
@@ -61,20 +64,21 @@ Object.assign(SchoolScene.prototype, {
     if (person.picture) {
       person.picture.destroy();
       person.picture = null;
+      person.figure = null;
     }
   },
 
   // ----- PICTURES -----
 
-  // Seen from above: shoulders, then the head, with hair on top. Drawn once
-  // for each look, then shown as often as needed.
+  // Seen from above, looking up (north): shoulders, then the head, with hair
+  // on the back of it. Drawn once for each look, then shown as often as needed.
   lookTexture(look) {
     const key = ['person', look.shirt, look.skin, look.hair, look.hat || 0].join('-');
     if (!this.textures.exists(key)) {
       const g = this.make.graphics({}, false);
       const S = 3;   // drawn finer than it's shown
       const at = 16 * S;
-      g.fillStyle(0x2e222f, 0.3).fillEllipse(at, at + 3 * S, 23 * S, 15 * S);   // shadow
+      g.fillStyle(0x2e222f, 0.28).fillEllipse(at, at, 25 * S, 17 * S);   // shadow (all around, because they turn)
       g.fillStyle(look.shirt).fillEllipse(at, at, 21 * S, 13 * S);
       g.fillStyle(look.skin).fillCircle(at, at, 6.5 * S);
       g.fillStyle(look.hair).fillEllipse(at, at + 1.5 * S, 12 * S, 9 * S);
@@ -92,6 +96,8 @@ Object.assign(SchoolScene.prototype, {
     if (!person.picture) {
       const body = this.add.image(0, 0, this.lookTexture(person.look)).setScale((person.look.big ? 1.25 : 1) / 3);
       person.picture = this.add.container(0, 0, [body]).setDepth(5);
+      person.figure = body;   // (only this turns: names and signs stay upright)
+      body.rotation = person.facing || 0;
     }
     return person.picture;
   },
@@ -106,13 +112,31 @@ Object.assign(SchoolScene.prototype, {
         continue;
       }
       const picture = this.pictureOf(p);
-      // Sitting: a little lower on the tile, on the chair.
-      const seated = p.path.length === 0 && this.buildings[this.tileIndex(p.tileX, p.tileY)];
-      picture.setVisible(true).setPosition(p.x, p.y + (seated && !BUILDINGS[seated].walk ? 7 : 0));
+      // Sitting: on the chair, which is lower on the tile. On a bench: close to the table.
+      const kind = p.path.length === 0 && this.buildings[this.tileIndex(p.tileX, p.tileY)];
+      const seated = kind && !BUILDINGS[kind].walk ? kind : null;
+      const tableBelow = seated === 'bench' && this.buildingAt(p.tileX, p.tileY + 1) === 'cafetable';
+      picture.setVisible(true).setPosition(p.x, p.y + (!seated ? 0 : seated === 'bench' ? (tableBelow ? 5 : -6) : 7));
+      this.turnPerson(p, seated, tableBelow);
       if (this.showSign) {
         this.showSign(p);
       }
     }
+  },
+
+  // Turn someone the way they walk, or toward what they sit at. The angle:
+  // 0 is up, a quarter turn is right.
+  turnPerson(p, seated, tableBelow) {
+    const dx = this.tileCenter(p.tileX) - p.x;
+    const dy = this.tileCenter(p.tileY) - p.y;
+    if (dx || dy) {
+      p.facing = Math.atan2(dy, dx) + Math.PI / 2;
+    } else if (seated) {
+      p.facing = seated === 'bench' ? (tableBelow ? Math.PI : 0) : FACE_DOWN.includes(seated) ? Math.PI : 0;
+    }
+    // (Smoothly: never more than a part of the way in one frame.)
+    const left = Phaser.Math.Angle.Wrap((p.facing || 0) - p.figure.rotation);
+    p.figure.rotation = Math.abs(left) < 0.05 ? p.facing || 0 : p.figure.rotation + left * TURN_SHARE;
   },
 
   // Everyone who could be on the map.

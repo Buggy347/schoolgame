@@ -15,29 +15,40 @@ function drawStaffTab(page, args, school) {
     drawStaffPerson(page, args, school, person);
     return;
   }
-  args.list = args.list || (school.staff.length === 0 ? 'applicants' : 'team');
+  args.list = args.list || 'team';
+  const needs = school.hiringNeeds();
   page.buttons(16, 48, 400, [['team', 'The team (' + school.staff.length + ')'], ['applicants', 'Applicants (' + school.applicants.length + ')']].map(([key, label]) => ({
-    label: label, action: () => { args.list = key; }, opts: { picked: args.list === key },
+    label: label, action: () => { args.list = key; args.need = null; }, opts: { picked: args.list === key },
   })));
   const costs = school.staff.reduce((sum, p) => sum + school.salaryOf(p), 0);
   page.plain(page.width - 16, 50, 'Salaries ' + moneyText(costs) + ' a year, of ' + moneyText(school.approved.running), 'small', { color: costs > school.approved.running * 0.92 ? '#fca790' : THEME.color.soft }).setOrigin(1, 0);
 
-  // What's lacking.
-  const needs = school.hiringNeeds();
   let y = 76;
-  if (needs.length > 0) {
-    page.plain(16, y, 'Needed: ' + needs.slice(0, 3).map((n) => n.why).join('; ') + (needs.length > 3 ? '...' : ''), 'small', { color: '#f9c22b' });
-    page.button(16, y + 18, 'Hire everyone needed', () => {
-      const n = school.hireSuggested();
-      page.ui.showNote(n ? counted(n, 'person', 'people') + ' hired' : 'Nobody needed');
-    }, { paint: 'picked' });
-    y += 44;
-  } else {
-    page.plain(16, y, 'Every class has a teacher, and the kitchen and cleaning are covered.', 'small', { color: '#91db69' });
-    y += 22;
-  }
-
   if (args.list === 'team') {
+    // The jobs nobody does yet: a yellow row for each.
+    if (needs.length === 0) {
+      page.plain(16, y, 'No vacant jobs: every class has a teacher, and the kitchen and cleaning are covered.', 'small', { color: '#91db69' });
+      y += 22;
+    } else {
+      page.plain(16, y, 'Vacant jobs: ' + needs.length, 'panelTitle', { color: '#f9c22b' });
+      y += 20;
+      // (Two next to each other. With many, the rest waits its turn.)
+      const wide = 370;
+      const most = 10;
+      needs.slice(0, most).forEach((need, n) => {
+        const x = 16 + (n % 2) * (wide + 10);
+        const top = y + Math.floor(n / 2) * 30;
+        page.add(page.ui.add.rectangle(x, top, wide, 26, 0xf9c22b, 0.14).setOrigin(0, 0).setStrokeStyle(1, 0xf9c22b, 0.7));
+        const name = page.text(x + 8, top + 5, need.label, 'small', { color: '#f9c22b' });
+        const button = page.button(x + wide - 4, top + 3, 'See applicants', () => { args.list = 'applicants'; args.need = { role: need.role, subject: need.subject, label: need.label }; }, { origin: [1, 0] });
+        fitPlain(page.plain(x + 16 + name.width, top + 5, '', 'small'), need.why, wide - name.width - button.width - 32);
+      });
+      y += Math.ceil(Math.min(most, needs.length) / 2) * 30 + 4;
+      if (needs.length > most) {
+        page.plain(16, y, '...and ' + (needs.length - most) + ' more', 'small', { color: THEME.color.dim });
+        y += 18;
+      }
+    }
     page.table(16, y, 750, page.height - y - 10, [
       { label: 'Name', width: 150, value: (p) => p.last + ', ' + p.first, sort: (p) => p.last, color: () => '#ffffff' },
       { label: 'Job', width: 200, value: (p) => staffJob(p), sort: (p) => p.role + p.main },
@@ -46,11 +57,20 @@ function drawStaffTab(page, args, school) {
       { label: 'Classes', width: 64, value: (p) => (p.role === 'teacher' ? school.loadOf(p.id, 0) + ' / ' + school.loadOf(p.id, 1) : '') },
       { label: 'Salary', width: 80, value: (p) => moneyText(school.salaryOf(p)), sort: (p) => p.salary },
       { label: 'Now', width: 110, value: (p) => (school.phase === 'school' ? school.doingText(p) : '') },
-    ], school.staff, { key: 'team', onRow: (p) => { args.person = p.id; }, empty: 'Nobody works here yet: see Applicants.' });
+    ], school.staff, { key: 'team', onRow: (p) => { args.person = p.id; }, empty: 'Nobody works here yet. Press "See applicants" next to a vacant job.' });
     return;
   }
   // Hire by clicking.
-  const list = page.school.applicants;
+  const need = args.need;
+  const list = need ? school.applicants.filter((a) => school.fitsNeed(a, need)) : school.applicants;
+  if (need) {
+    const label = page.text(16, y + 3, 'For the vacant job: ' + need.label, 'small', { color: '#f9c22b' });
+    page.button(26 + label.width, y, 'Show everyone', () => { args.need = null; });
+    y += 28;
+  } else {
+    page.plain(16, y, 'Click someone to hire them.', 'small', { color: THEME.color.dim });
+    y += 20;
+  }
   page.table(16, y, 750, page.height - y - 10, [
     { label: 'Name', width: 140, value: (p) => p.last + ', ' + p.first, sort: (p) => p.last, color: () => '#ffffff' },
     { label: 'Job', width: 190, value: (p) => staffJob(p), sort: (p) => p.role + p.main },
@@ -60,6 +80,10 @@ function drawStaffTab(page, args, school) {
     { label: '', width: 60, value: () => '+ Hire', color: () => '#f9c22b' },
   ], list, { key: 'applicants', rowHeight: 21, onRow: (p) => {
     school.hire(p);
+    if (need && !school.hiringNeeds().some((n) => n.role === need.role && n.subject === need.subject)) {
+      args.list = 'team';   // that job is taken care of: back to the others
+      args.need = null;
+    }
     page.ui.showNote(school.nameOf(p) + ' starts ' + (school.phase === 'school' ? 'today' : 'on the first day'));
   }, empty: 'No applicants left. New ones come every quarter.' });
 }
@@ -88,11 +112,11 @@ function drawStaffPerson(page, args, school, p) {
   if (p.role === 'teacher') {
     y += 8;
     for (const half of [0, 1]) {
-      page.text(16, y, half === 0 ? 'First half of the year' : 'Second half', 'small', { color: THEME.color.title });
+      page.text(16, y, 'Semester ' + (half + 1), 'small', { color: THEME.color.title });
       y += 16;
-      [0, 1, 2, 3].forEach((period) => {
+      ALL_PERIODS.forEach((period) => {
         const l = school.lessonOfTeacher(p.id, period, half);
-        page.plain(16, y, (period + 1) + '.  ' + (l ? l.subject + ' ' + l.group + ', ' + (school.rooms[l.room] ? school.roomName(school.rooms[l.room]) : 'no room') : 'free, to prepare'), 'small', { color: l ? THEME.color.soft : THEME.color.dim });
+        page.plain(16, y, (period + 1) + '.  ' + (l ? l.subject + ' ' + l.group + ', ' + (school.rooms[l.room] ? school.roomName(school.rooms[l.room]) : 'no room') : 'free'), 'small', { color: l ? THEME.color.soft : THEME.color.dim });
         y += 15;
       });
       y += 6;

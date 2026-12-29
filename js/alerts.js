@@ -121,14 +121,14 @@ Object.assign(UIScene.prototype, {
       text: n.item.text, color: { good: '#91db69', bad: '#fca790', plain: '#c7dcd0' }[n.item.tone], at: n.item.at,
     })));
     // (It ends above the hint and the build panel.)
-    const under = this.hint ? this.hintBox.y : VIEW_HEIGHT - BOTTOM_BAR.height - (this.panels.bottom ? this.panels.bottom.height + 6 : 0);
+    const under = this.hint ? this.hintBox.y : this.bottomTop - this.bottomPanelHeight();
     const key = JSON.stringify([under, lines.map((l) => [l.text, l.color])]);
     if (key === this.sideKey) {
       return;   // nothing new
     }
     this.sideKey = key;
     (this.sideTexts || []).forEach((t) => t.destroy());
-    let y = TOP_BAR.height + 6;
+    let y = TOP_BAR.height + 6 + (this.hasAutoButton() ? this.autoButton.height + 7 : 0);
     let full = false;
     this.sideTexts = lines.map((l, n) => {
       if (full) {

@@ -24,7 +24,7 @@ Object.assign(SchoolScene.prototype, {
     let value = 0;
     const piped = [];
     for (let i = 0; i < this.floors.length; i++) {
-      if (this.isForeign(i) || this.isPortable(i)) {
+      if (this.isPortable(i)) {
         continue;
       }
       if (this.floors[i]) {
@@ -100,7 +100,8 @@ Object.assign(SchoolScene.prototype, {
         work += BUILDINGS[now].wall ? PRICES.demolishWork : PRICES.clearWork;
       }
       if (change.building) {
-        const withShell = change.floor > 0 && change.building === 'wall';
+        // (A wall on the outside comes with the floor. While planning, also when it's drawn later.)
+        const withShell = change.building === 'wall' && (change.floor > 0 || (this.phase === 'planning' && !now && this.isOutsideWall(i)));
         price += withShell ? 0 : BUILDINGS[change.building].cost;
         work += BUILDINGS[change.building].work;
       }

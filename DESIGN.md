@@ -20,18 +20,22 @@ You are the principal of a public high school, seen from above. Every school yea
 
 ## The main parts
 
+- **The day** has 5 periods. Every class has four lessons and a lunch in period 2, 3 or 4, so the cafeteria fills in turns. The year has two semesters.
+- **Rooms you need to open:** four classrooms, cafeteria, custodian's office, mechanical room, and restrooms (boys' and girls', or single stalls).
+- **Wings** are optional: paint a part of the school for a grade or a subject, and classes that fit prefer rooms there.
 - **Students** are individuals: grades per course, personality traits, background, mood, records. All of it is in **PlusSchool**, the school's (simulated) office software.
 - **Money:** two accounts, running and construction. Each year you ask the town for an amount for each. If a vote fails, you get the amount last approved.
 - **Construction** has depth. New space is expensive; **renovating is always much cheaper** (at most a quarter of the price of building new).
 - After opening day, visible crews build. During the school year, the work must be closed off with **temporary walls**.
-- Wings age, projects can go in phases, classes move to spare rooms or portables, and old walls hide surprises.
+- The sections of the building age, projects can go in phases, classes move to spare rooms or portables, and old, badly kept walls hide surprises.
 - **Losing:** if approval stays low, the board warns you; a year later you're fired.
 
 ## Look and technology
 
 - Modern day, top-down 2D, on a grid of square tiles. One floor only.
 - JavaScript and Phaser 3, no build tools: double-click `index.html` to play, also without internet.
-- Desktop browser, mouse and keyboard.
+- Desktop browser, mouse and keyboard. The game fills the window at any size, always sharp.
+- Bottom tabs: Construction (build, plans, condition), Wings, PlusSchool (students, staff, schedule), Approval, Budget. Dev tools: the ` key.
 
 ## Later ideas (ask the user first)
 

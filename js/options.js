@@ -1,7 +1,7 @@
 // options.js - part of the school game (index.html lists every file).
 //  The player's own options (the Settings page): volumes, UI size and
 //  fullscreen. Kept in the browser. Loaded BEFORE settings.js,
-//  because the UI size decides the game's size (VIEW_WIDTH, VIEW_HEIGHT).
+//  because the UI size decides the size of the view (fitView).
 
 const OPTIONS_KEY = 'schoolgame-options';
 
@@ -15,9 +15,9 @@ const OPTION_DEFAULTS = {
   hints: true,         // hints for new players
 };
 
-// UI size = the size the game is drawn at, before it is stretched to fill
-// the window. A bigger size makes everything look smaller and shows more
-// of the map. All keep the same shape (25 : 18).
+// UI size = the least the view holds, in view pixels. The view takes the shape
+// of the window, so it's often wider. A bigger size makes everything look
+// smaller and shows more of the map.
 const UI_SIZES = {
   normal:  { label: 'Normal',  width: 800,  height: 576 },
   small:   { label: 'Small',   width: 1000, height: 720 },

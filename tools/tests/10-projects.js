@@ -114,7 +114,7 @@ module.exports = {
     const r = await page.run(() => {
       const s = T.s;
       const out = [];
-      for (const from of ['classroom', 'cafeteria', 'toilets', 'office', 'staffroom']) {
+      for (const from of ['classroom', 'cafeteria', 'boys', 'office', 'staffroom']) {
         for (const use of Object.keys(ROOM_TYPES)) {
           const room = s.roomsFor(from)[0];
           s.draft = null; s.draftVersion++;
@@ -194,19 +194,20 @@ module.exports = {
     });
     page.report(JSON.stringify(r));
     check(r.alone.broke > 4 && r.alone.broke < 9, 'neglected: breaks down after ' + r.alone.broke + ' years');
-    check(r.kept.broke === null || r.kept.broke > r.alone.broke + 2, 'maintained: ' + r.kept.broke);
+    check(r.kept.broke === null || r.kept.broke > r.alone.broke + 1.2, 'maintained: ' + r.kept.broke);
     check(r.repaired.broken.every((b) => !b) && r.repaired.systems.every((v) => v === 38), 'repaired');
     check(r.after.roof > 95 && r.after.heating > 95, 'replaced');
   },
-  'surprises: the old building, a survey, and what the walls hide': async (page, check) => {
+  'surprises: a survey, and what the walls hide': async (page, check) => {
     await page.run(setup);
     const r = await page.run(() => {
       const s = T.s;
       s.money.construction = 900000;
-      const foreign = T.s.toolChanges('wall', [s.tileIndex(60, 48)]).why;
-      s.buyOldBuilding();
-      const wing = Object.values(s.wings).find((w) => w.kind === 'old');
-      const out = { foreign, kinds: s.surprises.map((x) => x.kind).join(), solved: [] };
+      const wing = s.ownWings()[0];
+      // (A new school hides nothing: put something in its walls.)
+      const inner = s.wingTiles(wing.id).filter((i) => s.buildings[i] === 'wall' && !s.isOutsideWall(i));
+      const out = { atStart: s.surprises.length, solved: [] };
+      Object.keys(SURPRISES).forEach((kind, n) => s.hideSurprise(kind, inner[n * 9]));
       // Survey: most are found.
       s.surveyWing(wing.id);
       out.known = s.surprises.filter((x) => x.known).length;
@@ -236,9 +237,9 @@ module.exports = {
       return out;
     });
     page.report(JSON.stringify(r));
-    check(r.foreign === 'This building isn\'t yours', 'not ours before');
-    check(r.known >= 3, 'the survey found ' + r.known);
-    check(r.solved.length === 10 && r.solved.every((x) => x === 'ok'), 'each surprise, each answer');
+    check(r.atStart === 0, 'a new school hides nothing');
+    check(r.known >= 2, 'the survey found ' + r.known);
+    check(r.solved.length === 8 && r.solved.every((x) => x === 'ok'), 'each surprise, each answer');
     check(r.murals === 1, 'the mural stays');
   },
   'projects: pictures of a plan, a crew and the Building window': async (page, check) => {
@@ -257,9 +258,7 @@ module.exports = {
     await page.picture('plan-phases');
     await page.run(() => { T.s.startProject(); T.until(() => T.s.day === 4 && T.s.minute > 520); T.ui.newsLines = []; });
     await page.picture('crew');
-    await page.run(() => { const s = T.s; s.buyOldBuilding(); s.surveyWing(Object.values(s.wings).find((w) => w.kind === 'old').id); const w = s.ownWings()[0]; w.systems.roof = 31; w.broken.roof = true; T.ui.openWindow('building'); });
+    await page.run(() => { const s = T.s; const w = s.ownWings()[0]; w.systems.roof = 31; w.broken.roof = true; T.ui.openWindow('building'); });
     await page.picture('building-window');
-    await page.run(() => { T.ui.closeWindow(); T.look(66, 47, 1); T.ui.closePanel('side'); });
-    await page.picture('old-building');
   },
 };

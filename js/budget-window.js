@@ -130,4 +130,4 @@ const BUDGET_TABS = {
   },
 };
 
-BOTTOM_BUTTONS.push({ label: 'Budget', key: 'M', action: (ui) => ui.toggleWindow('budget'), show: (ui) => ui.school.phase !== 'planning' });
+BOTTOM_BUTTONS.push({ label: 'Budget', key: 'M', icon: 'budget', order: 6, action: (ui) => ui.toggleWindow('budget'), show: (ui) => ui.school.phase !== 'planning' });

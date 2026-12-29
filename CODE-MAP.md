@@ -34,10 +34,10 @@ There are no build tools: `index.html` loads every file in order, and they share
 | `js/data/problems.js` | problems, their choices and effects |
 | `js/data/demands.js` | what the town can want |
 | `js/data/systems.js` | roof, heating, pipes, wiring: how fast they wear |
-| `js/data/surprises.js` | what hides in old walls |
+| `js/data/surprises.js` | what hides in old, badly kept walls |
 | `js/data/names.js`, `js/data/help.js` | names; the Controls page |
 
-Some rules sit at the top of their own file: `VOTE` (`votes.js`), `APPROVAL` (`approval.js`), `BOARD` (`board.js`), `CREW` and `NOISE` (`projects.js`), `HINTS` (`hints.js`).
+Some rules sit at the top of their own file: `VOTE` (`votes.js`), `APPROVAL` (`approval.js`), `BOARD` (`board.js`), `CREW` and `NOISE` (`projects.js`), `WANDER` (`staff.js`), `ZONES` (`zones.js`), `HINTS` (`hints.js`).
 
 ## The school (world)
 
@@ -58,7 +58,8 @@ Some rules sit at the top of their own file: `VOTE` (`votes.js`), `APPROVAL` (`a
 | File | Owns |
 |---|---|
 | `records.js`, `grades.js`, `report-cards.js` | who the students are; learning; report cards, state tests, history |
-| `schedule.js`, `hiring.js` | who teaches what, when and where; applicants |
+| `schedule.js`, `hiring.js` | who teaches what, when and where, and who has lunch when; vacant jobs and applicants |
+| `zones.js` | the Wings tab: parts of the school for a grade or a subject (`zones` in the code, because `wings` are the sections that wear out) |
 | `problems.js` | problems, autorespond, choices |
 | `approval.js`, `board.js` | moods and the town's opinion; demands, the yearly review, being fired |
 | `budget.js`, `votes.js` | costs and the yearly request; the town vote |
@@ -70,7 +71,7 @@ Some rules sit at the top of their own file: `VOTE` (`votes.js`), `APPROVAL` (`a
 |---|---|
 | `plans.js` | the plan being drawn: phases, price, gaps, temporary walls |
 | `projects.js`, `crews.js` | paid projects and their steps; the workers |
-| `wings.js`, `surprises.js` | wear, breakdowns, repairs; hidden surprises, surveys, the old building |
+| `wings.js`, `surprises.js` | the building's sections: wear, breakdowns, repairs; hidden surprises and surveys |
 
 ## The interface
 
@@ -79,12 +80,12 @@ Some rules sit at the top of their own file: `VOTE` (`votes.js`), `APPROVAL` (`a
 | `ui-kit.js`, `title-case.js`, `fonts.js`, `data/font-files.js` | the look: colours, texts, buttons, windows, fonts |
 | `ui-scene.js`, `windows.js` | the UI layer; windows, panels, tables, charts |
 | `top-bar.js`, `bottom-bar.js`, `alerts.js`, `hints.js` | the bars; news and questions; hints |
-| `build-panel.js`, `room-panel.js`, `project-panel.js` | the panels |
+| `build-panel.js`, `project-panel.js`, `room-panel.js` | the Construction tab: tools and plans; the room panel |
 | `plusschool.js`, `staff-window.js`, `schedule-editor.js` | PlusSchool and its bigger tabs |
 | `approval.js`, `budget-window.js`, `building-window.js` | the other windows |
 | `pause-menu.js`, `settings-menu.js`, `options.js`, `start-scene.js` | the menu, the settings, the start screen |
-| `sound.js`, `save.js`, `main.js` | sounds; saving; starting the game |
-| `dev-tools.js` | the test panel (F9) |
+| `sound.js`, `save.js`, `main.js` | sounds; saving, and upgrading old saves (`SAVE_UPGRADES`); starting the game, and fitting it to the window (`refitGame`, with `fitView` in `settings.js`) |
+| `dev-tools.js` | the dev tools (the ` key) |
 
 ## Tests
 
@@ -94,5 +95,5 @@ Some rules sit at the top of their own file: `VOTE` (`votes.js`), `APPROVAL` (`a
 |---|---|
 | `tools/play-test.js`, `tools/browser.js` | running the tests; the hidden Chrome |
 | `tools/test-helpers.js` | `T`: builds, plays days and whole careers, finds overlapping texts |
-| `tools/tests/*.js` | the tests, by subject. `20-careers.js` checks the balance, `40-interface.js` clicks every button |
+| `tools/tests/*.js` | the tests, by subject. `20-careers.js` checks the balance, `40-interface.js` clicks every button, `43-window-sizes.js` tries other window sizes |
 | `tools/make-sounds.py` | makes the bell and the hammer |

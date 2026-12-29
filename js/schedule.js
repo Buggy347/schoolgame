@@ -1,19 +1,20 @@
 // schedule.js - part of the school game (index.html lists every file).
 //  The schedule: which class ("9A") has which subject, with which teacher, in
-//  which room, in which of the four periods. Students of one class stay
-//  together all day. (Methods of the school scene.)
+//  which room, in which of the five periods. Students of one class stay
+//  together all day: four lessons, and lunch in the period that's left. (Methods
+//  of the school scene.)
 //
 //  this.groups:  [{ name: '9A', grade: 9, electives: ['Spanish', 'Drama'] }]
-//  this.lessons: [{ id, half (0 or 1), group, period (0 to 3), subject,
+//  this.lessons: [{ id, half (0 or 1: the semester), group, period (0 to 4), subject,
 //                   teacher (a staff id or null), room (a room id or null),
 //                   locked: true (set by the player: automatic planning keeps it),
 //                   movedFrom: the room it was in before construction }]
 
-// Work out the best schedule for one half-year. Pure: it only looks at what
+// Work out the best schedule for one semester. Pure: it only looks at what
 // it's given, so it can be tested without the game.
-//   needs:    [{ group, subject, size }] (four for each group)
+//   needs:    [{ group, grade, subject, size }] (four for each group)
 //   teachers: [{ id, main, second, skill }]
-//   rooms:    [{ id, use, seats }]
+//   rooms:    [{ id, use, seats, zone (the wing it's in: { grade, subject }, or nothing) }]
 //   locked:   lessons that must stay as they are
 function planLessons(needs, teachers, rooms, locked = [], tries = SCHEDULE_RULES.tries) {
   const byGroup = new Map();
@@ -23,7 +24,9 @@ function planLessons(needs, teachers, rooms, locked = [], tries = SCHEDULE_RULES
     }
     byGroup.get(need.group).push(need);
   }
-  const orders = permutations([0, 1, 2, 3]);
+  // For each lunch period: every order of the four periods that are left.
+  const orders = {};
+  LUNCH_PERIODS.forEach((lunch) => { orders[lunch] = permutations(ALL_PERIODS.filter((p) => p !== lunch)); });
   let best = null;
 
   for (let attempt = 0; attempt < tries; attempt++) {
@@ -32,6 +35,7 @@ function planLessons(needs, teachers, rooms, locked = [], tries = SCHEDULE_RULES
     const load = new Map();          // teacher -> classes a day
     const homeRoom = new Map();      // teacher -> the room they had last
     const lessons = [];
+    const lunches = {};              // period -> how many classes eat then
     let total = 0;
     const take = (lesson) => {
       lessons.push(lesson);
@@ -58,6 +62,9 @@ function planLessons(needs, teachers, rooms, locked = [], tries = SCHEDULE_RULES
           continue;
         }
         const classes = (load.get(t.id) || 0) + (extraLoad.get(t.id) || 0);
+        if (classes >= SCHEDULE_RULES.mostLoad) {
+          continue;
+        }
         const cost = fits + classes * 0.6 + (classes >= SCHEDULE_RULES.goodLoad ? 6 : 0) - t.skill / 200;
         if (cost < teacherCost) {
           teacherCost = cost;
@@ -72,7 +79,7 @@ function planLessons(needs, teachers, rooms, locked = [], tries = SCHEDULE_RULES
           continue;
         }
         const cost = at * 8 + Math.max(0, need.size - r.seats) * 5 + Math.max(0, r.seats - need.size) * 0.05 -
-          (teacher && homeRoom.get(teacher) === r.id ? 1 : 0);
+          (teacher && homeRoom.get(teacher) === r.id ? 1 : 0) - zoneLikes(r.zone, need);
         if (cost < roomCost) {
           roomCost = cost;
           room = r.id;
@@ -84,9 +91,13 @@ function planLessons(needs, teachers, rooms, locked = [], tries = SCHEDULE_RULES
     for (const group of shuffled([...byGroup.keys()])) {
       const fixed = locked.filter((l) => l.group === group);
       const list = byGroup.get(group).filter((n) => !fixed.some((l) => l.subject === n.subject));
-      const periods = [0, 1, 2, 3].filter((p) => !fixed.some((l) => l.period === p));
+      // Lunch: the period (out of those that are free) with the fewest classes eating.
+      const open = LUNCH_PERIODS.filter((p) => !fixed.some((l) => l.period === p));
+      const lunch = shuffled(open.length > 0 ? open : LUNCH_PERIODS).sort((a, b) => (lunches[a] || 0) - (lunches[b] || 0))[0];
+      lunches[lunch] = (lunches[lunch] || 0) + 1;
+      const periods = ALL_PERIODS.filter((p) => p !== lunch && !fixed.some((l) => l.period === p));
       let bestOrder = null;
-      for (const order of orders) {
+      for (const order of orders[lunch]) {
         const spots = order.filter((p) => periods.includes(p)).slice(0, list.length);
         const extraLoad = new Map();
         let cost = 0;
@@ -112,6 +123,15 @@ function planLessons(needs, teachers, rooms, locked = [], tries = SCHEDULE_RULES
     }
   }
   return best ? best.lessons : [];
+}
+
+// How much a class likes a room because of the wing it's in (see zones.js).
+// Only a wish: the right kind of room and enough seats count for more.
+function zoneLikes(zone, need) {
+  if (!zone || (!zone.grade && !zone.subject)) {
+    return 0;
+  }
+  return (!zone.grade || zone.grade === need.grade) && (!zone.subject || zone.subject === need.subject) ? SCHEDULE_RULES.zoneFits : -SCHEDULE_RULES.zoneOther;
 }
 
 function shuffled(list) {
@@ -169,7 +189,7 @@ Object.assign(SchoolScene.prototype, {
       this.staff.some((t) => t.role === 'teacher' && (t.main === key || t.second === key)));
   },
 
-  // Which subjects a class has in one half-year.
+  // Which subjects a class has in one semester.
   subjectsFor(group, half) {
     const set = (half + group.grade) % 2;
     return Object.keys(SUBJECTS).filter((s) => !SUBJECTS[s].elective && SUBJECTS[s].set === set).concat(group.electives[set]);
@@ -191,11 +211,11 @@ Object.assign(SchoolScene.prototype, {
       group.electives.forEach((e) => { given[e] = (given[e] || 0) + 1; });
     }
     const teachers = this.staff.filter((t) => t.role === 'teacher');
-    const rooms = Object.values(this.rooms).filter((r) => r.works && !r.foreign && ROOM_TYPES[r.use].teaching && !this.isRoomClosed(r) && this.canReachRoom(r))
-      .map((r) => ({ id: r.id, use: r.use, seats: r.seats.length }));
+    const rooms = Object.values(this.rooms).filter((r) => r.works && ROOM_TYPES[r.use].teaching && !this.isRoomClosed(r) && this.canReachRoom(r))
+      .map((r) => ({ id: r.id, use: r.use, seats: r.seats.length, zone: this.zoneOfRoom(r) }));
     for (const half of onlyHalves) {
       const needs = this.groups.flatMap((g) => this.subjectsFor(g, half).map((subject) => ({
-        group: g.name, subject: subject, size: this.groupStudents(g.name).length,
+        group: g.name, grade: g.grade, subject: subject, size: this.groupStudents(g.name).length,
       })));
       const locked = this.lessons.filter((l) => l.half === half && l.locked &&
         needs.some((n) => n.group === l.group && n.subject === l.subject) && (!l.teacher || teachers.some((t) => t.id === l.teacher)));
@@ -211,6 +231,15 @@ Object.assign(SchoolScene.prototype, {
   lessonFor(group, period, half = this.half()) {
     return this.lessons.find((l) => l.group === group && l.period === period && l.half === half) || null;
   },
+  // The period a class has lunch in: the one without a lesson.
+  lunchOf(group, half = this.half()) {
+    return LUNCH_PERIODS.find((p) => !this.lessonFor(group, p, half));
+  },
+  // Is it lunch for some of the students now?
+  lunchOn() {
+    const slot = this.slotNow();
+    return LUNCH_PERIODS.includes(slot) && this.groups.some((g) => !this.lessonFor(g.name, slot));
+  },
   lessonOfTeacher(id, period, half = this.half()) {
     return this.lessons.find((l) => l.teacher === id && l.period === period && l.half === half) || null;
   },
@@ -220,12 +249,12 @@ Object.assign(SchoolScene.prototype, {
 
   // Can this class be taught in this room now?
   roomFits(room, subject) {
-    return !!room && room.works && !room.foreign && !this.isRoomClosed(room) && SUBJECTS[subject].rooms.includes(room.use);
+    return !!room && room.works && !this.isRoomClosed(room) && SUBJECTS[subject].rooms.includes(room.use);
   },
 
   // Rooms changed (closed, furnished, torn down): classes that lost theirs
   // move to a free room, and go back when the old one is ready again.
-  // Returns { moved, homeless }: lists of lessons of the current half.
+  // Returns { moved, homeless }: lists of lessons of the current semester.
   repairRooms() {
     const moved = [];
     const homeless = [];

@@ -9,8 +9,8 @@ const T = {
   // Use a tool on a box of tiles, like a drag with the mouse.
   use(tool, x0, y0, x1 = x0, y1 = y0) {
     if (TOOLS[tool].shape === 'stamp') {   // (its corner is at x0, y0)
-      x1 = x0 + PORTABLE.width - 1;
-      y1 = y0 + PORTABLE.height - 1;
+      x1 = x0 + TOOLS[tool].size.width - 1;
+      y1 = y0 + TOOLS[tool].size.height - 1;
     }
     const r = T.s.toolChanges(tool, T.s.boxTiles(x0, y0, x1, y1));
     if (!T.s.useTool(r)) {
@@ -216,6 +216,7 @@ T.things = () => {
   return out;
 };
 // Texts that lie over each other, or stick out of their window: [sentence].
+// (A tab's yellow badge is meant to stick out.)
 T.audit = () => {
   const wrong = [];
   const all = T.things();
@@ -233,7 +234,7 @@ T.audit = () => {
     const b = o.box;
     if (b.left < -1 || b.top < -1 || b.right > VIEW_WIDTH + 1 || b.bottom > VIEW_HEIGHT + 1) wrong.push(name(o) + ' is off the screen');
     const r = roots.get(o.root);
-    if (r && (b.left < r.left || b.right > r.right + 1 || b.bottom > r.bottom + 1 || b.top < r.top)) wrong.push(name(o) + ' sticks out of its window');
+    if (r && o.thing.name !== 'badge' && (b.left < r.left || b.right > r.right + 1 || b.bottom > r.bottom + 1 || b.top < r.top)) wrong.push(name(o) + ' sticks out of its window');
   }
   for (let a = 0; a < texts.length; a++) {
     for (let b = a + 1; b < texts.length; b++) {
@@ -252,7 +253,7 @@ T.clickables = (slot) => {
   const ui = T.ui;
   const root = slot ? ui.panels[slot] && ui.panels[slot].container : ui.window && ui.window.win.container;
   return T.things().filter((o) => o.root && (o.root === root || (ui.window && !slot && o.root === ui.window.win.layer)) && o.thing.input && o.thing.input.enabled && o.thing.listenerCount('pointerdown') > 0)
-    .map((o) => ({ label: o.thing.text || 'row', x: o.box.centerX, y: o.box.centerY, state: o.thing.paintState || '' }));
+    .map((o) => ({ label: o.thing.text || o.thing.name || 'row', x: o.box.centerX, y: o.box.centerY, state: o.thing.paintState || '' }));
 };
 // What the player sees and what the school is, as one text: did a click do something?
 T.sign = () => JSON.stringify(T.s.snapshot()) + T.things().map((o) => (o.thing.text || '') + (o.thing.paintState || '') + Math.round(o.box.x) + ',' + Math.round(o.box.y)).join('|');

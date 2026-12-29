@@ -47,6 +47,8 @@ Object.assign(SchoolScene.prototype, {
         this.covers[i] = null;
         this.pipes[i] = 0;
         this.useAt[i] = null;
+        this.zoneAt[i] = 0;
+        this.zonesOld = true;
       }
     }
     this.mapChanged(changes.map(([i]) => i));
@@ -125,12 +127,6 @@ Object.assign(SchoolScene.prototype, {
 
   isSchoolPath(x, y) {
     return x >= SCHOOL_PATH.left && x <= SCHOOL_PATH.right && y >= SCHOOL_PATH.top;
-  },
-
-  // Is the tile part of a building that isn't the school's (yet)? See surprises.js.
-  isForeign(i) {
-    const wing = this.wings[this.floors[i]];
-    return !!wing && wing.owned === false;
   },
 
   // The middle of a tile, in pixels (for x and for y).

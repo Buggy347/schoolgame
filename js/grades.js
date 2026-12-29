@@ -50,7 +50,7 @@ Object.assign(SchoolScene.prototype, {
     add('Big class (' + size + ')', size > GRADES.crowdFrom ? (size - GRADES.crowdFrom) * GRADES.crowding : 0);
     add('Library', this.roomsFor('library').length > 0 ? GRADES.library : 0);
     add('Class supplies', this.suppliesEffect ? this.suppliesEffect() : 0);
-    add('Hungry', lesson.period >= 2 && student.ate === false ? -3 : 0);
+    add('Hungry', lesson.period > this.lunchOf(lesson.group) && student.ate === false ? -3 : 0);
     add('Late', here && here.late ? -4 : 0);
     return causes;
   },
@@ -80,7 +80,7 @@ Object.assign(SchoolScene.prototype, {
     }
     // Walking about makes the hallways dirty.
     for (const room of Object.values(this.rooms)) {
-      if (!room.use && !room.foreign && room.tiles.length > 12) {
+      if (!room.use && room.tiles.length > 12) {
         this.addDirt(room, this.students.length * 0.12);
       }
     }

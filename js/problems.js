@@ -88,7 +88,7 @@ Object.assign(SchoolScene.prototype, {
   // ----- WHO AND WHERE -----
 
   spotInHall() {
-    const halls = Object.values(this.rooms).filter((r) => !r.use && !r.foreign && r.tiles.length > 12 && !this.isRoomClosed(r) && this.canReachRoom(r));
+    const halls = Object.values(this.rooms).filter((r) => !r.use && r.tiles.length > 12 && !this.isRoomClosed(r) && this.canReachRoom(r));
     const hall = halls.sort((a, b) => b.tiles.length - a.tiles.length)[chance(0.75) ? 0 : halls.length - 1];
     const free = hall ? hall.tiles.filter((i) => !this.buildings[i]) : [];
     return free.length > 0 ? pick(free) : this.tileIndex(SCHOOL_PATH.left, SCHOOL_PATH.top);
@@ -99,6 +99,12 @@ Object.assign(SchoolScene.prototype, {
       return null;
     }
     const free = pick(rooms).tiles.filter((i) => !this.buildings[i]);
+    return free.length > 0 ? pick(free) : null;
+  },
+  // A restroom that's in use (of anyone, or one these students can go to).
+  spotInRestroom(students) {
+    const rooms = this.allRestrooms().filter((r) => this.canReachRoom(r) && (!students || students.every((s) => this.restroomsFor(s).includes(r))));
+    const free = rooms.length > 0 ? pick(rooms).tiles.filter((i) => !this.buildings[i]) : [];
     return free.length > 0 ? pick(free) : null;
   },
   spotNear(kind) {
@@ -115,7 +121,7 @@ Object.assign(SchoolScene.prototype, {
   },
   // How full the hallways are, for their size: 1 = normal.
   crowding() {
-    const hall = Object.values(this.rooms).filter((r) => !r.use && !r.foreign).reduce((sum, r) => sum + r.tiles.length, 0);
+    const hall = Object.values(this.rooms).filter((r) => !r.use).reduce((sum, r) => sum + r.tiles.length, 0);
     return clamp(this.students.length * 2.6 / Math.max(20, hall), 0.5, 2.5);
   },
 
@@ -135,14 +141,37 @@ Object.assign(SchoolScene.prototype, {
     }
     return chosen.length === count ? { at: opts.at, students: chosen } : null;
   },
-  withClassStudent() {
+  // Students who have a break: at lunch, or else anyone (between classes).
+  withFreeStudents(count) {
+    const lunch = this.lunchOn();
+    return this.withStudents(count, { at: lunch && chance(0.6) && this.spotIn('cafeteria') || this.spotInHall(), test: (s) => !lunch || s.slot === 'lunch' });
+  },
+  // Students who should be in class, but hide in a restroom.
+  withSkippers(count) {
+    const found = this.withStudents(count, { at: 0, test: (s) => typeof s.slot === 'number' });
+    if (found) {
+      found.at = this.spotInRestroom(found.students.map((id) => this.personById(id))) || this.spotInHall();
+    }
+    return found;
+  },
+  // The room the principal stands in (0 = none).
+  principalRoom() {
+    return this.roomIdAt[this.tileIndex(this.principal.tileX, this.principal.tileY)];
+  },
+  // Someone in the middle of a lesson. byTrouble: those who get into trouble
+  // more often first. With the principal in the room, it rarely happens.
+  withClassStudent(byTrouble) {
     const period = this.periodNow();
     const seated = this.students.filter((s) => s.here && !s.inProblem && s.seat !== null && s.slot === period && this.hasArrived(s));
     if (period < 0 || seated.length === 0) {
       return null;
     }
-    const s = pick(seated);
+    const found = byTrouble ? this.withStudents(1, { at: 0, test: (o) => seated.includes(o) }) : null;
+    const s = found ? this.personById(found.students[0]) : pick(seated);
     const lesson = this.lessonFor(s.group, period);
+    if (this.roomIdAt[this.tileIndex(s.tileX, s.tileY)] === this.principalRoom() && !chance(PROBLEM_RULES.watched)) {
+      return null;
+    }
     return lesson && lesson.teacher ? { at: this.tileIndex(s.tileX, s.tileY), students: [s.id], teacher: lesson.teacher, seated: true } : null;
   },
   withUnhappyParent() {
@@ -164,7 +193,7 @@ Object.assign(SchoolScene.prototype, {
     const teacher = this.personById(lesson.teacher);
     return teacher && teacher.here ? { at: this.tileIndex(teacher.tileX, teacher.tileY), teacher: teacher.id, seated: true } : null;
   },
-  // Another room for the class this teacher has now, for the rest of the half-year.
+  // Another room for the class this teacher has now, for the rest of the semester.
   moveNoisyClass(teacher) {
     const lesson = this.lessonOfTeacher(teacher.id, Math.max(0, this.periodNow()));
     if (!lesson) {
@@ -214,11 +243,46 @@ Object.assign(SchoolScene.prototype, {
       }
     }
   },
+  // Where someone can stand to deal with something on tile i: on it or next to
+  // it, but never on the other side of a wall.
   spotsBy(i) {
-    return [i, ...this.around8(i)].map((n) => ({ x: this.tileX(n), y: this.tileY(n) }));
+    const room = this.roomIdAt[i];
+    const spots = [i, ...this.around8(i)].filter((n) => this.isWalkable(this.tileX(n), this.tileY(n)));
+    const same = spots.filter((n) => this.roomIdAt[n] === room);
+    return (same.length > 0 ? same : spots).map((n) => ({ x: this.tileX(n), y: this.tileY(n) }));
   },
   distanceTo(person, p) {
     return Math.hypot(person.x / TILE_SIZE - this.tileX(p.at) - 0.5, person.y / TILE_SIZE - this.tileY(p.at) - 0.5);
+  },
+  // Is someone standing close enough to deal with it (and not behind a wall)?
+  isAtProblem(person, p, reach = PROBLEM_RULES.reach) {
+    const mine = this.roomIdAt[this.tileIndex(person.tileX, person.tileY)];
+    const there = this.roomIdAt[p.at];
+    return person.path.length === 0 && this.distanceTo(person, p) <= reach && (mine === there || !mine || !there);
+  },
+
+  // Send the principal to a problem. Every way of responding comes here: a
+  // click on the icon, on the line in the list, and autorespond.
+  respondTo(p, byPlayer) {
+    const me = this.principal;
+    if (this.isAtProblem(me, p)) {
+      return true;
+    }
+    const path = this.findPathToAny(me.tileX, me.tileY, this.spotsBy(p.at), 'principal');
+    if (path) {
+      me.path = path;
+      me.ordered = !!byPlayer;
+      me.going = p.id;
+      if (byPlayer) {
+        this.note(this.speed === 0 ? 'The principal goes there when you unpause' : 'The principal is on the way');
+      }
+    } else if (byPlayer) {
+      this.note('The principal can\'t get there');
+    }
+    return !!path;
+  },
+  isOnTheWay(p) {
+    return this.principal.going === p.id && this.principal.path.length > 0;
   },
 
   updateProblems(ms) {
@@ -231,8 +295,8 @@ Object.assign(SchoolScene.prototype, {
     for (const p of this.problems.slice()) {
       const def = PROBLEMS[p.kind];
       const helper = p.helper ? this.personById(p.helper) : null;
-      const principalThere = this.principal.path.length === 0 && this.distanceTo(this.principal, p) <= PROBLEM_RULES.reach;
-      const helperThere = !!helper && helper.path.length === 0 && this.distanceTo(helper, p) <= PROBLEM_RULES.reach + 0.5;
+      const principalThere = this.isAtProblem(this.principal, p);
+      const helperThere = !!helper && this.isAtProblem(helper, p, PROBLEM_RULES.reach + 0.5);
       if (principalThere && (p.chosen !== null || def.size === 'small')) {
         // Dealing with it.
         p.work = p.work === null ? def.minutes : p.work;
@@ -277,16 +341,13 @@ Object.assign(SchoolScene.prototype, {
     }
     const mine = this.problems.filter((p) => !p.helper);
     me.manual = false;
-    if (mine.some((p) => this.distanceTo(me, p) <= PROBLEM_RULES.reach)) {
+    if (mine.some((p) => this.isAtProblem(me, p))) {
       return;   // busy with one
     }
     const next = mine.filter((p) => p.noWay !== this.mapVersion)
       .sort((a, b) => a.until - b.until)[0];
     if (next) {
-      const path = this.findPathToAny(me.tileX, me.tileY, this.spotsBy(next.at).filter((t) => this.isWalkable(t.x, t.y)), 'principal');
-      if (path) {
-        me.path = path;
-      } else {
+      if (!this.respondTo(next)) {
         next.noWay = this.mapVersion;
       }
       return;
@@ -491,7 +552,7 @@ NEW_GAME_STEPS.push('startProblems');
 TIME_STEPS.push('updateProblems');
 MORNING.push('problemsMorning');
 EVENING.unshift('problemsEvening');
-DAY_EVENTS.push([PERIODS[1].end + 5, (school) => { if (school.phase === 'school') school.problemsAgain(); }]);
+DAY_EVENTS.push([PERIODS[2].end + 5, (school) => { if (school.phase === 'school') school.problemsAgain(); }]);
 SAVED.push('disorder', 'problems', 'nextProblemId', 'auto', 'promises', 'brokenRooms', 'later');
 
 QUESTIONS.problem = {
@@ -530,18 +591,23 @@ QUESTIONS.problem = {
 SIDE_SOURCES.unshift((school) => school.problems.slice().sort((a, b) => a.until - b.until).slice(0, 8).map((p) => {
   const left = Math.max(0, Math.round((p.until - school.minute) / 5) * 5);
   const helper = p.helper ? school.personById(p.helper) : null;
-  const state = p.chosen !== null || (p.work !== null && p.work > 0) ? 'you\'re on it' : helper ? helper.last + ' is on it' : left + ' min left';
+  const state = p.chosen !== null || (p.work !== null && p.work > 0) ? 'you\'re on it' : school.isOnTheWay(p) ? 'you\'re on the way' : helper ? helper.last + ' is on it' : left + ' min left';
   const room = school.rooms[school.roomIdAt[p.at]];
   return {
     text: PROBLEMS[p.kind].icon + ' ' + PROBLEMS[p.kind].label + ' · ' + (room ? school.roomName(room) : 'outside') + ' · ' + state,
     color: helper || p.chosen !== null ? '#c7dcd0' : (p.until - school.minute) / p.total < 0.35 ? '#fca790' : '#f9c22b',
-    at: { x: school.tileX(p.at), y: school.tileY(p.at) },
+    // A click: look there, and send the principal.
+    action: () => {
+      school.scene.get('UI').goTo({ x: school.tileX(p.at), y: school.tileY(p.at) });
+      school.respondTo(p, true);
+    },
   };
 }));
 
 Object.assign(SchoolScene.prototype, {
 
-  // A bubble over every problem, with a ring that runs out.
+  // A bubble over every problem, as big at any zoom. The ring around it runs
+  // out; once someone deals with it, a green one fills up.
   showProblems() {
     this.problemPictures = this.problemPictures || new Map();
     for (const [id, picture] of this.problemPictures) {
@@ -550,24 +616,69 @@ Object.assign(SchoolScene.prototype, {
         this.problemPictures.delete(id);
       }
     }
+    const pointer = this.input.activePointer;
+    const over = this.problems.length > 0 && this.scene.get('UI').isOverPanel(pointer) ? null : this.problemUnder(pointer);
     for (const p of this.problems) {
+      const def = PROBLEMS[p.kind];
       let c = this.problemPictures.get(p.id);
       if (!c) {
-        c = this.add.container(this.tileCenter(this.tileX(p.at)), this.tileCenter(this.tileY(p.at)) - 34).setDepth(7);
+        c = this.add.container(0, 0).setDepth(7);
         c.ring = this.add.graphics();
-        c.add([c.ring, this.add.text(0, 0, PROBLEMS[p.kind].icon, uiStyle('heading', { color: '#2e222f' })).setOrigin(0.5)]);
+        c.add([c.ring, this.add.text(0, 0, def.icon, uiStyle('title', { color: '#2e222f' })).setOrigin(0.5)]);
         this.problemPictures.set(p.id, c);
       }
+      const at = this.bubbleAt(p);
       const share = clamp((p.until - this.minute) / p.total, 0, 1);
-      const taken = p.helper || p.chosen !== null;
-      const color = taken ? 0x91db69 : share < 0.35 ? 0xe83b3b : 0xf9c22b;
+      const helped = p.helper && p.helpWork !== undefined ? 1 - p.helpWork / ((def.minutes || 12) * 1.3) : 0;
+      const minutes = p.chosen !== null ? def.options[p.chosen].minutes : def.minutes;
+      const done = clamp(p.work !== null && minutes ? 1 - p.work / minutes : helped, 0, 1);
+      const taken = p.helper || p.chosen !== null || p.work !== null || this.isOnTheWay(p);
+      const urgent = !taken && share < 0.35;
+      // (It beats when it's urgent.)
+      c.setPosition(at.x, at.y).setScale((p === over ? 1.15 : 1) * (urgent ? 1 + 0.1 * Math.sin(this.time.now / 130) : 1) / this.viewZoom());
+      const ring = (color, part) => c.ring.lineStyle(5, color).beginPath().arc(0, 0, BUBBLE.size, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * part).strokePath();
       c.ring.clear();
-      c.ring.fillStyle(0xffffff).fillCircle(0, 0, 12);
-      c.ring.lineStyle(4, 0x2e222f, 0.5).strokeCircle(0, 0, 13);
-      c.ring.lineStyle(4, color).beginPath().arc(0, 0, 13, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (taken ? 1 : share)).strokePath();
+      c.ring.fillStyle(0xffffff).fillTriangle(-7, BUBBLE.size - 3, 7, BUBBLE.size - 3, 0, BUBBLE.size + 9);   // points at the place
+      c.ring.fillStyle(0xffffff).fillCircle(0, 0, BUBBLE.size);
+      c.ring.lineStyle(5, taken ? 0x165a4c : 0x625565).strokeCircle(0, 0, BUBBLE.size);
+      ring(taken ? 0x91db69 : urgent ? 0xe83b3b : 0xf9c22b, taken ? done : share);
     }
+    this.showProblemTip(over);
+  },
+
+  // Where a bubble is, on the map: over the tile, at any zoom.
+  bubbleAt(p) {
+    return { x: this.tileCenter(this.tileX(p.at)), y: this.tileCenter(this.tileY(p.at)) - 10 - (BUBBLE.size + 9) / this.viewZoom() };
+  },
+  // The problem whose bubble is under the mouse, or null.
+  problemUnder(pointer) {
+    const at = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    const near = (p) => { const b = this.bubbleAt(p); return Math.hypot(b.x - at.x, b.y - at.y) * this.viewZoom(); };
+    return this.problems.filter((p) => near(p) <= BUBBLE.size + 4).sort((a, b) => near(a) - near(b))[0] || null;
+  },
+
+  // The mouse is on a bubble: say what it is, and what a click does.
+  showProblemTip(p) {
+    if (!this.problemTip || !this.problemTip.scene) {
+      this.problemTip = uiText(this, 0, 0, '', 'body', { plain: true, align: 'center', backgroundColor: '#2e222ff2', padding: { x: 9, y: 5 } }).setOrigin(0.5, 1).setDepth(9);
+    }
+    const show = !!p && !this.menuIsOpen();
+    this.problemTip.setVisible(show);
+    if (show !== !!this.problemHand) {
+      this.problemHand = show;
+      this.input.setDefaultCursor(show ? 'pointer' : 'default');
+    }
+    if (!show) {
+      return;
+    }
+    const helper = p.helper ? this.personById(p.helper) : null;
+    const state = p.chosen !== null || p.work !== null ? 'You\'re dealing with it' : this.isOnTheWay(p) ? 'You\'re on the way'
+      : helper ? this.nameOf(helper) + ' takes care of it' : Math.max(1, Math.round(p.until - this.minute)) + ' minutes left. Click to send the principal';
+    const at = this.bubbleAt(p);
+    this.problemTip.setText(PROBLEMS[p.kind].label + '\n' + state).setScale(1 / this.viewZoom()).setPosition(at.x, at.y - (BUBBLE.size + 8) / this.viewZoom());
   },
 });
+const BUBBLE = { size: 17 };   // half its width, in view pixels
 
-BOTTOM_BUTTONS.push({ label: 'Autorespond', key: 'R', action: (ui) => ui.school.setAuto(!ui.school.auto), on: (ui) => ui.school.auto, show: (ui) => ui.school.phase !== 'planning' });
-CONTROLS.splice(4, 0, ['Right-click a problem', 'Send the principal to deal with it']);
+BOTTOM_BUTTONS.push({ label: 'Auto respond', key: 'R', keyOnly: true, action: (ui) => ui.school.setAuto(!ui.school.auto), show: (ui) => ui.school.phase !== 'planning' });
+CONTROLS.splice(4, 0, ['Click an incident', 'Send the principal to deal with it']);

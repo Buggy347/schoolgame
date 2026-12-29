@@ -1,5 +1,53 @@
 // A school day: the schedule, walking, on time, grades with reasons.
 module.exports = {
+  'schedule: four lessons and a lunch for everyone': async (page, check) => {
+    const r = await page.run(() => {
+      T.open();
+      const s = T.s;
+      const out = { bad: [], lunches: {}, wrongRoom: 0, outside: 0, wandered: 0 };
+      for (const g of s.groups) for (const half of [0, 1]) {
+        const free = ALL_PERIODS.filter((p) => !s.lessonFor(g.name, p, half));
+        if (free.length !== 1 || !LUNCH_PERIODS.includes(free[0])) out.bad.push(g.name + ' ' + free);
+        if (half === 0) out.lunches[free[0]] = (out.lunches[free[0]] || 0) + 1;
+      }
+      out.most = Math.max(...s.staff.map((p) => Math.max(s.loadOf(p.id, 0), s.loadOf(p.id, 1))));
+      // One day: who uses which restroom, and where teachers are in class.
+      s.rollProblems = () => {};
+      const spots = {};
+      out.standing = 0;
+      let eating = 0;
+      T.until(() => {
+        for (const x of s.students) {
+          const room = x.here && s.roomAt(x.tileX, x.tileY);
+          if (room && x.errand === 'toilet' && x.path.length === 0 && !s.restroomsFor(x).includes(room)) out.wrongRoom++;
+          if (x.here && x.slot === 'lunch' && x.seat) eating++;
+          if (s.troubleOf(x)) out.standing++;
+        }
+        const n = s.periodNow();
+        if (n >= 0 && s.minute > PERIODS[n].start + 1 && s.minute < PERIODS[n].end - 1) for (const t of s.staff) {
+          const l = t.role === 'teacher' && s.lessonOfTeacher(t.id, n);
+          if (!l) continue;
+          if (s.roomIdAt[s.tileIndex(t.tileX, t.tileY)] !== l.room) out.outside++;
+          (spots[t.id] = spots[t.id] || new Set()).add(t.tileX + ',' + t.tileY);
+        }
+        return s.minute > 910;
+      });
+      out.spots = Object.values(spots).map((x) => x.size);
+      out.eating = eating;
+      out.ate = s.students.filter((x) => x.ate).length;
+      out.present = s.students.filter((x) => !x.absent).length;
+      return out;
+    });
+    page.report(JSON.stringify(r));
+    check(r.bad.length === 0, 'four lessons and one lunch: ' + r.bad.join('; '));
+    check(Object.keys(r.lunches).length === 3, 'lunch in three periods: ' + JSON.stringify(r.lunches));
+    check(r.most <= 4, 'no teacher has more than 4 classes: ' + r.most);
+    check(r.wrongRoom === 0, 'wrong restroom: ' + r.wrongRoom);
+    check(r.outside === 0, 'teachers stay in their room: ' + r.outside);
+    check(r.spots.every((n) => n > 8), 'teachers walk around: ' + r.spots);
+    check(r.ate > r.present * 0.9, 'they eat');
+    check(r.standing === 0, 'nobody stands around without a seat: ' + r.standing);
+  },
   'schedule: nothing is double-booked': async (page, check) => {
     const r = await page.run(() => {
       T.open();
@@ -25,7 +73,7 @@ module.exports = {
       for (let d = 0; d < 5; d++) {
         T.until(() => T.s.minute >= 903);
         const s = T.s;
-        out.days.push(Object.assign({ ate: s.students.filter((x) => x.ate).length, trouble: s.studentTrouble(), byPeriod: [0, 1, 2, 3].map((p) => s.students.filter((x) => x.arrived[p] !== null && x.arrived[p] > PERIODS[p].start + 3).length) }, s.attendance));
+        out.days.push(Object.assign({ ate: s.students.filter((x) => x.ate).length, trouble: s.studentTrouble(), byPeriod: ALL_PERIODS.map((p) => s.students.filter((x) => x.arrived[p] !== null && x.arrived[p] > PERIODS[p].start + 3).length) }, s.attendance));
         T.until(() => T.s.minute >= 1010);
         out.days[d].stillHere = s.students.filter((x) => x.here).length;
         out.days[d].dirt = Math.round(Math.max(...Object.values(s.rooms).map((x) => x.dirt)));

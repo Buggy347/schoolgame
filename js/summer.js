@@ -88,7 +88,7 @@ SIDE_SOURCES.push((school) => {
   return school.taskList.map((t) => ({ text: '• ' + t.text, color: '#f9c22b', action: () => t.open(school.scene.get('UI')) }));
 });
 
-BOTTOM_BUTTONS.unshift({ label: 'Start the school year', key: 'N', paint: 'picked', on: () => true,
+BOTTOM_BUTTONS.push({ label: 'Start the school year', key: 'N', icon: 'start', order: 0.5, gold: true,
   show: (ui) => ui.school.phase === 'summer', action: (ui) => ui.school.finishSummer() });
 
 SAVED.push('leftStaff');

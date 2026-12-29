@@ -70,34 +70,17 @@ function makeSettingsPage(scene, cx, top, onBack) {
     show();
   };
 
-  // UI size: the size the game is drawn at (UI_SIZES). It only changes when
-  // the page loads, so the school is saved first (autosave), and "Continue" on
-  // the start screen goes on. The first click asks "Sure?".
+  // UI size: how big everything is drawn (UI_SIZES). It changes at once.
   const uiSize = (y) => {
     const sizeKeys = Object.keys(UI_SIZES);
     const sizeWidth = 82;
-    const note = uiText(scene, right, y + 31, 'This restarts the game. Your school is saved: press Continue.', 'small').setOrigin(1, 0).setVisible(false);
-    page.add(note);
-    let asking = null;   // the size waiting for a second click
     sizeKeys.forEach((key, i) => {
       const x = right - (sizeKeys.length - 1 - i) * (sizeWidth + THEME.gap) - sizeWidth / 2;
       const b = button(x, y, UI_SIZES[key].label, sizeWidth, () => {
-        if (key === options.uiSize || asking) {
-          if (asking === key) {
-            setOption('uiSize', key);
-            autosaveNow(scene);
-            location.reload();
-          }
-          return;
+        if (key !== options.uiSize) {
+          setOption('uiSize', key);
+          refitGame();   // see main.js
         }
-        asking = key;
-        b.setText('Sure?');
-        note.setVisible(true);
-        scene.time.delayedCall(4000, () => {
-          asking = null;
-          b.setText(UI_SIZES[key].label);
-          note.setVisible(false);
-        });
       });
       paintButton(b, key === options.uiSize ? 'picked' : 'normal');
     });

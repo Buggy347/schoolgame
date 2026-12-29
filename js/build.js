@@ -5,7 +5,6 @@
 //  (Methods of the school scene.)
 
 const PREVIEW_COLORS = { good: 0x8fd3ff, bad: 0xe83b3b };
-const PORTABLE = { width: 9, height: 8 };   // a portable classroom, walls included
 
 Object.assign(SchoolScene.prototype, {
 
@@ -19,7 +18,11 @@ Object.assign(SchoolScene.prototype, {
 
   // Pick a tool, or put it away (null). Picking the same one again does too.
   setTool(tool) {
+    const before = this.tool;
     this.tool = tool === this.tool ? null : tool;
+    if (before !== this.tool && this.scene.get('UI').ready) {
+      this.scene.get('UI').pageOld = true;   // (the picked one stands out)
+    }
     this.drag = null;
   },
 
@@ -45,6 +48,10 @@ Object.assign(SchoolScene.prototype, {
     const pointer = this.input.activePointer;
     const end = this.tileUnderPointer(pointer);
     const tiles = this.toolTiles(end);
+    if (TOOLS[this.tool].act === 'zone') {
+      this.updateZoneTool(end, tiles, pointer);   // see zones.js
+      return;
+    }
     const result = this.toolChanges(this.tool, tiles);
     if (this.drag && !pointer.leftButtonDown()) {
       this.drag = null;
@@ -75,11 +82,11 @@ Object.assign(SchoolScene.prototype, {
   // "end" while nothing is dragged), as tile numbers.
   toolTiles(end) {
     const start = this.drag || end;
-    const shape = TOOLS[this.tool].shape;
+    const { shape, size } = TOOLS[this.tool];
     if (shape === 'stamp') {
-      const x = clamp(end.x - 4, 0, MAP_WIDTH - PORTABLE.width);
-      const y = clamp(end.y - 4, 0, MAP_HEIGHT - PORTABLE.height);
-      return this.boxTiles(x, y, x + PORTABLE.width - 1, y + PORTABLE.height - 1);
+      const x = clamp(end.x - Math.floor(size.width / 2), 0, MAP_WIDTH - size.width);
+      const y = clamp(end.y - Math.floor(size.height / 2), 0, MAP_HEIGHT - size.height);
+      return this.boxTiles(x, y, x + size.width - 1, y + size.height - 1);
     }
     let toX = end.x;
     let toY = end.y;
@@ -98,9 +105,6 @@ Object.assign(SchoolScene.prototype, {
   // why: a text when it can't be done, removes: true for the Remove tool }.
   toolChanges(name, tiles) {
     const tool = TOOLS[name];
-    if (tiles.some((i) => this.isForeign(i))) {
-      return { changes: [], why: 'This building isn\'t yours' };
-    }
     if (tiles.some((i) => this.isBusyTile(i))) {
       return { changes: [], why: 'Another project is working here' };
     }
@@ -109,6 +113,9 @@ Object.assign(SchoolScene.prototype, {
     }
     if (tool.act === 'portable') {
       return this.portableChanges(tiles);
+    }
+    if (tool.act === 'lunchtable') {
+      return this.lunchTableChanges(tiles);
     }
     if (tool.act === 'remove') {
       return this.removeChanges(tiles);
@@ -123,6 +130,11 @@ Object.assign(SchoolScene.prototype, {
         changes.push([i, change]);
       }
     }
+    // (Floors on grass: they need a number, like a new building.)
+    const slabs = changes.filter(([, c]) => c.floor === -1);
+    if (slabs.length > 0) {
+      this.withWing(slabs, 'new');
+    }
     return { changes: changes, why: changes.length === 0 ? this.whyNot(tiles[0], tool) : '' };
   },
 
@@ -130,15 +142,31 @@ Object.assign(SchoolScene.prototype, {
     if (this.isSchoolPath(this.tileX(i), this.tileY(i))) {
       return 'The school path stays free';
     }
-    if (tool.cover || !BUILDINGS[tool.build].wall) {
-      return this.seen(i, 'floor') ? 'Something is in the way' : 'Needs a floor: build a wing first';
+    if (tool.cover) {
+      return 'It has this floor already';
+    }
+    if (!BUILDINGS[tool.build].wall) {
+      return this.seen(i, 'floor') ? 'Something is in the way' : 'Needs a floor first (see Floors)';
     }
     return '';
   },
 
+  // A floor: a new one on grass (with a roof over it), or another kind inside.
   coverChange(i, cover) {
+    if (!this.seen(i, 'floor')) {
+      return this.isSchoolPath(this.tileX(i), this.tileY(i)) ? null : cover === 'vinyl' ? { floor: -1 } : { floor: -1, cover: cover };
+    }
     const wall = this.seenBuilding(i) !== null && BUILDINGS[this.seenBuilding(i)].wall && this.seenBuilding(i) !== 'door';
-    return this.seen(i, 'floor') && !wall && (this.seen(i, 'cover') || 'vinyl') !== cover ? { cover: cover } : null;
+    return !wall && (this.seen(i, 'cover') || 'vinyl') !== cover ? { cover: cover } : null;
+  },
+
+  // A cafeteria table with its benches: all of it, or nothing.
+  lunchTableChanges(tiles) {
+    const kindAt = (n) => LUNCH_TABLE.rows[Math.floor(n / LUNCH_TABLE.width)];
+    if (tiles.some((i, n) => !this.placeChange(i, kindAt(n)))) {
+      return { changes: [], why: 'Needs ' + LUNCH_TABLE.width + ' × ' + LUNCH_TABLE.height + ' free floor tiles' };
+    }
+    return { changes: tiles.map((i, n) => [i, { building: kindAt(n) }]) };
   },
 
   // Put a building on a tile: null if that's not possible.
@@ -162,8 +190,8 @@ Object.assign(SchoolScene.prototype, {
     return { building: kind };
   },
 
-  // A new wing: a slab under the whole box, and walls on its outline. Where
-  // there's a floor already, everything stays as it is.
+  // A new building, or a part added to one: a slab under the whole box, and
+  // walls on its outline. Where there's a floor already, everything stays as it is.
   wingChanges(tiles) {
     const xs = tiles.map((i) => this.tileX(i));
     const ys = tiles.map((i) => this.tileY(i));
@@ -198,7 +226,7 @@ Object.assign(SchoolScene.prototype, {
     return { changes: this.withWing(changes, 'new'), why: changes.length === 0 ? 'There is a floor here already' : '' };
   },
 
-  // Give new slabs their wing: the one next to them if it's from the same
+  // Give new slabs their number: that of the part next to them if it's from the same
   // year (it was built together), or a new number.
   withWing(changes, kind) {
     let wingId = 0;

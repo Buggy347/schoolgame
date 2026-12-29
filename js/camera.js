@@ -21,6 +21,9 @@ Object.assign(SchoolScene.prototype, {
     if (this.watching) {
       cam.centerOn(this.watching.x, this.watching.y);
     }
+    if (this.scene.get('UI').typing) {
+      return;   // (those keys are letters now)
+    }
 
     if (this.cursors.left.isDown || this.wasd.A.isDown)  { cam.scrollX -= distance; }
     if (this.cursors.right.isDown || this.wasd.D.isDown) { cam.scrollX += distance; }
@@ -37,7 +40,21 @@ Object.assign(SchoolScene.prototype, {
   },
   setViewZoom(zoom) {
     const cam = this.cameras.main;
-    cam.setZoom(Phaser.Math.Clamp(zoom, MIN_ZOOM, MAX_ZOOM) * SCREEN_ZOOM);
+    // (Never so far out that the map doesn't fill the screen.)
+    const least = Math.max(MIN_ZOOM, VIEW_WIDTH / (MAP_WIDTH * TILE_SIZE), VIEW_HEIGHT / (MAP_HEIGHT * TILE_SIZE));
+    cam.setZoom(Phaser.Math.Clamp(zoom, least, Math.max(least, MAX_ZOOM)) * SCREEN_ZOOM);
     cam.setBounds(0, 0, MAP_WIDTH * TILE_SIZE, MAP_HEIGHT * TILE_SIZE);
+    this.filterMap();   // see map.js
+  },
+
+  // The window changed (see refitGame in main.js): look at the same place.
+  viewWillChange() {
+    const middle = this.cameras.main.midPoint;
+    this.viewBefore = { zoom: this.viewZoom(), x: middle.x, y: middle.y };
+  },
+  viewChanged() {
+    this.setViewZoom(this.viewBefore.zoom);
+    this.cameras.main.centerOn(this.viewBefore.x, this.viewBefore.y);
+    sharpenTexts(this.children.list);
   },
 });

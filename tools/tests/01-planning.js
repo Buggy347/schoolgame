@@ -1,5 +1,46 @@
 // Planning: building within the fund, undoing for free, opening.
 module.exports = {
+  'planning: floors, cafeteria tables and restrooms': async (page, check) => {
+    const r = await page.run(() => {
+      const s = T.s;
+      const out = {};
+      const start = s.money.construction;
+      // A floor on the grass, then another one over it.
+      T.use('carpet', 5, 5, 8, 8);
+      out.floor = start - s.money.construction;
+      out.cover = s.covers[s.tileIndex(6, 6)];
+      T.use('wood', 5, 5, 8, 8);
+      out.changed = start - s.money.construction;
+      out.path = s.useTool(s.toolChanges('wood', s.boxTiles(39, 50, 40, 51)));
+      // Only a table with its benches, on enough floor.
+      out.small = s.useTool(s.toolChanges('lunchtable', s.boxTiles(5, 5, 10, 7)));
+      T.use('wing', 20, 5, 33, 16);
+      T.use('lunchtable', 22, 8);
+      out.seats = s.buildings.filter((b) => b === 'bench').length;
+      out.table = s.buildings.filter((b) => b === 'cafetable').length;
+      T.use('remove', 5, 5, 8, 8); T.use('remove', 20, 5, 33, 16); T.use('remove', 20, 5, 33, 16);
+      out.back = s.money.construction === start;
+      while (s.ownWings().length > 0 && s.floors.some((f) => f)) { const all = s.boxTiles(0, 0, 79, 59); s.useTool(s.toolChanges('remove', all)); }
+      s.forgetEmptyWings();
+      // Restrooms: boys' and girls', or two single-stall ones.
+      T.build();
+      const check = () => restroomCheck(s);
+      out.both = check().ok;
+      const girls = s.roomsFor('girls')[0];
+      s.setRoomUse(girls, 'single'); s.placeChanges(s.furnishChanges(girls, 'single'), {});
+      out.oneSingle = check();
+      const boys = s.roomsFor('boys')[0];
+      s.setRoomUse(boys, 'single'); s.placeChanges(s.furnishChanges(boys, 'single'), {});
+      out.twoSingles = check().ok;
+      return out;
+    });
+    check(r.floor > 16 * 1500 && r.floor < 16 * 1700, 'a floor on grass costs the building and the floor: ' + r.floor);
+    check(r.cover === 'carpet' && r.changed > 16 * 1500, 'the floor changes');
+    check(!r.path && !r.small, 'refused on the path, and without space');
+    check(r.seats === 12 && r.table === 6, 'a table for twelve: ' + r.seats);
+    check(r.back, 'undoing gives everything back');
+    check(r.both && !r.oneSingle.ok && r.twoSingles, 'restrooms: ' + JSON.stringify(r));
+  },
   'planning: prices and undo': async (page, check) => {
     const r = await page.run(() => {
       const out = {};
@@ -23,7 +64,7 @@ module.exports = {
       out.open = s.openSchool();
       return out;
     });
-    check(r.wing === 1200000 - 180000, 'a 12 x 10 wing should cost 180,000: ' + r.wing);
+    check(r.wing === r.start - 180000, 'a 12 x 10 wing should cost 180,000: ' + r.wing);
     check(r.wall === r.wing - 8 * 150, 'inside walls: ' + r.wall);
     check(r.undone === r.wing && r.empty === r.start, 'undoing gives everything back');
     check(!r.tooBig && !r.onPath && !r.deskOnGrass && !r.open, 'things that should be refused: ' + JSON.stringify(r));
@@ -32,9 +73,9 @@ module.exports = {
   'planning: a first school fits the fund and opens': async (page, check) => {
     const r = await page.run(() => {
       T.build();
-      return { left: T.s.money.construction, list: T.s.openingChecklist(), rooms: Object.values(T.s.rooms).filter((r) => r.use).map((r) => [r.use, r.works, r.seats.length, r.missing]) };
+      return { start: START_MONEY, left: T.s.money.construction, list: T.s.openingChecklist(), rooms: Object.values(T.s.rooms).filter((r) => r.use).map((r) => [r.use, r.works, r.seats.length, r.missing]) };
     });
-    const share = 1 - r.left / 1200000;
+    const share = 1 - r.left / r.start;
     check(share > 0.7 && share < 0.9, 'the first school should cost 70-90% of the fund: ' + Math.round(share * 100) + '%');
     check(r.list.every((c) => c.ok), 'checklist: ' + JSON.stringify(r.list));
     check(r.rooms.every((x) => x[1]), 'rooms: ' + JSON.stringify(r.rooms));
@@ -47,12 +88,12 @@ module.exports = {
     await page.run(() => T.look(39, 30, 1));
     await page.wait(100);
     await page.key('b', 'KeyB', 66);
-    const at = await page.run(() => { const b = T.ui.panels.bottom.container.list.find((o) => o.text && o.text.startsWith('New Wing')); return { x: T.ui.panels.bottom.x + b.x + 10, y: T.ui.panels.bottom.y + b.y + 8 }; });
+    const at = await page.run(() => T.clickables('bottom').find((b) => b.label === 'New building'));
     await page.click(at.x, at.y);
-    check(await page.run('T.s.tool') === 'wing', 'the wing tool is picked');
+    check(await page.run('T.s.tool') === 'wing', 'the New building tool is picked');
     await page.drag(250, 150, 450, 330);
     await page.wait(200);
-    check(await page.run('Object.values(T.s.rooms).filter((r) => !r.foreign).length') === 1, 'a wing was drawn');
+    check(await page.run('Object.values(T.s.rooms).length') === 1, 'a wing was drawn');
     await page.click(500, 150, 'right');
     check(await page.run('T.s.tool') === null, 'right-click puts the tool away');
     await page.click(350, 240);

@@ -62,7 +62,7 @@ Object.assign(SchoolScene.prototype, {
     }
     let tiles = 0;
     for (let i = 0; i < this.floors.length; i++) {
-      tiles += this.floors[i] && !this.isForeign(i) ? 1 : 0;
+      tiles += this.floors[i] ? 1 : 0;
     }
     costs.push({ text: 'Power, heat and water', amount: tiles * COSTS.power });
     costs.push({ text: 'Lunches', amount: students * COSTS.food });
@@ -189,7 +189,7 @@ Object.assign(SchoolScene.prototype, {
   // Teaching rooms the school lacks: now, or next year.
   classroomsLacking(next) {
     const groups = this.classesNeeded(next);
-    const rooms = Object.values(this.rooms).filter((r) => r.works && !r.foreign && ROOM_TYPES[r.use].teaching).length;
+    const rooms = Object.values(this.rooms).filter((r) => r.works && ROOM_TYPES[r.use].teaching).length;
     return Math.max(0, groups - rooms);
   },
 

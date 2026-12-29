@@ -23,12 +23,25 @@ Object.assign(SchoolScene.prototype, {
     this.input.mouse.disableContextMenu();   // no browser menu on a right-click
     this.input.on('pointerdown', (pointer) => {
       const tile = this.tileUnderPointer(pointer);
+      // A click on an incident, with either button: send the principal.
+      const problem = this.problemUnder(pointer);
+      if (problem) {
+        this.respondTo(problem, true);
+        return;
+      }
       if (pointer.button === 2) {
         // Right: put the tool away, or send the principal.
         if (this.tool) {
           this.setTool(null);
         } else {
-          this.sendPrincipal(tile.x, tile.y, true);
+          // (Right next to an incident: that's what was meant.)
+          const i = this.tileIndex(tile.x, tile.y);
+          const near = this.problems.find((p) => p.at === i);
+          if (near) {
+            this.respondTo(near, true);
+          } else {
+            this.sendPrincipal(tile.x, tile.y, true);
+          }
         }
       } else if (pointer.button === 0 && this.tool) {
         this.drag = tile;   // left: start building (see updateBuilding in build.js)
@@ -51,10 +64,11 @@ Object.assign(SchoolScene.prototype, {
       }
     }
 
-    // F9: the test panel (see dev-tools.js).
-    this.input.keyboard.addKey('F9').on('down', () => {
-      if (!this.scene.get('UI').isBlocking()) {
-        this.scene.get('UI').togglePanel('dev');
+    // ` (left of the 1): the dev tools (see dev-tools.js).
+    this.input.keyboard.on('keydown', (event) => {
+      const ui = this.scene.get('UI');
+      if (event.code === 'Backquote' && !event.repeat && !ui.menuOpen && !ui.typing) {
+        ui.toggleWindow('dev');
       }
     });
 
@@ -88,7 +102,7 @@ Object.assign(SchoolScene.prototype, {
     }
     const i = this.tileIndex(tile.x, tile.y);
     const room = this.plannedRoomAt(i) || this.roomAt(tile.x, tile.y);   // (with the plan, if there is one)
-    if (room && !room.foreign) {
+    if (room) {
       ui.openPanel('room', { tile: i });
     } else if (ui.isPanelOpen('room')) {
       ui.closePanel('side');

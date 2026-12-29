@@ -55,6 +55,8 @@ class SchoolScene extends Phaser.Scene {
     this.distanceMaps = new Map();
     this.watching = null;
     this.problemPictures = null;
+    this.problemTip = null;
+    this.problemHand = false;
     this.principalLine = null;
     for (const method of NEW_GAME_STEPS) {
       this[method]();
@@ -81,6 +83,7 @@ class SchoolScene extends Phaser.Scene {
     this.showPeople();
     this.showPrincipal();
     this.showProblems();
+    this.showZones();
     this.drawOverlay();
   }
 

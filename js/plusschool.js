@@ -10,7 +10,7 @@ WINDOWS.plus = {
   title: '',
   ownClose: true,   // (its ✕ is in the blue bar)
   draw(page, args, school) {
-    args.tab = args.tab || 'home';
+    args.tab = args.tab || (school.phase === 'planning' ? 'staff' : 'home');   // (before opening day it's about hiring)
     page.add(page.ui.add.rectangle(1, 1, page.width - 2, 38, PLUS.blue).setOrigin(0, 0));
     page.plain(12, 7, '✚ PlusSchool', 'heading');
     page.button(page.width - 6, 8, '✕', () => page.ui.closeWindow(), { origin: [1, 0], stay: true });
@@ -232,9 +232,9 @@ function drawStudent(page, args, school, s) {
     page.plain(right, under + 22, c.lessons + ' classes, late ' + c.late + ', missed ' + c.missed, 'small', { color: THEME.color.dim });
   }
   page.text(right, 440, 'Today', 'small', { color: THEME.color.title });
-  [0, 1, 2, 3].forEach((p) => {
+  ALL_PERIODS.forEach((p) => {
     const l = school.phase === 'school' ? school.lessonFor(s.group, p) : null;
-    page.plain(right, 456 + p * 15, clockText(PERIODS[p].start) + '  ' + (l ? l.subject + ', ' + (school.rooms[l.room] ? school.roomName(school.rooms[l.room]) : 'no room') : '–'), 'small');
+    page.plain(right, 456 + p * 15, clockText(PERIODS[p].start) + '  ' + (!l && school.phase === 'school' && school.lunchOf(s.group) === p ? 'Lunch' : l ? l.subject + ', ' + (school.rooms[l.room] ? school.roomName(school.rooms[l.room]) : 'no room') : '–'), 'small');
   });
 }
 
@@ -305,6 +305,8 @@ Object.assign(SchoolScene.prototype, {
 });
 
 BOTTOM_BUTTONS.push(
-  { label: 'PlusSchool', key: 'P', action: (ui) => ui.toggleWindow('plus'), show: (ui) => ui.school.phase !== 'planning' },
-  { label: 'Staff', key: 'H', action: (ui) => ui.toggleWindow('plus', { tab: 'staff' }) },
+  // One tab for the whole program, in its own blue. (H goes straight to the staff.)
+  { label: 'PlusSchool', key: 'P', icon: 'plus', order: 3, color: PLUS.blue, action: (ui) => ui.toggleWindow('plus'),
+    badge: (ui) => { const n = ui.school.phase === 'over' ? 0 : ui.school.hiringNeeds().length; return n ? n + ' vacant' : ''; } },
+  { label: 'PlusSchool: Staff', key: 'H', keyOnly: true, action: (ui) => ui.toggleWindow('plus', { tab: 'staff' }) },
 );

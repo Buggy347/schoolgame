@@ -97,6 +97,7 @@ Object.assign(UIScene.prototype, {
 
   // Show one page of the menu (a key of menuPages). The window fits it.
   showMenuPage(name) {
+    this.menuPage = name;
     for (const [key, entry] of Object.entries(this.menuPages)) {
       entry.page.setVisible(key === name);
     }

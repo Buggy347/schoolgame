@@ -15,7 +15,7 @@ const big = async (page, check) => {
     s.autoSchedule();
     s.hireSuggested(40);
     s.autoSchedule();
-    s.students.forEach((x) => { x.arrived = [null, null, null, null]; });
+    s.students.forEach((x) => { x.arrived = ALL_PERIODS.map(() => null); });
     s.setAuto(true);
     // One whole day as fast as it goes, then the second day's first class change.
     const started = performance.now();

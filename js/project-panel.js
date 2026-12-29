@@ -1,5 +1,5 @@
 // project-panel.js - part of the school game (index.html lists every file).
-//  The Projects panel: the plan being drawn (phases, price, what closes, what's
+//  The Plans panel (part of the Construction tab): the plan being drawn (phases, price, what closes, what's
 //  still missing), and the projects the crews work on.
 
 function daysText(days) {
@@ -13,7 +13,7 @@ PANELS.project = {
       return null;
     }
     const width = page.width - 20;
-    page.text(10, 7, 'Projects', 'panelTitle');
+    page.text(10, 7, 'Plans', 'panelTitle');
     let y = 28;
     const put = (text, color) => {
       y += page.words(10, y, width, text, 'small', { color: color || THEME.color.soft }).height + 3;
@@ -117,4 +117,4 @@ function drawDraft(page, args, school, y, put, width) {
   ]);
 }
 
-BOTTOM_BUTTONS.push({ label: 'Projects', key: 'J', action: (ui) => ui.togglePanel('project'), on: (ui) => ui.isPanelOpen('project'), show: (ui) => ui.school.phase !== 'planning' });
+BOTTOM_BUTTONS.push({ label: 'Plans', key: 'J', keyOnly: true, action: (ui) => ui.togglePanel('project'), show: (ui) => ui.school.phase !== 'planning' });

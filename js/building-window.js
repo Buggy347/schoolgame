@@ -5,9 +5,9 @@
 WINDOWS.building = {
   width: 720,
   height: 500,
-  title: 'Building',
+  title: 'Building condition',
   draw(page, args, school) {
-    page.plain(150, 20, 'Under ' + WEAR.worn + ', things break down. A repair is cheap, but doesn\'t last.', 'small', { color: THEME.color.dim });
+    page.plain(230, 20, 'Under ' + WEAR.worn + ', things break down. A repair is cheap, but doesn\'t last.', 'small', { color: THEME.color.dim });
     const wings = school.ownWings().filter((w) => school.floors.includes(w.id)).sort((a, b) => worstOf(a) - worstOf(b));
     const perPage = Math.max(1, Math.floor((page.height - 110) / 92));
     args.first = clamp(args.first || 0, 0, Math.max(0, wings.length - perPage));
@@ -17,7 +17,7 @@ WINDOWS.building = {
       page.line(y - 4);
       page.plain(16, y, wing.name, 'panelTitle');
       page.plain(16, y + 19, (wing.built < 1 ? 'from the 1960s' : 'from year ' + wing.built) + ', ' + tiles + ' tiles', 'small', { color: THEME.color.dim });
-      if (wing.kind === 'old' || school.year - wing.built >= 5) {
+      if (school.year - wing.built >= 5) {
         const cost = school.surveyCost(wing.id);
         page.button(16, y + 40, wing.surveyed === school.year ? 'Surveyed' : 'Survey ' + moneyText(cost), () => school.surveyWing(wing.id),
           { locked: wing.surveyed === school.year || !school.canAfford('construction', cost) });
@@ -54,7 +54,7 @@ function worstOf(wing) {
   return Math.min(...Object.keys(SYSTEMS).map((key) => (wing.broken[key] ? -1 : wing.systems[key])));
 }
 
-BOTTOM_BUTTONS.push({ label: 'Building', key: 'G', action: (ui) => ui.toggleWindow('building'), show: (ui) => ui.school.phase !== 'planning' });
+BOTTOM_BUTTONS.push({ label: 'Condition', key: 'G', keyOnly: true, action: (ui) => ui.toggleWindow('building'), show: (ui) => ui.school.phase !== 'planning' });
 
 // On the left: what's broken.
 SIDE_SOURCES.push((school) => (school.phase === 'planning' ? [] : school.ownWings().flatMap((w) => Object.keys(SYSTEMS).filter((key) => w.broken[key]).map((key) => ({

@@ -70,14 +70,14 @@ Object.assign(SchoolScene.prototype, {
     if (s.absent) {
       return causes;
     }
-    const lessons = [0, 1, 2, 3].map((p) => this.lessonFor(s.group, p)).filter((l) => l);
+    const lessons = ALL_PERIODS.map((p) => this.lessonFor(s.group, p)).filter((l) => l);
     const rooms = lessons.map((l) => this.rooms[l.room]).filter((r) => r);
     add('The classrooms', average(rooms.map((r) => this.roomQuality(r))) * 1.1);
     add('Fun electives', lessons.reduce((sum, l) => sum + (SUBJECTS[l.subject].fun || 0), 0));
     add('Teachers', average(lessons.map((l) => (l.teacher && this.personById(l.teacher) ? STAFF_TRAITS[this.personById(l.teacher).trait].studentMood || 0 : -2))) * 1.5);
     add(s.ate ? 'A warm lunch' : s.noLunch || 'No lunch', s.ate ? 4 : -8);
-    add('No toilets', s.noToilet ? -9 : 0);
-    add('Lines at the toilets', s.waitedToilet ? -4 : 0);
+    add('No restroom to go to', s.noToilet ? -9 : 0);
+    add('Lines at the restroom', s.waitedToilet ? -4 : 0);
     s.noToilet = false;
     s.waitedToilet = false;
     const avg = this.averageOf(s);
@@ -93,9 +93,9 @@ Object.assign(SchoolScene.prototype, {
     return causes;
   },
 
-  // The dirt students see: hallways, toilets and the cafeteria most of all.
+  // The dirt students see: hallways, restrooms and the cafeteria most of all.
   averageDirt() {
-    const rooms = Object.values(this.rooms).filter((r) => !r.foreign && (!r.use || ['toilets', 'cafeteria', 'classroom'].includes(r.use)) && r.tiles.length > 5);
+    const rooms = Object.values(this.rooms).filter((r) => (!r.use || [...RESTROOMS, 'cafeteria', 'classroom'].includes(r.use)) && r.tiles.length > 5);
     return average(rooms.map((r) => r.dirt));
   },
 
@@ -230,6 +230,6 @@ WINDOWS.approval = {
     }
   },
 };
-BOTTOM_BUTTONS.push({ label: 'Approval', key: 'V', action: (ui) => ui.toggleWindow('approval'), show: (ui) => ui.school.phase !== 'planning', on: () => false });
+BOTTOM_BUTTONS.push({ label: 'Approval', key: 'V', icon: 'approval', order: 5, action: (ui) => ui.toggleWindow('approval'), show: (ui) => ui.school.phase !== 'planning' });
 
 SAVED.push('approval', 'townCauses', 'townMemories', 'counts');

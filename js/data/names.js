@@ -1,6 +1,7 @@
 // data/names.js - part of the school game (index.html lists every file).
 //  First and last names for students and staff. They're drawn apart from each
-//  other and from how someone looks.
+//  other and from how someone looks. Students get a first name that fits:
+//  BOY_NAMES or GIRL_NAMES; the others are for everyone.
 
 const FIRST_NAMES = ('Aaliyah Abel Ada Aidan Alana Alex Amara Amir Andre Anika Asher Aurora Ava Ben Bianca Blake Brandon Brianna Caleb Camila ' +
   'Carlos Carmen Casey Chloe Claire Cole Connor Dahlia Damian Dana Daniel Daria Darius Devon Diego Eden Eli Elena Elijah Emily Emma Ethan ' +
@@ -9,6 +10,12 @@ const FIRST_NAMES = ('Aaliyah Abel Ada Aidan Alana Alex Amara Amir Andre Anika A
   'Marcus Maria Mason Maya Mei Mia Miguel Mila Milo Mina Naomi Nate Nia Nico Nina Noah Noor Nora Oliver Omar Oscar Owen Paige Paulo Penny ' +
   'Priya Quinn Rafael Ravi Reese Rico Riley Rosa Ruby Ryan Sam Samira Sara Sasha Seth Sofia Soren Tara Taylor Theo Tia Tomas Trevor Uma ' +
   'Vera Victor Violet Wes Willa Xavier Yara Yusuf Zane Zara Zoe').split(' ');
+
+const BOY_NAMES = ('Abel Aidan Amir Andre Asher Ben Blake Brandon Caleb Carlos Cole Connor Damian Daniel Darius Diego Eli Elijah Ethan Felix Gabe ' +
+  'George Hassan Henry Ian Isaac Ivan Jamal James Jin Joel Juan Kenji Kofi Leo Levi Logan Luca Malik Marcus Mason Miguel Milo Nate Nico ' +
+  'Noah Oliver Omar Oscar Owen Paulo Rafael Ravi Rico Ryan Seth Soren Theo Tomas Trevor Victor Wes Xavier Yusuf Zane').split(' ');
+const EITHER_NAMES = 'Alex Casey Dana Devon Eden Jamie Jordan Kai Linh Noor Quinn Reese Riley Sam Sasha Taylor'.split(' ');
+const GIRL_NAMES = FIRST_NAMES.filter((n) => !BOY_NAMES.includes(n) && !EITHER_NAMES.includes(n));
 
 const LAST_NAMES = ('Abbott Adeyemi Aguilar Ahmed Allen Alvarez Anderson Bailey Baker Banerjee Barnes Bauer Bell Bennett Brooks Brown Burke Campbell ' +
   'Carter Castillo Chan Chavez Chen Clark Cohen Cole Collins Cooper Cruz Danso Davis Delgado Diaz Dixon Dubois Edwards Ellis Evans Farrell ' +

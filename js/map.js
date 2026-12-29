@@ -11,15 +11,28 @@ Object.assign(SchoolScene.prototype, {
   //  - mapPicture is like a photo. We draw with the pen once, take a photo of
   //    the result, and only the photo is shown. That's fast.
   makeMapPicture() {
-    this.mapGraphics = this.make.graphics({}, false);   // false = not shown
-    this.mapPicture = this.add.renderTexture(0, 0, MAP_WIDTH * TILE_SIZE, MAP_HEIGHT * TILE_SIZE)
-      .setOrigin(0, 0);   // position it by its top-left corner
-    // Sharp pixels when zoomed in, not blurred.
-    this.mapPicture.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    // The photo has MAP_DETAIL pixels for each view pixel, to stay sharp on
+    // big screens (fewer on a graphics card that can't hold one that big).
+    const gl = this.game.renderer.gl;
+    const biggest = gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 8192;
+    this.mapDetail = Math.max(1, Math.min(MAP_DETAIL, Math.floor(biggest / (MAP_WIDTH * TILE_SIZE))));
+    this.mapGraphics = this.make.graphics({}, false).setScale(this.mapDetail);   // false = not shown
+    this.mapPicture = this.add.renderTexture(0, 0, MAP_WIDTH * TILE_SIZE * this.mapDetail, MAP_HEIGHT * TILE_SIZE * this.mapDetail)
+      .setOrigin(0, 0)   // position it by its top-left corner
+      .setScale(1 / this.mapDetail);
     this.overlay = this.add.graphics().setDepth(3);   // plans and closed areas
     this.overlayOld = true;                           // it needs drawing again
     this.roomLabels = {};                             // room id -> its name on the map
     this.redrawMap();
+  },
+
+  // Shown bigger than it is: sharp pixels, not blurred ones. Shown smaller:
+  // smoothed, so thin lines don't disappear.
+  filterMap() {
+    if (this.mapPicture) {
+      this.mapPicture.texture.setFilter(this.cameras.main.zoom > this.mapDetail
+        ? Phaser.Textures.FilterMode.NEAREST : Phaser.Textures.FilterMode.LINEAR);
+    }
   },
 
   // Draw the whole map again.
@@ -72,16 +85,6 @@ Object.assign(SchoolScene.prototype, {
     if (!kind) {
       return;
     }
-    if (this.isForeign(i) && BUILDINGS[kind].wall) {
-      // The old building next door: brick, with its doors and windows boarded up.
-      BUILDING_ART.wall(g, px, py, (dx, dy) => this.buildingAt(x + dx, y + dy), kind === 'wall' ? 0x9e4539 : 0x6e2727);
-      return;
-    }
-    const wing = this.wings[this.floors[i]];
-    if (kind === 'wall' && wing && wing.kind === 'old') {
-      BUILDING_ART.wall(g, px, py, (dx, dy) => this.buildingAt(x + dx, y + dy), 0xcd683d, 0x6e2727);
-      return;
-    }
     BUILDING_ART[kind](g, px, py, (dx, dy) => this.buildingAt(x + dx, y + dy));
   },
 
@@ -117,7 +120,7 @@ Object.assign(SchoolScene.prototype, {
   showRoomLabels() {
     const seen = new Set();
     for (const room of Object.values(this.rooms)) {
-      if (!room.use || room.foreign) {
+      if (!room.use) {
         continue;
       }
       seen.add(String(room.id));

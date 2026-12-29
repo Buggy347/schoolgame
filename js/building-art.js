@@ -97,6 +97,22 @@ const BUILDING_ART = {
     artBox(g, 0x165a4c, x, y + 3, 32, 13);
     artBox(g, 0x239063, x, y + 3, 32, 11);
   },
+  // A bench, on the side of its table.
+  bench(g, x, y, near) {
+    const below = near(0, 1) === 'cafetable';
+    const top = below ? y + 16 : y + 4;
+    artBox(g, 0x3e3546, x, top, 32, 12);
+    artBox(g, 0x4d65b4, x, top, 32, 9);
+    artBox(g, 0x484a77, x + 31, top, 1, 9);
+  },
+  // One long table: its ends are where it stops.
+  cafetable(g, x, y, near) {
+    const left = near(-1, 0) === 'cafetable' ? 0 : 3;
+    const right = near(1, 0) === 'cafetable' ? 0 : 3;
+    artBox(g, 0x165a4c, x + left, y + 1, 32 - left - right, 30);
+    artBox(g, 0x239063, x + left, y + 1, 32 - left - right, 27);
+    artBox(g, 0x91db69, x + left, y + 14, 32 - left - right, 1);
+  },
   teacherdesk(g, x, y) {
     artBox(g, 0x45293f, x + 9, y + 18, 14, 12);
     artBox(g, 0x6e2727, x + 1, y + 1, 30, 17);
@@ -141,6 +157,39 @@ const BUILDING_ART = {
     artBox(g, 0xffffff, x + 5, y + 5, 22, 14);
     artBox(g, 0x8fd3ff, x + 9, y + 8, 14, 8);
     artBox(g, 0x625565, x + 14, y + 3, 4, 6);
+  },
+  // Bottles, boxes and paper towels.
+  shelf(g, x, y) {
+    artBox(g, 0x625565, x + 1, y + 2, 30, 20);
+    artBox(g, 0x9babb2, x + 2, y + 3, 28, 17);
+    artBox(g, 0xe83b3b, x + 4, y + 6, 4, 11);
+    artBox(g, 0x4d9be6, x + 10, y + 6, 4, 11);
+    artBox(g, 0xffffff, x + 16, y + 8, 6, 9);
+    artBox(g, 0xab947a, x + 23, y + 7, 6, 10);
+  },
+  // A low sink on the floor, with a mop in a bucket.
+  mopsink(g, x, y) {
+    artBox(g, 0x7f708a, x + 2, y + 3, 18, 18);
+    artBox(g, 0xc7dcd0, x + 4, y + 5, 14, 14);
+    artBox(g, 0x625565, x + 10, y + 11, 3, 3);
+    g.fillStyle(0xf9c22b).fillCircle(x + 24, y + 22, 6);
+    g.fillStyle(0x8fd3ff).fillCircle(x + 24, y + 22, 4);
+    artBox(g, 0xab947a, x + 23, y + 4, 2, 18);
+  },
+  // A big tank with pipes.
+  boiler(g, x, y) {
+    artBox(g, 0xcd683d, x + 2, y, 4, 32);
+    artBox(g, 0x4d9be6, x + 26, y, 4, 32);
+    g.fillStyle(0x45293f).fillCircle(x + 16, y + 16, 13);
+    g.fillStyle(0x9babb2).fillCircle(x + 16, y + 16, 11);
+    g.fillStyle(0xffffff).fillCircle(x + 16, y + 16, 5);
+    artBox(g, 0xe83b3b, x + 15, y + 12, 2, 5);
+  },
+  electric(g, x, y) {
+    artBox(g, 0x3e3546, x + 5, y + 2, 22, 22);
+    artBox(g, 0x7f708a, x + 7, y + 4, 18, 18);
+    g.fillStyle(0xf9c22b).fillTriangle(x + 18, y + 5, x + 11, y + 14, x + 16, y + 14);
+    g.fillStyle(0xf9c22b).fillTriangle(x + 14, y + 21, x + 21, y + 12, x + 16, y + 12);
   },
   bookshelf(g, x, y) {
     artBox(g, 0x6e2727, x + 1, y + 2, 30, 20);

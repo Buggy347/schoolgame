@@ -37,6 +37,7 @@ Object.assign(SchoolScene.prototype, {
     if (path) {
       p.path = path;
       p.ordered = !!byPlayer;
+      p.going = null;   // (the problem they're going to: see respondTo)
     } else if (byPlayer) {
       this.note('The principal can\'t get there');
     }
@@ -48,7 +49,9 @@ Object.assign(SchoolScene.prototype, {
     const goal = p.path[p.path.length - 1];
     if (goal && !this.isWalkable(goal.x, goal.y)) {
       p.path = [];
+      const going = p.going;
       this.sendPrincipal(goal.x, goal.y, p.ordered);   // something was built there: stop next to it
+      p.going = going;
     }
     this.walk(p, ms);
     if (p.stuck) {

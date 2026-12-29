@@ -1,5 +1,68 @@
 // Problems: every kind starts, can be solved each way, and gets worse alone.
 module.exports = {
+  'incidents: a click sends the principal, into the right room': async (page, check) => {
+    // Every tile of every room and the hallway: the principal always ends up
+    // on the same side of the wall.
+    const r = await page.run(() => {
+      T.open();
+      const s = T.s;
+      s.rollProblems = () => {};
+      s.questions = [];
+      const out = { bad: [], tried: 0 };
+      T.until(() => s.minute > 560);
+      for (const room of Object.values(s.rooms)) for (const i of room.tiles.filter((t, n) => n % 5 === 0 && s.isWalkable(s.tileX(t), s.tileY(t)))) {
+        s.putOn(s.principal, 40, 48); s.principal.path = [];
+        const p = { id: 9999, kind: 'spill', at: i };
+        out.tried++;
+        if (!s.respondTo(p, true)) { out.bad.push('no way to ' + i); continue; }
+        const end = s.principal.path[s.principal.path.length - 1];
+        if (end && s.roomIdAt[s.tileIndex(end.x, end.y)] !== room.id) out.bad.push(s.roomName(room) + ' from the outside');
+      }
+      // One for real, with the mouse: next to a wall.
+      s.putOn(s.principal, 40, 48); s.principal.path = [];
+      s.callHelper = () => {};
+      window.spill = s.startProblem('spill', { at: s.tileIndex(35, 34) });
+      T.ui.closeWindow(true);
+      T.look(39, 36, 0.8);
+      s.setSpeed(0);
+      return out;
+    });
+    check(r.tried > 50 && r.bad.length === 0, r.tried + ' tried: ' + r.bad.slice(0, 4).join('; '));
+    await page.wait(200);
+    const spot = () => page.run(() => { const s = T.s; const b = s.bubbleAt(spill); const c = s.cameras.main; return { x: (b.x - c.worldView.x) * s.viewZoom(), y: (b.y - c.worldView.y) * s.viewZoom() }; });
+    let at = await spot();
+    await page.picture('incident');
+    await page.click(at.x, at.y);
+    await page.wait(150);
+    check(await page.run('T.s.isOnTheWay(spill)'), 'a click on the icon sends the principal');
+    await page.picture('incident-hover');
+    await page.run(() => T.until(() => !T.s.problems.includes(spill), 0.2));
+    check(await page.run('T.s.counts.solved') === 1, 'and it is dealt with');
+    // The line in the list does the same.
+    await page.run(() => { window.spill = T.s.startProblem('spill', { at: T.s.tileIndex(51, 34) }); T.ui.sideOld = true; });
+    await page.wait(200);
+    at = await page.run(() => { const l = T.ui.sideTexts.find((t) => t.text.includes('Spill')); const b = l.getBounds(); return { x: b.centerX, y: b.centerY }; });
+    await page.click(at.x, at.y);
+    await page.wait(150);
+    check(await page.run('T.s.isOnTheWay(spill)'), 'a click on the line sends the principal');
+  },
+  'incidents: less trouble where the principal stands': async (page, check) => {
+    const r = await page.run(() => {
+      T.open();
+      const s = T.s;
+      s.rollProblems = () => {};
+      T.until(() => s.minute > 505 && s.minute < 530);
+      const lesson = s.lessons.find((l) => l.half === 0 && l.period === 0);
+      const room = s.rooms[lesson.room];
+      const share = () => { let n = 0; for (let k = 0; k < 4000; k++) { const f = s.withClassStudent(true); if (f && s.roomIdAt[f.at] === room.id) n++; } return n / 4000; };
+      s.putOn(s.principal, 40, 48);
+      const away = share();
+      s.putOn(s.principal, room.middle.x, room.middle.y);
+      return { away, there: share() };
+    });
+    page.report(JSON.stringify(r));
+    check(r.there < r.away * 0.35 && r.away > 0.05, 'much less trouble: ' + JSON.stringify(r));
+  },
   'problems: every kind, every answer': async (page, check) => {
     const r = await page.run(() => {
       T.open();
@@ -8,6 +71,7 @@ module.exports = {
       const out = { bad: [], solved: 0 };
       T.until(() => s.minute > 520);
       // A locker, a counselor's office... not needed: only what can start now.
+      PROBLEM_RULES.watched = 1;   // (the principal may stand in that class)
       s.noiseIn = () => -4;   // (as if a crew works next door)
       for (const [kind, def] of Object.entries(PROBLEMS)) {
         const answers = def.size === 'big' ? def.options.length : 1;

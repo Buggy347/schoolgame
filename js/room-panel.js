@@ -6,7 +6,7 @@ PANELS.room = {
   draw(page, args, school) {
     // (With the plan, if the room is part of one.)
     const room = school.plannedRoomAt(args.tile) || school.rooms[school.roomIdAt[args.tile]];
-    if (!room || room.foreign) {
+    if (!room) {
       return null;
     }
     const planning = school.phase === 'planning';
@@ -19,7 +19,7 @@ PANELS.room = {
     };
     const use = room.use;
     const seats = room.seats.length;
-    put(room.tiles.length + ' tiles' + (seats ? ' · room for ' + seats + ' students' : '') + ' · ' + (school.wings[room.wing] || { name: 'new wing' }).name);
+    put(room.tiles.length + ' tiles' + (seats ? ' · room for ' + seats + ' students' : '') + ' · ' + (school.wings[room.wing] || { name: 'new building' }).name);
     if (room.use === 'cafeteria' && seats) {
       put('Seats are used in turns: enough lunch places for about ' + seats * LUNCH_RULES.turns + ' students');
     }
@@ -35,7 +35,14 @@ PANELS.room = {
       }
       if (ROOM_TYPES[room.use].teaching && !planning && !room.planned) {
         const lessons = school.lessonsIn(room.id);
-        put(lessons.length ? lessons.map((l) => 'Class ' + (l.period + 1) + ': ' + l.subject + ' ' + l.group).join('\n') : 'No classes here this half-year');
+        put(lessons.length ? lessons.map((l) => 'Period ' + (l.period + 1) + ': ' + l.subject + ' ' + l.group).join('\n') : 'No classes here this semester');
+      }
+      const zone = room.planned ? null : school.zoneOfRoom(room);
+      if (zone) {
+        put('Part of: ' + zone.name);
+      }
+      if (ROOM_TYPES[room.use].teaching && !room.planned && school.phase === 'school' && school.principalRoom() === room.id) {
+        put('You\'re here: less trouble in class', { color: '#91db69' });
       }
       page.text(10, y, 'Quality ' + signed(school.roomQuality(room)), 'small', { color: THEME.color.title });
       y = page.causes(10, y + 16, width, school.roomQualityCauses(room), 6) + 4;

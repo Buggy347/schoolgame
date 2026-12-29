@@ -30,7 +30,7 @@ Object.assign(SchoolScene.prototype, {
     applicant.since = this.year;
     applicant.arriveAt = this.minute + 5;
     applicant.leaveAt = TIME.leave + 10 + Math.random() * 25;
-    applicant.lastDay = this.minute > PERIODS[2].start ? this.day : 0;   // too late today: from tomorrow
+    applicant.lastDay = this.minute > 12 * 60 ? this.day : 0;   // too late today: from tomorrow
     this.staff.push(applicant);
     this.staffChanged();
   },
@@ -63,7 +63,8 @@ Object.assign(SchoolScene.prototype, {
         l.teacher = null;
       }
       if (!l.teacher) {
-        const free = teachers.filter((t) => (t.main === l.subject || t.second === l.subject) && !this.lessonOfTeacher(t.id, l.period, l.half))
+        const free = teachers.filter((t) => (t.main === l.subject || t.second === l.subject) && !this.lessonOfTeacher(t.id, l.period, l.half) &&
+          this.loadOf(t.id, l.half) < SCHEDULE_RULES.mostLoad)
           .sort((a, b) => (a.main === l.subject ? 0 : 1) - (b.main === l.subject ? 0 : 1) || this.loadOf(a.id, l.half) - this.loadOf(b.id, l.half));
         if (free.length > 0) {
           l.teacher = free[0].id;
@@ -76,7 +77,8 @@ Object.assign(SchoolScene.prototype, {
     return this.lessons.filter((l) => l.teacher === teacherId && l.half === half).length;
   },
 
-  // Who the school lacks: [{ role, subject, why }], the most needed first.
+  // The jobs nobody does: [{ role, subject, label, why }], the most needed
+  // first. There's always at least one applicant who could do it.
   hiringNeeds() {
     const needs = [];
     if (this.students.length === 0 && this.phase === 'planning') {
@@ -89,21 +91,28 @@ Object.assign(SchoolScene.prototype, {
     const missing = {};
     this.lessons.filter((l) => !l.teacher).forEach((l) => { missing[l.subject] = (missing[l.subject] || 0) + 1; });
     Object.entries(missing).sort((a, b) => b[1] - a[1]).forEach(([subject, n]) => {
-      needs.push({ role: 'teacher', subject: subject, why: counted(n, 'class', 'classes') + ' of ' + subject + ' without a teacher' });
+      needs.push({ role: 'teacher', subject: subject, label: subject + ' teacher', why: counted(n, 'class', 'classes') + ' without a teacher' });
     });
     const students = this.students.length;
     const count = (role) => this.staff.filter((p) => p.role === role).length;
     if (count('cook') * LUNCH_RULES.perCook < students) {
-      needs.push({ role: 'cook', why: 'One cook makes lunch for ' + LUNCH_RULES.perCook });
+      needs.push({ role: 'cook', label: ROLES.cook.label, why: 'One for every ' + LUNCH_RULES.perCook + ' students' });
     }
     if (count('custodian') * 60 < students) {
-      needs.push({ role: 'custodian', why: 'One custodian keeps up with about 60 students' });
+      needs.push({ role: 'custodian', label: ROLES.custodian.label, why: 'One for every 60 students' });
+    }
+    for (const need of needs) {
+      if (!this.applicants.some((a) => this.fitsNeed(a, need))) {
+        this.applicants.push(this.makeApplicant(need.role, need.subject));
+      }
     }
     return needs;
   },
+  fitsNeed(person, need) {
+    return person.role === need.role && (!need.subject || person.main === need.subject || person.second === need.subject);
+  },
 
-  // Hire what's lacking, from the best applicants. (For opening day, and a
-  // button in the Staff window.)
+  // Hire what's lacking, from the best applicants. (For the dev tools and the tests.)
   hireSuggested(most = 30) {
     let hired = 0;
     for (; hired < most; hired++) {
@@ -126,7 +135,7 @@ OPENING_CHECKS.push(
   (school) => {
     const teachers = school.staff.filter((p) => p.role === 'teacher').length;
     const lacking = teachers > 0 ? school.hiringNeeds().filter((n) => n.role === 'teacher').map((n) => n.subject) : [];
-    return { text: teachers === 0 ? 'Teachers (press Staff)' : 'A teacher for every class' + (lacking.length ? ' (lacking: ' + lacking.join(', ') + ')' : ''),
+    return { text: teachers === 0 ? 'Teachers (open PlusSchool to see the vacant jobs)' : 'A teacher for every class' + (lacking.length ? ' (lacking: ' + lacking.join(', ') + ')' : ''),
       ok: teachers > 0 && lacking.length === 0 };
   },
   (school) => ({ text: 'A cook for the cafeteria', ok: school.staff.some((p) => p.role === 'cook') }),

@@ -13,15 +13,16 @@ The short version is DESIGN.md. This file has the decisions, how every system wo
 | Town vote | Two votes: running the school, and construction. A failed vote = the last approved amount |
 | Problems | Small ones take time on the spot; big ones give 2-3 choices |
 | Size | About 40 students at the start, about 150 in a big school |
-| Renovation | All four: conversions, wear by wing, phases and swing space, hidden surprises |
+| Renovation | All four: conversions, wear by section, phases and swing space, hidden surprises |
 
 ## More decisions
 
 - **One floor only.** Stairs and upper floors would complicate every system.
-- **Four long classes a day.** Walking takes a lot of game time, so 7-8 short periods would be mostly hallway. Many real high schools do this ("block schedule").
-- **You build in "wings".** You drag out a building shell (slab, roof, outside walls), then divide the inside with cheap walls. Shells are expensive and insides are cheap, which is what makes renovation cheaper.
+- **Five long periods a day: four classes and a lunch.** Walking takes a lot of game time, so 7-8 short periods would be mostly hallway. Lunch is in period 2, 3 or 4, so not everybody eats at once.
+- **You build in sections.** With "New Building" you drag out a shell (slab, roof, outside walls), then divide the inside with cheap walls. Shells are expensive and insides are cheap, which is what makes renovation cheaper. Each shell is a section ("Section A") that wears out on its own.
+- **Wings are something else, and optional.** In the Wings tab you paint rooms for a grade or a subject. It's free, and only a wish for the schedule.
 - **Leftover money:** running money goes back to the town at year's end; construction money carries over, but voters notice a big unspent pile.
-- **An old building on the lot.** The player's own school is new, so it can't hide asbestos. Around year 3 the town offers you a cheap, worn 1960s building next door, full of surprises.
+- **No old building on the lot.** There was one for sale (with asbestos); it was taken out. Surprises now hide only in the player's own old, badly kept walls.
 - **Backgrounds are treated with respect.** They are circumstances, never linked to a student's looks, and each can be helped.
 
 ---
@@ -48,18 +49,21 @@ The short version is DESIGN.md. This file has the decisions, how every system wo
 
 | Time | |
 |---|---|
-| 7:20 | Students start to arrive |
-| 8:00-9:20, 9:40-11:00 | Classes 1 and 2 |
-| 11:00-12:00 | Lunch |
-| 12:00-1:20, 1:40-3:00 | Classes 3 and 4 |
+| 7:10 | Students start to arrive |
+| 7:50-9:00 | Period 1 |
+| 9:20-10:30, 10:50-12:00, 12:20-1:30 | Periods 2, 3 and 4: every class has lunch in one of them |
+| 1:50-3:00 | Period 5 |
 | 3:00-5:00 | Going home, cleaning, noisy construction |
 
 - 20 minutes between classes is 8 seconds at normal speed, about 32 tiles of walking. So **layout matters**: a room too far away makes students late.
-- Each student takes 8 courses a year, 4 per half-year: English, Math, Science, Social Studies, PE, Art and two electives. Half the grades take one set first and the other half the other set, so teachers stay busy all year.
+- Each student takes 8 courses a year, 4 per semester: English, Math, Science, Social Studies, PE, Art and two electives. Half the grades take one set first and the other half the other set, so teachers stay busy all year.
+- A lunch table is one piece with benches: 12 seats, 6 on each side. Students eat in turns, so a table feeds more than 12 in a period.
+- Teachers walk around their room during class. Everyone turns the way they walk.
 
 ## A3. The principal
 
-- You right-click to move. Problems show an icon on the map and a line in a list; clicking the line moves the camera there.
+- You right-click to move. Problems show a big bubble on the map and a line in a list. **Clicking either one sends the principal there.** Hovering over the bubble says what it is and how much time is left; a ring fills while it's being handled.
+- **Where the principal stands, there's much less trouble:** the chance of misbehaviour in that room drops by 80%.
 - Each problem has a **patience timer**. Too slow, and it gets worse (an argument becomes a fight).
 - **Small:** stand there a few seconds. **Big:** the game pauses and offers 2-3 choices, showing what each is likely to do.
 - **Autorespond (a button and a key):** the principal goes to the most urgent problem alone and picks the safe choice. It gives average results, so playing yourself is better but never required. Your own right-click always goes first.
@@ -68,15 +72,16 @@ The short version is DESIGN.md. This file has the decisions, how every system wo
 | Problem | Where | Example choices |
 |---|---|---|
 | Spill, litter, jammed locker | Anywhere | *(small)* |
-| Skipping class | Toilets, halls | *(small)* |
+| Skipping class | Restrooms, halls | *(small)* |
+| Disrupting class | Classroom | *(small)* |
 | Fight | Halls, cafeteria | Talk it out / Detention / Suspend |
 | Cheating | Classroom | Fail the test / Retake / Call home |
 | Angry parent | Office | Listen / Stand by the teacher / Promise a change |
-| Flooded toilet | Toilets | Close it / Emergency plumber ($) |
+| Flooded toilet | Restrooms | Close it / Emergency plumber ($) |
 | Teacher upset | Staff room | Time off ($) / Listen / Refuse |
 | Noise complaint | Near construction | Pause the work today / Move the class / Carry on |
 
-Problems have causes the player can fix: crowded halls cause fights, worn pipes cause floods, too few toilets cause lateness.
+Problems have causes the player can fix: crowded halls cause fights, worn pipes cause floods, too few restrooms cause lateness.
 
 ## A4. Students
 
@@ -104,7 +109,7 @@ A window that looks like school office software. It shows only what's truly happ
 | Home | Today's attendance, average grade, open problems, trends |
 | Students | Searchable, sortable table with filters (failing, often late, by grade level) |
 | A student | Profile, grades with reasons, schedule, attendance, behaviour, **Find on map** |
-| Staff | Subjects, skill, mood, salary |
+| Staff | Subjects, skill, mood, salary; **vacant jobs** at the top, each with its applicants |
 | Schedule | Who, what and where for each period, and editing it |
 | Test scores | By subject and year, against the town's goal |
 
@@ -112,7 +117,7 @@ A window that looks like school office software. It shows only what's truly happ
 
 - Teachers have a main and a second subject, a skill, a personality, a mood and a salary.
 - Others: custodian, cook, nurse, counselor, maintenance worker, and an assistant principal who handles problems too (for bigger schools).
-- Hiring happens mostly in summer, from a short list of applicants. Unhappy staff may leave at year's end.
+- Hiring happens mostly in summer, from a short list of applicants. For a vacant job there's always at least one who fits. Unhappy staff may leave at year's end.
 
 ## A7. Approval
 
@@ -135,7 +140,7 @@ Two separate accounts:
 | Account | Pays for |
 |---|---|
 | **Running** | Salaries, class supplies, cleaning, power, repairs |
-| **Construction** | New wings, renovation, replacing worn systems, portable classrooms |
+| **Construction** | New buildings, renovation, replacing worn systems, portable classrooms |
 
 1. **Prepare.** Set sliders for salaries, supplies, repairs and construction projects. The game shows what next year needs at the least.
 2. **Poll.** You see a range, such as "48-56% yes", and the reasons behind it.
@@ -159,7 +164,7 @@ After one big construction approval, "last approved" gives you that large sum ev
 | New shell: slab, roof, heating, wiring, outside walls | $1,500 per tile |
 | Inside wall / door | $150 / $300 per tile |
 | Floor | $40 per tile |
-| Water pipes for toilets, labs, kitchen | $8,000 per room, free where they exist |
+| Water pipes for restrooms, labs, kitchen | $8,000 per room, free where they exist |
 | Student desk | $200 |
 | Portable classroom | $25,000 |
 
@@ -177,9 +182,9 @@ A new classroom with its walls costs around $110,000. Turning one into a science
 | Feature | How it works |
 |---|---|
 | Conversions | Change a room's use, split it or join two. Existing walls, floors and pipes are kept and not paid for again |
-| Wear by wing | Every wing remembers its year. Roof, heating, pipes and wiring each go from 100 to 0 in about 6-12 game years. Under 40 they break down. Repair is cheap and short-lived (running money); replacement lasts (construction money) |
+| Wear by section | Every section remembers its year. Roof, heating, pipes and wiring each go from 100 to 0 in about 6-12 game years. Under 40 they break down. Repair is cheap and short-lived (running money); replacement lasts (construction money) |
 | Phases and swing space | Split a project into phases. Each phase lists the classes that lose their room and moves them to spare rooms or portables |
-| Hidden surprises | Opening old walls may reveal asbestos (work stops, area sealed, special crew), bad wiring, water damage, or something nice like an old mural. A paid survey beforehand shows most of them |
+| Hidden surprises | Opening old, badly kept walls (6 years or older) may reveal bad wiring, water damage, or something nice: a mural or a time capsule. A paid survey beforehand shows most of them |
 
 ## A10. Rooms
 
@@ -188,8 +193,10 @@ A room is an area closed in by walls and doors. You choose its use, and the game
 | Room | Needs |
 |---|---|
 | Classroom | Student desks, teacher's desk, board |
-| Toilets | Water, stalls, sinks |
-| Cafeteria and kitchen | Tables, counter, water |
+| Restrooms | Water, stalls, sinks. Boys' and girls', or single stalls for everyone (one for every 20 students) |
+| Cafeteria and kitchen | Lunch tables with benches, counter, water |
+| Custodian's office | Supply shelf, mop sink, desk. Without it, cleaning is much slower |
+| Mechanical room | Boiler, electric panel. Without it, faster wear and colder rooms |
 | Principal's office | Desk, chairs |
 | Staff room | Table, sofa |
 | Science lab, art room, gym, library, computer room, workshop, nurse | Their own furniture; each improves its subject or solves a problem |
@@ -212,9 +219,10 @@ A room is an area closed in by walls and doors. You choose its use, and the game
 11. Conversions, with both prices side by side
 12. Phases, portables, moving classes
 13. Wear by wing
-14. Hidden surprises and the old building
+14. Hidden surprises (and an old building, taken out later)
 15. The schedule editor
 16. Hints, sounds, balance, tests for the whole interface
+17. After the first playthrough: full-screen and sharp, bottom tabs, dev tools, floors, Wings tab, new rooms and restrooms, 5 periods, clearer incidents, vacancies
 
 Which file owns what: `CODE-MAP.md`.
 

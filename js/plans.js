@@ -244,7 +244,7 @@ Object.assign(SchoolScene.prototype, {
       }
       for (const n of [i, ...this.around4(i)]) {
         const room = this.rooms[this.roomIdAt[n]];
-        if (room && !room.foreign && !done.has(room.id) && !this.isThroughRoom(room)) {
+        if (room && !done.has(room.id) && !this.isThroughRoom(room)) {
           done.add(room.id);
           room.tiles.forEach((t) => area.add(t));
         }
@@ -377,7 +377,7 @@ Object.assign(SchoolScene.prototype, {
 
   // While this area is closed: { rooms (closed rooms that work now), moves:
   // [{ lesson, to: a room or null }], cutOff (rooms nobody can reach), only:
-  // ['toilets'...] (kinds of room there are none left of) }.
+  // ['cafeteria'...] (kinds of room there are none left of) }.
   closingEffects(area, temps) {
     const closed = new Set();
     for (const i of area) {
@@ -398,7 +398,7 @@ Object.assign(SchoolScene.prototype, {
       seen[i] = 1;
       stack.push(...this.around4(i));
     }
-    const used = Object.values(this.rooms).filter((r) => r.works && !r.foreign && !this.isRoomClosed(r) && !closed.has(r.id));
+    const used = Object.values(this.rooms).filter((r) => r.works && !this.isRoomClosed(r) && !closed.has(r.id));
     const cutOff = area.size > 0 ? used.filter((r) => !r.tiles.some((i) => seen[i])) : [];
     const left = used.filter((r) => !cutOff.includes(r));
     const moves = [];
@@ -412,7 +412,10 @@ Object.assign(SchoolScene.prototype, {
       }
       moves.push({ lesson: l, to: to });
     }
-    const only = ['toilets', 'cafeteria', 'staffroom', 'office'].filter((use) => this.roomsFor(use).length > 0 && !left.some((r) => r.use === use));
+    // (A single-stall restroom can stand in for the boys' and the girls'.)
+    const covered = (use) => left.some((r) => r.use === use || (ROOM_TYPES[use].restroom && r.use === 'single'));
+    const only = [...RESTROOMS, 'cafeteria', 'staffroom', 'office', 'custodian', 'mechanical'].filter((use) => this.roomsFor(use).length > 0 && !covered(use) &&
+      !(use === 'single' && left.some((r) => r.use === 'boys') && left.some((r) => r.use === 'girls')));
     return { rooms: [...closed].map((id) => this.rooms[id]), moves: moves, cutOff: cutOff, only: only };
   },
 

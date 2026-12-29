@@ -1,6 +1,6 @@
 // settings.js - part of the school game (index.html lists every file).
 //  All the numbers you can change to experiment. Loaded after options.js,
-//  because the UI size decides the size of the view.
+//  because the UI size decides the size of the view (fitView).
 
 // ----- THE MAP -----
 const TILE_SIZE = 32;      // each tile is 32 x 32 pixels (at normal zoom)
@@ -10,23 +10,38 @@ const MAP_HEIGHT = 60;     // how many tiles down
 const GRASS_COLORS = [0x547e64, 0x4e755d];
 
 // ----- THE SCREEN -----
-// The size of the view, in "view pixels": every screen is laid out in these
-// (UI_SIZES in options.js).
-const VIEW_WIDTH = UI_SIZES[options.uiSize].width;
-const VIEW_HEIGHT = UI_SIZES[options.uiSize].height;
-// The canvas is drawn at the screen's real size, so it stays sharp:
-// SCREEN_ZOOM times the view size. The cameras zoom by the same amount.
-// Between 1 and 3 (more would only slow weak graphics cards).
-const SCREEN_ZOOM = Phaser.Math.Clamp(Math.min(
-  window.screen.width * (window.devicePixelRatio || 1) / VIEW_WIDTH,
-  window.screen.height * (window.devicePixelRatio || 1) / VIEW_HEIGHT), 1, 3);
-const TEXT_RESOLUTION = SCREEN_ZOOM;   // texts are drawn this many times finer
+// The canvas always has exactly as many pixels as the browser window, so it
+// fills it and nothing is ever stretched (that would be blurry).
+// Every screen is laid out in "view pixels": SCREEN_ZOOM real pixels each. The
+// view is at least as big as UI_SIZES (options.js) says, and has the shape of
+// the window. The cameras zoom by SCREEN_ZOOM.
+let VIEW_WIDTH = 800;
+let VIEW_HEIGHT = 576;
+let SCREEN_ZOOM = 1;
+let TEXT_RESOLUTION = 1;   // texts are drawn this many times finer
+
+// Work those four out for the window as it is now. Returns the canvas size in
+// real pixels, and how many of them the browser puts in one of its own.
+// (Called at the start, and again when the window changes: see main.js.)
+function fitView() {
+  const ratio = window.devicePixelRatio || 1;
+  const width = Math.max(320, Math.round(window.innerWidth * ratio));
+  const height = Math.max(240, Math.round(window.innerHeight * ratio));
+  const size = UI_SIZES[options.uiSize];
+  SCREEN_ZOOM = Math.min(width / size.width, height / size.height);
+  VIEW_WIDTH = width / SCREEN_ZOOM;
+  VIEW_HEIGHT = height / SCREEN_ZOOM;
+  TEXT_RESOLUTION = Math.max(1, SCREEN_ZOOM);
+  return { width: width, height: height, ratio: ratio };
+}
+fitView();
 
 // ----- THE CAMERA -----
 const CAMERA_SPEED = 500;  // how fast the camera moves, in pixels per second
 const MIN_ZOOM = 0.5;      // most zoomed out (see more of the map)
 const START_ZOOM = 0.7;    // where a game starts: a first school fits on the screen
 const MAX_ZOOM = 2;        // most zoomed in (see things bigger)
+const MAP_DETAIL = 2;      // the map's picture has this many pixels for each view pixel
 
 // ----- SOUNDS (see sound.js) -----
 const SOUNDS = {
@@ -47,9 +62,9 @@ const SCHOOL_PATH = { left: 39, right: 40, top: 47, color: 0xab947a };
 const PRINCIPAL_START = { x: 40, y: 48 };   // the tile the principal starts on
 
 // ----- THE START -----
-const START_MONEY = 1200000;    // the construction fund for the first school
+const START_MONEY = 1300000;    // the construction fund for the first school
 const START_STUDENTS = 40;      // on the first day, in all four grades
-const MIN_WING = 4;             // the smallest wing, in tiles each way
+const MIN_WING = 4;             // the smallest new building, in tiles each way
 
 // ----- TIME (see clock.js and calendar.js) -----
 // The speed buttons: how many times faster than normal, and the key for each.
@@ -64,18 +79,21 @@ const GAME_SPEEDS = [
 const TIME = {
   msPerMinute: 400,       // one game minute, in real milliseconds at 1× (a day is about 4 minutes)
   dayStart: 7 * 60,       // the clock starts here each day...
-  arrive: 7 * 60 + 20,    // ...the first student comes in...
+  arrive: 7 * 60 + 10,    // ...the first student comes in...
   leave: 15 * 60,         // ...classes are over...
   dayEnd: 17 * 60,        // ...and the next day begins (the night is skipped)
 };
-// The four classes of a day, and lunch.
+// The five periods of a day. Every class of students has four lessons, and
+// lunch in one of the LUNCH_PERIODS (counted from 0: periods 2, 3 and 4).
 const PERIODS = [
-  { start: 8 * 60, end: 9 * 60 + 20 },
-  { start: 9 * 60 + 40, end: 11 * 60 },
-  { start: 12 * 60, end: 13 * 60 + 20 },
-  { start: 13 * 60 + 40, end: 15 * 60 },
+  { start: 7 * 60 + 50, end: 9 * 60 },
+  { start: 9 * 60 + 20, end: 10 * 60 + 30 },
+  { start: 10 * 60 + 50, end: 12 * 60 },
+  { start: 12 * 60 + 20, end: 13 * 60 + 30 },
+  { start: 13 * 60 + 50, end: 15 * 60 },
 ];
-const LUNCH = { start: 11 * 60, end: 11 * 60 + 40 };   // then they walk to class
+const ALL_PERIODS = PERIODS.map((p, n) => n);
+const LUNCH_PERIODS = [1, 2, 3];
 const YEAR = { days: 20, quarter: 5, half: 10, summer: 4 };
 
 // ----- PEOPLE (see people.js) -----

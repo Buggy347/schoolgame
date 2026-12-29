@@ -306,7 +306,7 @@ Object.assign(UIScene.prototype, {
 
   drawPanel(open) {
     const def = PANELS[open.name];
-    const width = def.width || PANEL.width;
+    const width = Math.min(typeof def.width === 'function' ? def.width(open.args) : def.width || PANEL.width, VIEW_WIDTH - 12);
     const old = open.container;
     const container = this.add.container(0, 0).setDepth(100);
     const box = this.add.rectangle(0, 0, width, 10, THEME.color.panel, 0.94).setOrigin(0, 0).setStrokeStyle(1, THEME.color.windowEdge);
@@ -334,7 +334,7 @@ Object.assign(UIScene.prototype, {
     open.width = width;
     open.height = height;
     open.x = def.bottom ? Math.round((VIEW_WIDTH - width) / 2) : VIEW_WIDTH - width - 6;
-    open.y = def.bottom ? VIEW_HEIGHT - BOTTOM_BAR.height - height - 6 : TOP_BAR.height + 6;
+    open.y = def.bottom ? this.bottomTop - height - 5 : TOP_BAR.height + 6;
     open.drawn = performance.now();
     container.setPosition(open.x, open.y);
   },

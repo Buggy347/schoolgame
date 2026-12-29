@@ -1,6 +1,7 @@
 // dev-tools.js - part of the school game (index.html lists every file).
-//  The test panel (F9): skip time, add money, start problems. For trying
-//  things out while changing the game.
+//  The dev tools (the ` key, left of the 1): skip time, add money, build the
+//  example school, hire everyone, start problems. For trying things out while
+//  making the game.
 
 Object.assign(SchoolScene.prototype, {
 
@@ -14,32 +15,64 @@ Object.assign(SchoolScene.prototype, {
       }
     }
   },
+
+  // Everyone's mood, and what the town thinks.
+  cheerUp(amount) {
+    this.approval.town = clamp(this.approval.town + amount, 0, 100);
+    for (const p of this.students.concat(this.staff)) {
+      p.mood = clamp(p.mood + amount, 0, 100);
+    }
+    this.approval.students = average(this.students.map((s) => s.mood), 60);
+    this.approval.staff = average(this.staff.map((p) => p.mood), 60);
+  },
 });
 
-PANELS.dev = {
-  still: true,
+WINDOWS.dev = {
+  width: 640,
+  height: 500,
+  title: 'Dev tools',
   draw(page, args, school) {
-    page.text(10, 7, 'Test panel', 'panelTitle');
-    const width = page.width - 20;
     const at = { year: school.year, day: school.day, phase: school.phase };
-    let y = page.buttons(10, 30, width, [
+    const planning = at.phase === 'planning';
+    const width = page.width - 120;
+    const running = !planning && at.phase !== 'over';
+    let y = 50;
+    // One row: a heading on the left, buttons on the right.
+    const row = (label, list) => {
+      page.text(16, y + 2, label, 'panelTitle');
+      y = page.buttons(104, y, width, list) + 10;
+    };
+    page.plain(140, 18, 'For testing only. Press ` to open and close this.', 'small', { color: THEME.color.dim });
+    row('Building', [
+      { label: 'Build an example school', action: () => school.buildExample(), opts: { locked: !planning || school.floors.some((f) => f), paint: 'picked' } },
+      { label: 'Wear the building', action: () => { school.ownWings().forEach((w) => Object.keys(w.systems).forEach((k) => { w.systems[k] = Math.max(0, w.systems[k] - 30); })); }, opts: { locked: school.ownWings().length === 0 } },
+    ]);
+    const needs = school.hiringNeeds().length;
+    row('Staff', [
+      { label: 'Hire everyone needed', action: () => {
+        const n = school.hireSuggested();
+        page.ui.showNote(counted(n, 'person', 'people') + ' hired');
+      }, opts: { locked: needs === 0, paint: 'picked' } },
+    ]);
+    row('Time', [
       { label: 'Skip a day', action: () => school.playUntil(() => school.day !== at.day || school.phase !== at.phase) },
       { label: 'Skip to the vote', action: () => school.playUntil(() => school.phase === 'school' && school.day === 17) },
       { label: 'Skip to summer', action: () => school.playUntil(() => school.phase === 'summer') },
       { label: 'Skip to next year', action: () => school.playUntil(() => school.year !== at.year) },
+    ].map((b) => Object.assign(b, { opts: { locked: !running } })));
+    row('Money', [
+      // (While planning, the fund is worked out from what's built.)
+      { label: '+$100k construction', action: () => { school.money.construction += 100000; }, opts: { locked: planning } },
+      { label: '+$100k running', action: () => { school.money.running += 100000; }, opts: { locked: planning } },
     ]);
-    y = page.buttons(10, y + 4, width, [
-      { label: '+$100k building', action: () => { school.money.construction += 100000; } },
-      { label: '+$100k running', action: () => { school.money.running += 100000; } },
-      { label: 'Everyone happier', action: () => { school.approval.town = Math.min(100, school.approval.town + 10); school.students.concat(school.staff).forEach((p) => { p.mood = Math.min(100, p.mood + 10); }); } },
-      { label: 'Everyone unhappier', action: () => { school.approval.town = Math.max(0, school.approval.town - 10); school.students.concat(school.staff).forEach((p) => { p.mood = Math.max(0, p.mood - 10); }); } },
-      { label: 'Wear the building', action: () => { school.ownWings().forEach((w) => Object.keys(w.systems).forEach((k) => { w.systems[k] = Math.max(0, w.systems[k] - 30); })); } },
-      { label: 'Offer the old building', action: () => { if (school.oldBuilding()) school.ask('oldBuilding'); } },
-    ]);
-    page.text(10, y + 2, 'Start a problem', 'small', { color: THEME.color.title });
-    return page.buttons(10, y + 20, width, Object.keys(PROBLEMS).map((kind) => ({
-      label: PROBLEMS[kind].label, action: () => { if (school.phase !== 'school' || !school.startProblem(kind)) page.ui.showNote('Not possible right now'); },
-    }))) + 6;
+    row('Moods', [
+      { label: 'Everyone happier', action: () => school.cheerUp(10) },
+      { label: 'Everyone unhappier', action: () => school.cheerUp(-10) },
+    ].map((b) => Object.assign(b, { opts: { locked: planning } })));
+    row('Problems', Object.keys(PROBLEMS).map((kind) => ({
+      label: PROBLEMS[kind].label, action: () => page.ui.showNote(school.startProblem(kind) ? 'Started: ' + PROBLEMS[kind].label : 'Not possible right now'), opts: { locked: at.phase !== 'school' },
+    })));
+    page.ui.window.win.fit(y + 6);
   },
 };
-CONTROLS.push(['F9', 'Test panel, for trying things out']);
+CONTROLS.push(['`', 'Dev tools, for trying things out']);

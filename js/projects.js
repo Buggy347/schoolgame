@@ -84,7 +84,7 @@ Object.assign(SchoolScene.prototype, {
         if (c.use) uses.add(ROOM_TYPES[c.use].label.toLowerCase());
       }
     }
-    const what = portable && slabs <= PORTABLE.width * PORTABLE.height ? 'portable classroom' : slabs > 0 ? 'new wing' + (uses.size ? ' with ' + [...uses].slice(0, 2).join(' and ') : '')
+    const what = portable && slabs <= PORTABLE.width * PORTABLE.height ? 'portable classroom' : slabs > 0 ? 'new building' + (uses.size ? ' with ' + [...uses].slice(0, 2).join(' and ') : '')
       : uses.size ? [...uses].slice(0, 2).join(' and ') : systems ? 'new ' + this.draft.phases.flatMap((p) => p.systems).slice(0, 2).map((s) => SYSTEMS[s.key].label.toLowerCase()).join(' and ') : 'renovation';
     return what[0].toUpperCase() + what.slice(1);
   },

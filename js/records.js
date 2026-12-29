@@ -4,7 +4,7 @@
 //  scene.)
 //
 //  A student is plain data:
-//    id, first, last, grade (9 to 12), group ('9A'), since (year), look,
+//    id, first, last, gender ('boy' or 'girl'), grade (9 to 12), group ('9A'), since (year), look,
 //    traits, backgrounds (keys), talents ({ Math: -4 }),
 //    courses: { Math: { grade, target, causes, lessons, late, missed } }  this year
 //    past: [{ year, grade, average, courses }], mood, moodCauses,
@@ -37,9 +37,11 @@ Object.assign(SchoolScene.prototype, {
     for (const subject of Object.keys(SUBJECTS)) {
       talents[subject] = Math.round(clamp(general + bell(0, 5), -15, 15));
     }
+    const gender = chance(0.5) ? 'boy' : 'girl';
     const student = {
       id: this.nextPersonId++,
-      first: pick(FIRST_NAMES),
+      first: pick(chance(0.1) ? EITHER_NAMES : gender === 'boy' ? BOY_NAMES : GIRL_NAMES),
+      gender: gender,
       last: pick(LAST_NAMES),
       grade: grade,
       group: '',

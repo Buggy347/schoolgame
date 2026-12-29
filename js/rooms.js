@@ -8,7 +8,7 @@
 //    id, use (a key of ROOM_TYPES, or null: a hallway), number (12),
 //    dirt (0 to 100),
 //    ...and worked out again each time: tiles, doors, count ({ desk: 12 }),
-//    seats (tile numbers), missing (texts), works, wing, water, middle, foreign
+//    seats (tile numbers), missing (texts), works, wing, water, middle
 //  }
 
 Object.assign(SchoolScene.prototype, {
@@ -86,7 +86,6 @@ Object.assign(SchoolScene.prototype, {
     room.count.window = room.walls.filter((i) => look(i, 'building') === 'window').length;
     room.middle = { x: Math.round(sumX / room.tiles.length), y: Math.round(sumY / room.tiles.length) };
     room.wing = mostCommon(room.tiles.map((i) => look(i, 'floor')));
-    room.foreign = this.isForeign(room.tiles[0]);
     room.water = room.tiles.some((i) => look(i, 'pipes'));
     room.missing = [];
     const type = ROOM_TYPES[room.use];
@@ -151,7 +150,7 @@ Object.assign(SchoolScene.prototype, {
 
   // Every working room of one kind that isn't closed for construction.
   roomsFor(use) {
-    return Object.values(this.rooms).filter((r) => r.use === use && r.works && !r.foreign && !this.isRoomClosed(r));
+    return Object.values(this.rooms).filter((r) => r.use === use && r.works && !this.isRoomClosed(r));
   },
 
   isRoomClosed(room) {

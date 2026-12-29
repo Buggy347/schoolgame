@@ -9,7 +9,8 @@ class UIScene extends Phaser.Scene {
     super('UI');
   }
 
-  create() {
+  // keep: what was open before the window changed (see viewChanged).
+  create(keep) {
     // (A scene that's started again keeps its fields: forget the old school's.)
     this.ready = false;
     this.newsLines = [];
@@ -32,9 +33,33 @@ class UIScene extends Phaser.Scene {
     this.makeBottomBar();   // see bottom-bar.js
     this.makePauseMenu();   // see pause-menu.js
     this.ready = true;
-    if (this.school.phase === 'planning') {
+    if (keep && keep.panels) {
+      keep.panels.forEach((p) => this.openPanel(p.name, p.args));
+      if (keep.tool) {
+        this.school.setTool(keep.tool);
+      }
+      if (keep.window) {
+        this.openWindow(keep.window.name, keep.window.args);
+      }
+      if (keep.menu) {
+        this.openMenu();
+        this.showMenuPage(keep.menu);
+      }
+    } else if (this.school.phase === 'planning') {
       this.openPanel('checklist');
     }
+  }
+
+  // The browser window changed: lay everything out again, with the same
+  // things open. (See refitGame in main.js.)
+  viewChanged() {
+    const open = (p) => p && { name: p.name, args: p.args };
+    const keep = {
+      panels: [open(this.panels.side), open(this.panels.bottom)].filter((p) => p), window: open(this.window),
+      menu: this.menuOpen ? (this.menuPage === 'save' ? 'main' : this.menuPage) : null, tool: this.school.tool,
+    };
+    this.school.tool = null;   // (it's picked again: picking the same one twice puts it away)
+    this.scene.restart(keep);
   }
 
   // Every frame: show how things are now.

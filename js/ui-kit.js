@@ -70,11 +70,23 @@ function uiStyle(kind, extra) {
   return Object.assign(style, extra);
 }
 
-// The canvas is SCREEN_ZOOM times the view size (settings.js). A scene that
+// The canvas is SCREEN_ZOOM times the view size (fitView in settings.js). A scene that
 // lays things out in view pixels (the UI on top of the
 // map) zooms its camera to match, so it fills the canvas.
+// (roundPixels: everything lies exactly on the screen's pixels, so it's sharp.)
 function useViewCamera(scene) {
-  scene.cameras.main.setZoom(SCREEN_ZOOM).centerOn(VIEW_WIDTH / 2, VIEW_HEIGHT / 2);
+  scene.cameras.main.setZoom(SCREEN_ZOOM).centerOn(VIEW_WIDTH / 2, VIEW_HEIGHT / 2).setRoundPixels(true);
+}
+
+// Draw every text of a scene for the screen as it is now (after a resize).
+function sharpenTexts(things) {
+  for (const t of things) {
+    if (t.list) {
+      sharpenTexts(t.list);
+    } else if (t.type === 'Text') {
+      t.setResolution(TEXT_RESOLUTION);
+    }
+  }
 }
 
 // A text of one kind at (x, y), shown in title case (sentences stay as they

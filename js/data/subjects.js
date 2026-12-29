@@ -3,7 +3,7 @@
 
 // One entry per subject:
 //   core:  true: in the state tests
-//   set:   which half of the year it's in: 0 and 1 swap for every other grade,
+//   set:   which semester it's in: 0 and 1 swap for every other grade,
 //          so teachers have work all year
 //   rooms: the kinds of room it can be taught in, the best first. In any
 //          other than the first, "without" is what it costs the grade.
@@ -40,7 +40,10 @@ const SECOND_SUBJECTS = {
 
 const SCHEDULE_RULES = {
   tries: 40,          // how many schedules to try; the best one stays
-  goodLoad: 3,        // classes a day for a teacher, so one is left to prepare
+  goodLoad: 3,        // classes a day for a teacher, so there's time to prepare
+  mostLoad: 4,        // never more than this (the day has five periods)
+  zoneFits: 2.5,      // how much a class likes a room in its own wing (see zones.js)
+  zoneOther: 1.5,     // ...and dislikes one in someone else's
   classSize: 24,      // the most students in one class (the player can change it)
   classSizes: [16, 20, 24, 28, 32],
 };

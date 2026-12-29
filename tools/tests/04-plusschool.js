@@ -37,9 +37,10 @@ module.exports = {
       const free = Object.values(s.rooms).filter((r) => s.roomFits(r, a.subject));
       // Every swap that is allowed leaves nothing double-booked.
       let done = 0;
-      for (const l of s.lessons) for (const p of [0, 1, 2, 3]) if (s.editLesson(l, { period: p }) === '') done++;
+      for (const l of s.lessons) for (const p of ALL_PERIODS) if (s.editLesson(l, { period: p }) === '') done++;
       const twice = (key) => { const seen = new Set(); return s.lessons.some((l) => { const k = [l.half, l.period, l[key]].join('|'); if (seen.has(k)) return true; seen.add(k); return false; }); };
       out.done = done;
+      out.lunches = s.groups.every((g) => [0, 1].every((h) => { const free = ALL_PERIODS.filter((p) => !s.lessonFor(g.name, p, h)); return free.length === 1 && LUNCH_PERIODS.includes(free[0]); }));
       out.clash = twice('teacher') || twice('room') || twice('group');
       s.autoSchedule([0]);
       out.kept = s.lessons.filter((l) => l.half === 0 && l.locked).length;
@@ -47,7 +48,7 @@ module.exports = {
       return out;
     });
     check(r.room.includes('is in') && r.wrong.includes('can\'t teach') && !r.locked, 'refusals: ' + JSON.stringify(r));
-    check(r.done > 0 && !r.clash, 'swaps: ' + JSON.stringify(r));
+    check(r.done > 0 && !r.clash && r.lunches, 'swaps: ' + JSON.stringify(r));
     check(r.kept > 0 && r.count === 32, 'locked lessons stay: ' + JSON.stringify(r));
   },
   'plusschool: with the mouse and keyboard': async (page, check) => {

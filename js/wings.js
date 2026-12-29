@@ -1,10 +1,13 @@
 // wings.js - part of the school game (index.html lists every file).
-//  Wings: each part of the building remembers the year it was built, and how
+//  The parts of the building: each remembers the year it was built, and how
 //  its roof, heating, pipes and wiring are doing (SYSTEMS in data/systems.js).
 //  (Methods of the school scene.)
 //
-//  this.wings[id] = { id, name, kind: 'new' | 'old' | 'portable', built (year),
-//    owned, systems: { roof: 100... }, broken: { roof: true }, speed (some
+//  In the code such a part is a "wing"; the player reads "Section A". What the
+//  player calls a wing (a freshman wing...) is a zone: see zones.js.
+//
+//  this.wings[id] = { id, name, kind: 'new' | 'portable', built (year),
+//    systems: { roof: 100... }, broken: { roof: true }, speed (some
 //    wear faster), surveyed (the year of the last survey) }
 
 Object.assign(SchoolScene.prototype, {
@@ -26,12 +29,12 @@ Object.assign(SchoolScene.prototype, {
   addWing(id, kind) {
     const names = Object.values(this.wings).map((w) => w.name);
     let n = 0;
-    const name = () => (kind === 'portable' ? 'Portable ' + (n + 1) : 'Wing ' + String.fromCharCode(65 + n % 26) + (n >= 26 ? '2' : ''));
+    const name = () => (kind === 'portable' ? 'Portable ' + (n + 1) : 'Section ' + String.fromCharCode(65 + n % 26) + (n >= 26 ? '2' : ''));
     while (names.includes(name())) {
       n++;
     }
     this.wings[id] = {
-      id: id, kind: kind, name: kind === 'old' ? 'The old building' : name(), built: this.year, owned: true,
+      id: id, kind: kind, name: name(), built: this.year,
       systems: Object.fromEntries(Object.keys(SYSTEMS).map((key) => [key, 100])), broken: {},
       speed: Math.round((0.88 + Math.random() * 0.24) * 100) / 100, surveyed: 0,
     };
@@ -49,7 +52,7 @@ Object.assign(SchoolScene.prototype, {
     return tiles;
   },
   ownWings() {
-    return Object.values(this.wings).filter((w) => w.owned);
+    return Object.values(this.wings);
   },
   // Wings that were torn down completely are forgotten.
   forgetEmptyWings() {
@@ -64,7 +67,8 @@ Object.assign(SchoolScene.prototype, {
   // ----- WEAR -----
 
   wearWings() {
-    const slower = this.staff.some((p) => p.role === 'maintenance' && !(p.off > 0)) ? WEAR.maintenance : 1;
+    const slower = (this.staff.some((p) => p.role === 'maintenance' && !(p.off > 0)) ? WEAR.maintenance : 1) *
+      (this.roomsFor('mechanical').length > 0 ? 1 : WEAR.noMechanical);
     for (const wing of this.ownWings()) {
       for (const [key, system] of Object.entries(SYSTEMS)) {
         const faster = wing.speed * (wing.kind === 'portable' ? WEAR.portable : 1);
@@ -85,7 +89,7 @@ Object.assign(SchoolScene.prototype, {
     this.count('breakdowns');
     const tiles = this.wingTiles(wing.id);
     const i = tiles[Math.floor(tiles.length / 2)];
-    this.addNews(SYSTEMS[key].broken + ' in ' + wing.name + '.' + (key === 'pipes' ? ' Its toilets and kitchen are closed until it\'s repaired.' : ''), 'bad', { x: this.tileX(i), y: this.tileY(i) });
+    this.addNews(SYSTEMS[key].broken + ' in ' + wing.name + '.' + (key === 'pipes' ? ' Its restrooms and kitchen are closed until it\'s repaired.' : ''), 'bad', { x: this.tileX(i), y: this.tileY(i) });
   },
 
   // Every morning: repairs, if the player wants them done at once, and what
@@ -140,10 +144,13 @@ Object.assign(SchoolScene.prototype, {
   // What the state of its wing does to a room (see roomQualityCauses).
   wingCauses(id) {
     const wing = this.wings[id];
-    if (!wing || !wing.owned) {
+    if (!wing) {
       return [];
     }
     const portable = wing.kind === 'portable' ? [{ text: 'Thin walls of a portable', amount: WEAR.portableQuality }] : [];
+    if (this.phase !== 'planning' && this.roomsFor('mechanical').length === 0) {
+      portable.push({ text: 'Cold: no working mechanical room', amount: WEAR.coldQuality });
+    }
     return Object.keys(SYSTEMS).filter((key) => wing.broken[key] || wing.systems[key] < WEAR.worn).map((key) => ({
       text: (wing.broken[key] ? 'Broken ' : 'Worn ') + SYSTEMS[key].label.toLowerCase(), amount: wing.broken[key] ? WEAR.brokenQuality : WEAR.wornQuality,
     })).concat(portable);

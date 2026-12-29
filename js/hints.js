@@ -5,19 +5,21 @@
 // In this order:  when: is it time for it?  done: not needed (any more)?
 const HINTS = [
   { key: 'wing', when: (s) => s.phase === 'planning', done: (s) => s.ownWings().length > 0,
-    text: 'This empty lot will be your school. Press Build (B), pick New wing, and drag a big box above the path: 33 × 18 tiles is a good start. Or let the list on the right build an example.' },
+    text: 'This empty lot will be your school. Press Construction (B), pick New Building, and drag a big box above the path: 33 × 18 tiles is a good start. You get the floor, the roof and the outside walls in one go.' },
   { key: 'walls', when: (s) => s.phase === 'planning' && s.ownWings().length > 0, done: (s) => ownRooms(s).length >= 6,
     text: 'Now divide it with walls: rooms along a hallway. Every room needs a door, and the front needs one near the path. The Remove tool gives all your money back.' },
   { key: 'uses', when: (s) => s.phase === 'planning' && ownRooms(s).length >= 6, done: (s) => ownRooms(s).filter((r) => r.works).length >= 6,
-    text: 'Click a room and pick what it\'s for. "Furnish" fills it with what it needs.' },
+    text: 'Click a room and pick what it\'s for. "Furnish" fills it with what it needs. The list on the right says which rooms you can\'t open without.' },
   { key: 'staff', when: (s) => s.phase === 'planning' && ownRooms(s).filter((r) => r.works).length >= 6, done: (s) => s.staff.some((p) => p.role === 'teacher'),
-    text: 'A school needs people. Press Staff (H): "Hire everyone needed" picks the best applicants.' },
+    text: 'A school needs people. Open PlusSchool (P): on its Staff page, the yellow rows are vacant jobs. "See applicants" shows who could do each one.' },
   { key: 'open', when: (s) => s.canOpen(), done: (s) => s.phase !== 'planning',
     text: 'Everything on the list is ready. Press Open school when you like your building: from then on, building takes money and time.' },
   { key: 'first', when: (s) => s.phase === 'school', done: (s) => s.day > 2,
     text: 'The first day! Space pauses, 1 to 4 change the speed. Everyone follows the schedule alone. Click a person or a room to know more.' },
   { key: 'problem', when: (s) => s.phase === 'school' && s.problems.length > 0, done: () => false,
-    text: 'Something is wrong: see the list on the left. Right-click next to the icon on the map to send the principal. Or press R: then they respond alone.' },
+    text: 'Something is wrong! Click the round icon on the map, or its line on the left: the principal goes there. Some things then ask you to decide. Or let the principal do it alone: "Auto Respond to Incidents", top left.' },
+  { key: 'watch', when: (s) => s.phase === 'school' && s.day >= 2 && s.day <= 4, done: () => false,
+    text: 'Students behave better when you stand in their classroom. Right-click a room to send the principal there.' },
   { key: 'plus', when: (s) => s.phase === 'school' && s.day >= 3, done: () => false,
     text: 'PlusSchool (P) knows every student: their grades, and why they are what they are. Approval (V) does the same for all three groups.' },
   { key: 'budget', when: (s) => s.phase === 'school' && s.day >= 7 && s.day <= 12, done: () => false,
@@ -27,10 +29,10 @@ const HINTS = [
   { key: 'summer', when: (s) => s.phase === 'summer', done: () => false,
     text: 'Summer: four days without students. Crews are twice as fast. Hire who\'s missing, then press Start the school year (N).' },
   { key: 'wear', when: (s) => s.wornSystems().length > 0, done: () => false,
-    text: 'Parts of the building are getting old. Building (G) shows which: repair them cheaply for a while, or put a replacement in your plan.' },
+    text: 'Parts of the building are getting old. Construction, then Condition (G) shows which: repair them cheaply for a while, or put a replacement in your plan.' },
 ];
 function ownRooms(school) {
-  return Object.values(school.rooms).filter((r) => !r.foreign);
+  return Object.values(school.rooms);
 }
 
 Object.assign(UIScene.prototype, {
@@ -54,8 +56,7 @@ Object.assign(UIScene.prototype, {
     }
     if (this.hint) {
       // Out of the way of the build panel.
-      const bottom = this.panels.bottom ? this.panels.bottom.height + 8 : 0;
-      this.hintBox.setY(VIEW_HEIGHT - BOTTOM_BAR.height - this.hintBox.boxHeight - 8 - bottom);
+      this.hintBox.setY(this.bottomTop - this.hintBox.boxHeight - 8 - this.bottomPanelHeight());
     }
   },
 

@@ -58,13 +58,12 @@ const screens = (size) => {
         s.questions = [{ kind: 'surprise', args: { project: 0, id: 999 } }]; see('surprise ' + kind);
       }
       s.surprises = [];
-      if (s.oldBuilding()) { s.offer = s.offer || {}; s.questions = [{ kind: 'oldBuilding', args: {} }]; see('oldBuilding'); }
       s.questions = [];
       return { wrong, seen };
     });
     page.report(r.seen.length + ' questions seen: ' + r.seen.join(', '));
     for (const w of new Set(r.wrong)) check(false, w);
-    for (const kind of ['demands', 'report', 'scores', 'vote', 'summer', 'review', 'over', 'surprise', 'oldBuilding', 'problem']) {
+    for (const kind of ['demands', 'report', 'scores', 'vote', 'summer', 'review', 'over', 'surprise', 'problem']) {
       check(r.seen.some((x) => x.startsWith(kind)), 'never seen: ' + kind);
     }
     await page.wait(200);
@@ -93,28 +92,40 @@ module.exports['screens: the keys'] = async (page, check) => {
   const state = () => page.run(() => ({ window: T.ui.window && T.ui.window.name, side: T.ui.panels.side && T.ui.panels.side.name, bottom: T.ui.panels.bottom && T.ui.panels.bottom.name,
     menu: T.ui.menuOpen, speed: T.s.speed, auto: T.s.auto, phase: T.s.phase }));
   await key('p');
-  check(!(await state()).window, 'no PlusSchool while planning');
+  check((await state()).window === 'plus' && await page.run('T.ui.window.args.tab') === 'staff', 'PlusSchool opens at the staff while planning');
+  await key('p');
+  await key('`', 'Backquote', 192);
+  check((await state()).window === 'dev', 'the dev tools open while planning');
+  await key('`', 'Backquote', 192);
   await key('b');
   check((await state()).bottom === 'build', 'B opens the build panel');
   await esc();
   check(!(await state()).bottom, 'Esc closes it');
-  await page.run(() => { T.open(); T.s.hintsSeen = HINTS.map((h) => h.key); T.s.questions = []; T.ui.closeWindow(true); T.ui.closePanel('side'); });
+  await page.run(() => { T.s.rollProblems = () => {}; T.open(); T.s.hintsSeen = HINTS.map((h) => h.key); T.s.questions = []; T.ui.closeWindow(true); T.ui.closePanel('side'); });
   await page.wait(100);
-  for (const [k, name] of [['p', 'plus'], ['h', 'plus'], ['m', 'budget'], ['v', 'approval'], ['g', 'building']]) {
-    await key(k);
+  for (const [k, name, code, n] of [['p', 'plus'], ['h', 'plus'], ['m', 'budget'], ['v', 'approval'], ['g', 'building'], ['`', 'dev', 'Backquote', 192]]) {
+    await key(k, code, n);
     check((await state()).window === name, k + ' opens ' + name);
-    await key(k);
+    await key(k, code, n);
     check(!(await state()).window, k + ' closes it again');
-    await key(k);
+    await key(k, code, n);
     await esc();
     check(!(await state()).window, 'Esc closes ' + name);
   }
-  for (const [k, name, code, n] of [['j', 'project'], ['F9', 'dev', 'F9', 120]]) {
+  for (const [k, name, code, n] of [['j', 'project']]) {
     await key(k, code, n);
     check((await state()).side === name, k + ' opens ' + name);
     await key(k, code, n);
     check((await state()).side !== name, k + ' closes ' + name);
   }
+  await key('b');
+  check((await state()).bottom === 'build' && (await state()).side === 'project', 'B opens building and plans together');
+  await key('b');
+  check(!(await state()).bottom && !(await state()).side, 'B closes both');
+  await key('z');
+  check((await state()).bottom === 'zones', 'Z opens the wings');
+  await key('z');
+  check(!(await state()).bottom, 'Z closes them');
   const auto = (await state()).auto;
   await key('r');
   check((await state()).auto !== auto, 'R: autorespond');

@@ -11,13 +11,15 @@ class StartScene extends Phaser.Scene {
     loadSounds(this);
   }
 
-  create() {
+  // keep: what was typed and which page was open, before the window changed.
+  create(keep) {
+    this.layer = null;   // (a scene that's started again keeps its fields)
     useViewCamera(this);
     clickSounds(this);
     fullscreenOnFirstClick(this);
-    this.args = { name: pick(SCHOOL_NAMES) };
+    this.args = { name: keep && keep.name !== undefined ? keep.name : pick(SCHOOL_NAMES) };
     this.typing = { args: this.args, key: 'name', max: 26 };
-    this.page = 'main';
+    this.page = (keep && keep.page) || 'main';
     this.input.keyboard.on('keydown', (event) => {
       if (this.page === 'main' && event.key === 'Enter') {
         this.startNew();
@@ -25,9 +27,17 @@ class StartScene extends Phaser.Scene {
         this.draw();
       }
     });
+    // The cursor in the name box blinks.
+    this.time.addEvent({ delay: 530, loop: true, callback: () => { if (this.cursor && this.cursor.scene) this.cursor.setVisible(!this.cursor.visible); } });
     this.events.once('shutdown', () => this.input.keyboard.removeAllListeners('keydown'));
     this.drawBackground();
     this.draw();
+  }
+
+  // The window changed: everything again, for the new size (see main.js).
+  viewWillChange() {}
+  viewChanged() {
+    this.scene.restart({ name: this.args.name, page: this.page });
   }
 
   // Grass, with a little school on it.
@@ -59,6 +69,7 @@ class StartScene extends Phaser.Scene {
       this.layer.destroy();
     }
     this.layer = this.add.container(0, 0);
+    this.cursor = null;
     const width = 400;
     const cx = VIEW_WIDTH / 2;
     if (this.page === 'settings') {
@@ -89,9 +100,17 @@ class StartScene extends Phaser.Scene {
       button(280, 'Back', () => { this.page = 'main'; this.draw(); }, { width: 140 });
       return;
     }
-    add(uiText(this, width / 2, 52, 'Your school\'s name (just type)', 'small').setOrigin(0.5, 0));
-    add(this.add.rectangle(width / 2, 84, 260, 28, 0x313638).setStrokeStyle(1, THEME.color.windowEdge));
-    add(uiText(this, width / 2, 84, this.args.name + '|', 'heading', { plain: true }).setOrigin(0.5));
+    // The name: a box with a pencil and a blinking cursor, like any box to type in.
+    add(uiText(this, 70, 50, 'School name', 'small', { color: THEME.color.title }));
+    const box = add(this.add.rectangle(70, 68, 260, 30, 0x1d1720).setOrigin(0, 0).setStrokeStyle(2, THEME.color.windowEdge).setInteractive({ cursor: 'text' }));
+    box.name = 'School name';
+    box.on('pointerdown', () => this.cursor && this.cursor.setVisible(true));
+    const name = add(uiText(this, 79, 83, this.args.name || 'Type a name', 'heading', { plain: true, color: this.args.name ? '#ffffff' : THEME.color.dim }).setOrigin(0, 0.5));
+    name.setScale(Math.min(1, 212 / name.width));
+    this.cursor = add(this.add.rectangle(this.args.name ? 81 + name.displayWidth : 77, 74, 2, 18, 0xffffff).setOrigin(0, 0));
+    const pencil = add(this.add.graphics({ x: 313, y: 83 }));
+    pencil.fillStyle(0xf9c22b).fillPoints([{ x: -5, y: 2 }, { x: 4, y: -7 }, { x: 8, y: -3 }, { x: -1, y: 6 }], true);
+    pencil.fillStyle(0xfdcbb0).fillTriangle(-5, 2, -1, 6, -7, 8);
     button(108, 'New school', () => this.startNew(), { paint: 'picked' });
     button(152, 'Continue', () => newest && this.goOn(newest.save), { paint: newest ? 'normal' : 'locked' });
     if (newest) {
@@ -103,7 +122,7 @@ class StartScene extends Phaser.Scene {
   }
 
   startNew() {
-    this.scene.start('School', { name: this.args.name.trim() || pick(SCHOOL_NAMES) });
+    this.scene.start('School', { name: (this.args.name || '').trim() || pick(SCHOOL_NAMES) });
   }
 
   goOn(save) {

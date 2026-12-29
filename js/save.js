@@ -3,11 +3,61 @@
 //  file adds its own names), as JSON. People's pictures and everything that
 //  can be worked out again stay out. The idea of the slots comes from Historia.
 
-const SAVE_VERSION = 1;
+const SAVE_VERSION = 2;
 
 // Old save version -> a function that brings a save to the next version.
 // When what's saved changes: raise SAVE_VERSION, and add a step here.
-const SAVE_UPGRADES = {};
+const SAVE_UPGRADES = {
+  // 2: five periods, boys' and girls' restrooms, benches in the cafeteria,
+  // "sections". (What needs the game's own rules comes after: finishUpgrade.)
+  1(data) {
+    const rooms = [...new Set(data.useAt.map((use, i) => (use === 'toilets' ? data.roomIdAt[i] : 0)))].filter((id) => id);
+    data.useAt = data.useAt.map((use, i) => {
+      if (use !== 'toilets') {
+        return use;
+      }
+      const n = rooms.indexOf(data.roomIdAt[i]);
+      return rooms.length < 2 ? 'single' : n % 2 === 0 ? 'boys' : 'girls';
+    });
+    // (Plans and projects that make toilets.)
+    const inPlan = (phases) => (phases || []).forEach((phase) => {
+      for (const c of Array.isArray(phase.changes) ? phase.changes.map((entry) => entry[1]) : Object.values(phase.changes || {})) {
+        if (c.use === 'toilets') c.use = 'single';
+      }
+    });
+    inPlan(data.draft && data.draft.phases);
+    (data.projects || []).forEach((p) => inPlan(p.phases));
+    // The empty building next door is gone from the game. (Bought: it stays, as a part of the school.)
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+    for (const [id, wing] of Object.entries(data.wings)) {
+      if (wing.owned === false) {
+        data.floors.forEach((floor, i) => {
+          if (floor === +id) {
+            data.floors[i] = data.pipes[i] = data.roomIdAt[i] = 0;
+            data.buildings[i] = data.covers[i] = data.useAt[i] = null;
+          }
+        });
+        delete data.wings[id];
+        data.surprises = [];
+      } else if (wing.kind === 'old') {
+        wing.kind = 'new';
+        wing.name = 'Section ' + letters.find((c) => !Object.values(data.wings).some((w) => w.name.endsWith(' ' + c)));
+      }
+    }
+    data.surprises = (data.surprises || []).filter((s) => s.kind !== 'asbestos');
+    (data.projects || []).forEach((p) => { p.trouble = null; });
+    for (const wing of Object.values(data.wings)) {
+      wing.name = wing.name.replace(/^Wing ([A-Z])/, 'Section $1');
+    }
+    for (const s of data.students) {
+      s.gender = BOY_NAMES.includes(s.first) ? 'boy' : GIRL_NAMES.includes(s.first) ? 'girl' : s.id % 2 ? 'boy' : 'girl';
+    }
+    // What's going on right now starts over tomorrow.
+    data.problems = [];
+    data.questions = (data.questions || []).filter((q) => !['problem', 'oldBuilding', 'surprise'].includes(q.kind));
+    data.lessons = [];
+  },
+};
 
 // The slots: the player's own, and the autosaves (they take turns, so one bad
 // write never destroys everything).
@@ -110,6 +160,37 @@ Object.assign(SchoolScene.prototype, {
       }
     }
     this.roomsCheckedAt = this.mapVersion;
+    if (save.version < 2) {
+      this.finishUpgrade();
+    }
+  },
+
+  // The rest of the step to version 2: new cafeteria tables, a new schedule,
+  // and the morning starts again.
+  finishUpgrade() {
+    for (const room of Object.values(this.rooms).filter((r) => r.use === 'cafeteria')) {
+      for (const [i, change] of this.furnishChanges(room, 'cafeteria')) {
+        this.buildings[i] = change.building;
+      }
+    }
+    this.findRooms();
+    this.autoSchedule();
+    for (const p of this.staff.concat(this.students)) {
+      p.path = [];
+      p.busy = null;
+      p.inProblem = null;
+    }
+    if (this.phase === 'school') {
+      this.minute = TIME.dayStart;
+      this.studentsMorning();
+    }
+    const lacks = ['custodian', 'mechanical'].filter((use) => this.roomsFor(use).length === 0).map((use) => ROOM_TYPES[use].label.toLowerCase());
+    if (this.phase !== 'planning' && lacks.length > 0) {
+      this.addNews('New: a school needs a ' + lacks.join(' and a ') + '. Until you build them, ' + (lacks.length > 1 ? 'cleaning is slower, rooms are colder and the building wears out faster.' : 'some things work less well.'), 'bad');
+    }
+    if (this.phase !== 'planning' && this.roomsFor('single').length > 0 && this.roomsFor('boys').length === 0) {
+      this.addNews('Your restroom is a single-stall one now. A boys\' and a girls\' restroom keep the lines short.', 'bad');
+    }
   },
 
   // Every evening, in turns.
