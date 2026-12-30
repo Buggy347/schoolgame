@@ -9,24 +9,25 @@
 //   water:   true: it needs water pipes
 //   minSize: the fewest floor tiles
 //   text:    what it's good for
-//   front, bottom, side, fill: how "Furnish" fills it (see furnish.js):
+//   front, bottom, side, fill: how "Auto Furnish" fills it (see furnish.js):
 //            along the top wall, along the bottom wall, in the middle of the
 //            left and right walls, and in rows in between. tables: true:
 //            cafeteria tables, with room to walk around them
-//   restroom: true: students can go to the toilet here
+//   restroom: true: people can go to the toilet here.  adults: true: only the staff
+//   items:   what else fits here: the room's tab shows it too
 const ROOM_TYPES = {
   classroom:  { label: 'Classroom', short: 'Room', teaching: true, seat: 'desk', needs: { desk: 6, teacherdesk: 1, board: 1 }, minSize: 16,
-    text: 'Any subject can be taught here.', front: ['board', 'bookshelf', 'plant'], desk: true, fill: 'desk' },
+    text: 'Any subject can be taught here.', front: ['board', 'bookshelf', 'plant', 'bin'], desk: true, fill: 'desk' },
   lab:        { label: 'Science lab', short: 'Lab', teaching: true, seat: 'labbench', water: true, needs: { labbench: 6, teacherdesk: 1, board: 1, sink: 1 }, minSize: 16,
-    text: 'Students learn science better here.', front: ['board', 'sink', 'sink'], desk: true, fill: 'labbench' },
+    text: 'Students learn science better here.', front: ['board', 'sink', 'sink', 'bin'], desk: true, fill: 'labbench' },
   art:        { label: 'Art room', short: 'Art', teaching: true, seat: 'easel', water: true, needs: { easel: 6, teacherdesk: 1, sink: 1 }, minSize: 16,
-    text: 'Students learn art better here.', front: ['sink', 'sink', 'bookshelf'], desk: true, fill: 'easel' },
+    text: 'Students learn art better here.', front: ['sink', 'sink', 'bookshelf', 'bin'], desk: true, fill: 'easel' },
   computers:  { label: 'Computer room', short: 'Computers', teaching: true, seat: 'computer', needs: { computer: 6, teacherdesk: 1, board: 1 }, minSize: 16,
-    text: 'Makes Computers possible as an elective.', front: ['board', 'plant'], desk: true, fill: 'computer' },
+    text: 'Makes Computers possible as an elective.', front: ['board', 'plant', 'bin'], desk: true, fill: 'computer' },
   workshop:   { label: 'Workshop', short: 'Shop', teaching: true, seat: 'workbench', needs: { workbench: 6, teacherdesk: 1 }, minSize: 16,
     text: 'Makes Shop possible as an elective.', front: ['bookshelf', 'bin'], desk: true, fill: 'workbench' },
   music:      { label: 'Music room', short: 'Music', teaching: true, seat: 'instrument', needs: { instrument: 6, teacherdesk: 1 }, minSize: 16,
-    text: 'Makes Music possible as an elective.', front: ['board', 'bookshelf'], desk: true, fill: 'instrument' },
+    text: 'Makes Music possible as an elective.', front: ['board', 'bookshelf', 'bin'], desk: true, fill: 'instrument' },
   gym:        { label: 'Gym', short: 'Gym', teaching: true, seat: 'floor', needs: { hoop: 2 }, minSize: 60,
     text: 'Students learn PE better here.', side: 'hoop' },
   boys:       { label: 'Boys\' restroom', short: 'Boys', restroom: true, water: true, needs: { stall: 2, sink: 1 }, minSize: 6,
@@ -35,23 +36,70 @@ const ROOM_TYPES = {
     text: 'You need a boys\' restroom too, or single-stall ones.', frontFill: 'stall', bottom: ['sink', 'sink'] },
   single:     { label: 'Single-stall restroom', short: 'Restroom', restroom: true, water: true, needs: { stall: 1, sink: 1 }, minSize: 4,
     text: 'For everyone, one person at a time. One for every 20 students can replace the boys\' and girls\' rooms.', front: ['stall'], bottom: ['sink'] },
-  cafeteria:  { label: 'Cafeteria', short: 'Cafeteria', water: true, seat: 'bench', needs: { bench: 12, cafetable: 6, counter: 1 }, minSize: 30,
-    text: 'Classes eat lunch here in turns. Needs a cook.', front: ['counter', 'counter', 'counter', 'bin'], tables: true },
-  office:     { label: 'Principal\'s office', short: 'Office', needs: { teacherdesk: 1, chair: 1 }, minSize: 6,
-    text: 'You meet parents here. Problems in it wait longer.', front: ['bookshelf', 'plant'], desk: true, bottom: ['chair', 'chair'] },
+  staffrestroom: { label: 'Staff restroom', short: 'Staff WC', restroom: true, adults: true, water: true, needs: { stall: 1, sink: 1 }, minSize: 4,
+    text: 'For the adults. You can\'t open without it, or a single-stall restroom.', front: ['stall', 'stall'], bottom: ['sink'] },
+  cafeteria:  { label: 'Cafeteria', short: 'Cafeteria', seat: 'bench', needs: { bench: 12, cafetable: 6, counter: 1 }, minSize: 30,
+    text: 'Classes eat lunch here in turns. The food comes from a kitchen, close by if you can.', front: ['counter', 'counter', 'counter', 'bin'], tables: true },
+  kitchen:    { label: 'Kitchen', short: 'Kitchen', water: true, needs: { stove: 1, fridge: 1, counter: 1 }, minSize: 8,
+    text: 'A cook makes lunch here, and brings it to the counter in the cafeteria. No kitchen, no lunch.', items: ['sink'], front: ['stove', 'fridge', 'counter', 'counter'] },
+  office:     { label: 'Principal\'s office', short: 'Principal', needs: { teacherdesk: 1, chair: 1 }, minSize: 6,
+    text: 'Yours. You can\'t open without it. Visitors wait for you here.', front: ['bookshelf', 'plant'], desk: true, bottom: ['chair', 'chair'] },
+  assistantoffice: { label: 'Assistant principal\'s office', short: 'Assistant', needs: { teacherdesk: 1, chair: 1 }, minSize: 6,
+    text: 'An assistant principal works here: they take the issues you can\'t get to.', front: ['bookshelf', 'plant'], desk: true, bottom: ['chair', 'chair'] },
+  mainoffice: { label: 'Main office', short: 'Main office', needs: { teacherdesk: 1, chair: 2 }, minSize: 8,
+    text: 'A secretary works here. Visitors check in and wait longer, and being late costs students less.', front: ['bookshelf', 'plant', 'bin'], desk: true, bottom: ['chair', 'chair', 'chair'] },
+  security:   { label: 'Security office', short: 'Security', needs: { teacherdesk: 1, monitor: 1 }, minSize: 6,
+    text: 'A guard starts from here and walks the hallways: less trouble around them.', front: ['monitor', 'monitor', 'bookshelf'], desk: true },
+  conference: { label: 'Conference room', short: 'Conference', needs: { table: 4, board: 1 }, minSize: 12,
+    text: 'Talks with parents and upset staff happen here, and go a bit better.', front: ['board', 'plant'], fill: 'table' },
   staffroom:  { label: 'Staff room', short: 'Staff', needs: { table: 1, sofa: 1 }, minSize: 6,
-    text: 'Staff rest here between classes, and like you for it.', front: ['sofa', 'sofa', 'plant'], bottom: ['table', 'table', 'table'] },
+    text: 'Staff rest here between classes, and like you for it.', items: ['bookshelf', 'counter', 'chair'], front: ['sofa', 'sofa', 'plant'], bottom: ['table', 'table', 'table'] },
   custodian:  { label: 'Custodian\'s office', short: 'Custodian', water: true, needs: { shelf: 1, mopsink: 1, teacherdesk: 1 }, minSize: 6,
-    text: 'Where custodians keep their things. Without one, cleaning is much slower.', front: ['shelf', 'mopsink'], desk: true },
+    text: 'Where custodians keep their things. You can do without, but cleaning is slower.', front: ['shelf', 'mopsink'], desk: true },
   mechanical: { label: 'Mechanical room', short: 'Mechanical', water: true, needs: { boiler: 1, electric: 1 }, minSize: 6,
     text: 'Heat, water and power come from here. Without one, rooms are cold and the building wears out faster.', front: ['boiler', 'electric'] },
   library:    { label: 'Library', short: 'Library', seat: 'table', needs: { bookshelf: 4, table: 4 }, minSize: 20,
-    text: 'Raises every grade a little.', frontFill: 'bookshelf', fill: 'table' },
+    text: 'Raises every grade a little: twice as much with a librarian.', items: ['sofa', 'board', 'teacherdesk'], frontFill: 'bookshelf', fill: 'table' },
   nurse:      { label: 'Nurse\'s office', short: 'Nurse', water: true, needs: { cot: 1, teacherdesk: 1 }, minSize: 6,
     text: 'A nurse works here: fewer sick days.', front: ['cot', 'cot', 'sink'], desk: true },
   counseling: { label: 'Counselor\'s office', short: 'Counselor', needs: { teacherdesk: 1, chair: 1 }, minSize: 6,
     text: 'A counselor works here: calmer, happier students.', front: ['bookshelf', 'plant'], desk: true, bottom: ['chair', 'chair'] },
 };
+
+// The tabs of the Build panel: a group on top, then a tab for each kind of room.
+//   tools: a group without room tabs. 'hall': rooms without a use are hallways.
+const BUILD_TABS = [
+  { key: 'construction', label: 'Construction', tools: ['wall', 'window', 'door', 'tempwall', 'fence', 'portable', 'remove'] },
+  { key: 'floors', label: 'Floors', tools: Object.keys(COVERS).concat('remove') },
+  { key: 'teaching', label: 'Teaching', rooms: ['classroom', 'lab', 'art', 'computers', 'workshop', 'music', 'gym', 'library'] },
+  { key: 'offices', label: 'Offices', rooms: ['office', 'assistantoffice', 'mainoffice', 'counseling', 'nurse', 'security', 'conference'] },
+  { key: 'shared', label: 'Shared', rooms: ['cafeteria', 'kitchen', 'staffroom', 'boys', 'girls', 'single', 'staffrestroom', 'hall'] },
+  { key: 'care', label: 'Building Care', rooms: ['custodian', 'mechanical'] },
+];
+// Their colours on the map (see overlays.js) and in the Build panel.
+const ROOM_COLORS = {
+  classroom: 0x4d9be6, lab: 0x30e1b9, art: 0xf04f78, computers: 0x4d65b4, workshop: 0xcd683d, music: 0xa884f3, gym: 0xf79617, library: 0x9e4539,
+  office: 0xf9c22b, assistantoffice: 0xfbb954, mainoffice: 0xfbff86, counseling: 0xeaaded, nurse: 0xf68181, security: 0x484a77, conference: 0xe6904e,
+  kitchen: 0x91db69, staffrestroom: 0x9babb2, cafeteria: 0x1ebc73, staffroom: 0x239063, boys: 0x8fd3ff, girls: 0xfca790, single: 0xc7dcd0, custodian: 0xab947a, mechanical: 0x7f708a,
+};
+const HALL_ITEMS = ['locker', 'bin', 'plant', 'bookshelf', 'sofa'];
+
+// Everything that can be put in a kind of room, from its own entry: tool keys.
+function roomItems(use) {
+  if (use === 'hall') {
+    return HALL_ITEMS;
+  }
+  const t = ROOM_TYPES[use];
+  const kinds = [t.fill, t.side, t.frontFill].concat(Object.keys(t.needs), t.front || [], t.bottom || [], t.items || [], 'bin', 'plant')
+    .filter((k) => k && k !== 'bench' && k !== 'cafetable');
+  return [...new Set((t.tables ? ['lunchtable'] : []).concat(kinds))];
+}
+// The tools that make a room into something: TOOLS['room-lab']...
+for (const use of Object.keys(ROOM_TYPES).concat('hall')) {
+  TOOLS['room-' + use] = { act: 'room', use: use === 'hall' ? null : use, shape: 'box', label: use === 'hall' ? 'Make it a hallway' : 'Make it: ' + ROOM_TYPES[use].label,
+    hint: use === 'hall' ? 'Click a room, or drag over several: they become hallways.' : 'Click a closed-in room, or drag over several, to use it as this.' };
+}
+const HALL = { label: 'Hallway', least: 6 };   // least: tiles, for students to hang around in
 
 const RESTROOMS = Object.keys(ROOM_TYPES).filter((key) => ROOM_TYPES[key].restroom);
 const SINGLE_STALL = { students: 20 };   // one single-stall restroom for this many students

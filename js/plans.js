@@ -5,7 +5,7 @@
 //
 //  this.draft = {
 //    phases: [{ changes: { tile: change }, temps: [tiles that get a temporary
-//      wall], when: 'now' or 'summer', systems: [{ wing, key }] (see wings.js) }],
+//      wall, or outside a fence], when: 'now' or 'summer', systems: [{ wing, key }] (see wings.js) }],
 //    current: the phase being drawn, quiet: noisy work after school only,
 //    big: a big crew }                                    ...or null: no plan
 //
@@ -14,13 +14,12 @@
 //  students must not be able to walk into it. LIGHT work (furniture, floors)
 //  is done after school, and closes nothing.
 
-const PLAN = { bigPrice: 1.15, undo: 40 };
+const PLAN = { bigPrice: 1.15 };
 
 Object.assign(SchoolScene.prototype, {
 
   startPlans() {
     this.draft = null;
-    this.draftUndo = [];       // older drafts, as text
     this.draftVersion = 0;     // goes up with every change to the draft
     this.plannedWings = {};    // wings that are only planned: id -> kind
     this.draftFacts = null;    // what was worked out about the draft
@@ -45,16 +44,7 @@ Object.assign(SchoolScene.prototype, {
     }
   },
   rememberDraft() {
-    this.draftUndo.push(JSON.stringify(this.draft));
-    if (this.draftUndo.length > PLAN.undo) {
-      this.draftUndo.shift();
-    }
-  },
-  undoDraft() {
-    if (this.draftUndo.length > 0) {
-      this.draft = JSON.parse(this.draftUndo.pop());
-      this.draftChanged();
-    }
+    this.rememberStep(this.draftStep());   // see history.js
   },
   dropDraft() {
     this.rememberDraft();
@@ -169,8 +159,8 @@ Object.assign(SchoolScene.prototype, {
     }
     const planned = this.draft ? this.draft.phases[this.draft.current].temps : [];
     const removing = planned.includes(tiles[0]);
-    const fits = removing ? tiles.filter((i) => planned.includes(i)) : tiles.filter((i) => !this.buildings[i] && !planned.includes(i));
-    return { changes: fits.map((i) => [i, { temp: !removing }]), why: fits.length === 0 ? 'Something is in the way' : '', temp: true, removes: removing };
+    const fits = removing ? tiles.filter((i) => planned.includes(i)) : tiles.filter((i) => this.floors[i] && !this.buildings[i] && !planned.includes(i));
+    return { changes: fits.map((i) => [i, { temp: !removing }]), why: fits.length > 0 ? '' : this.floors[tiles[0]] ? 'Something is in the way' : 'Temporary walls go inside. Outside, use a construction fence', temp: true, removes: removing };
   },
   placeTemps(changes) {
     this.rememberDraft();
@@ -185,7 +175,14 @@ Object.assign(SchoolScene.prototype, {
     this.draftChanged();
     return true;
   },
-  // "Add temporary walls": where every phase of this year still needs them.
+  // What closes the work off on a tile: a fence outside, a temporary wall inside.
+  tempKind(i) {
+    return this.floors[i] ? 'tempwall' : 'fence';
+  },
+  tempsCost(tiles) {
+    return tiles.reduce((sum, i) => sum + BUILDINGS[this.tempKind(i)].cost, 0);
+  },
+  // "Close off the work": where every phase of this year still needs it.
   addTempWalls() {
     this.rememberDraft();
     for (const phase of this.draft.phases) {
@@ -221,7 +218,7 @@ Object.assign(SchoolScene.prototype, {
 
   // A hallway: people walk through it, so only the tiles that change close.
   isThroughRoom(room) {
-    return !room.use && room.doors.length >= 3 && room.tiles.length > 12;
+    return !room.use && room.doors.length >= 3 && room.tiles.length > HALL.least;
   },
 
   // Everything that closes for these changes (a Set of tiles). Empty for
@@ -321,8 +318,8 @@ Object.assign(SchoolScene.prototype, {
       price.asNew = this.priceAsNew(inside, phase.changes);
       price.saved = Math.max(0, price.inside - price.asNew * PRICES.renovationCap);
     }
-    price.temps = phase.temps.length * BUILDINGS.tempwall.cost;
-    price.work += phase.temps.length * BUILDINGS.tempwall.work * 1.5;
+    price.temps = this.tempsCost(phase.temps);
+    price.work += phase.temps.reduce((sum, i) => sum + BUILDINGS[this.tempKind(i)].work * 1.5, 0);
     for (const s of phase.systems) {
       const cost = this.systemCost ? this.systemCost(s.wing, s.key) : { price: 0, work: 0 };
       price.systems += cost.price;
@@ -402,9 +399,9 @@ Object.assign(SchoolScene.prototype, {
     const cutOff = area.size > 0 ? used.filter((r) => !r.tiles.some((i) => seen[i])) : [];
     const left = used.filter((r) => !cutOff.includes(r));
     const moves = [];
-    const taken = new Set(this.lessons.filter((l) => l.half === this.half() && left.some((r) => r.id === l.room)).map((l) => l.room + '-' + l.period));
-    for (const l of this.lessons.filter((o) => o.half === this.half() && o.room && !left.some((r) => r.id === o.room))) {
-      const size = this.groupStudents(l.group).length;
+    const taken = new Set(this.lessons.filter((l) => left.some((r) => r.id === l.room)).map((l) => l.room + '-' + l.period));
+    for (const l of this.lessons.filter((o) => o.room && !left.some((r) => r.id === o.room))) {
+      const size = this.studentsIn(l).length;
       const to = left.filter((r) => SUBJECTS[l.subject].rooms.includes(r.use) && !taken.has(r.id + '-' + l.period))
         .sort((a, b) => Math.max(0, size - a.seats.length) - Math.max(0, size - b.seats.length))[0] || null;
       if (to) {
@@ -414,7 +411,7 @@ Object.assign(SchoolScene.prototype, {
     }
     // (A single-stall restroom can stand in for the boys' and the girls'.)
     const covered = (use) => left.some((r) => r.use === use || (ROOM_TYPES[use].restroom && r.use === 'single'));
-    const only = [...RESTROOMS, 'cafeteria', 'staffroom', 'office', 'custodian', 'mechanical'].filter((use) => this.roomsFor(use).length > 0 && !covered(use) &&
+    const only = [...RESTROOMS, 'cafeteria', 'kitchen', 'staffroom', 'office', 'assistantoffice', 'mainoffice', 'security', 'custodian', 'mechanical'].filter((use) => this.roomsFor(use).length > 0 && !covered(use) &&
       !(use === 'single' && left.some((r) => r.use === 'boys') && left.some((r) => r.use === 'girls')));
     return { rooms: [...closed].map((id) => this.rooms[id]), moves: moves, cutOff: cutOff, only: only };
   },
@@ -422,7 +419,7 @@ Object.assign(SchoolScene.prototype, {
   // Everything about the draft, worked out once for each change:
   // { phases: [{ price, days, heavy, area, gaps, effects }], total, gaps }.
   aboutDraft() {
-    const key = this.draftVersion + '-' + this.mapVersion + '-' + this.phase + this.half();
+    const key = this.draftVersion + '-' + this.mapVersion + '-' + this.phase;
     if (!this.draftFacts || this.draftFacts.key !== key) {
       const phases = this.draft.phases.map((phase) => {
         const price = this.phasePrice(phase, this.draft.big);
@@ -524,7 +521,7 @@ Object.assign(SchoolScene.prototype, {
         const color = n === this.draft.current ? 0x8fd3ff : 0x7f8fd0;
         facts.phases[n].area.forEach((i) => box(i, 0xf79617, 0.16));
         Object.keys(phase.changes).forEach((i) => drawChange(+i, phase.changes[i], color));
-        phase.temps.forEach((i) => BUILDING_ART.tempwall(art, this.tileX(i) * TILE_SIZE, this.tileY(i) * TILE_SIZE));
+        phase.temps.forEach((i) => BUILDING_ART[this.tempKind(i)](art, this.tileX(i) * TILE_SIZE, this.tileY(i) * TILE_SIZE, (dx, dy) => { const n = i + dx + dy * MAP_WIDTH; return phase.temps.includes(n) ? this.tempKind(n) : null; }));
         for (const i of facts.phases[n].gaps) {
           box(i, 0xe83b3b, 0.55);
         }

@@ -21,6 +21,9 @@ Object.assign(SchoolScene.prototype, {
         this.leaveStaff(p);
       } else {
         p.skill = Math.min(98, Math.round(p.skill + Math.random() * LEAVING.learn * 2 * (1 - p.skill / 110)));
+        if (p.role === 'teacher') {
+          p.management = Math.min(98, Math.round(p.management + Math.random() * LEAVING.learn * 2 * (1 - p.management / 110)));
+        }
       }
     }
     this.leftStaff.forEach((text) => this.addNews(text + ', and leaves.', 'bad'));
@@ -53,9 +56,14 @@ Object.assign(SchoolScene.prototype, {
 
 SUMMER_START.push('staffSummer');
 
+function yearResultsText(r) {
+  return !r ? 'The seniors have left.' : counted(r.graduated, 'senior') + ' graduated. ' + counted(r.up, 'student') + ' moved up' +
+    (r.repeats > 0 ? ', and ' + r.repeats + ' failed: they repeat the year.' : '.');
+}
+
 QUESTIONS.summer = {
   title: (school) => 'Summer after year ' + school.year,
-  text: (school) => 'The seniors have left. ' + school.students.filter((s) => s.since === school.year + 1).length + ' new students are coming: ' +
+  text: (school) => yearResultsText(school.yearResults) + ' ' + school.students.filter((s) => s.since === school.year + 1).length + ' new students are coming: ' +
     school.students.length + ' in all next year.\nWithout students in the building, crews work twice as fast and need no temporary walls.',
   draw(page, args, y) {
     const school = page.school;

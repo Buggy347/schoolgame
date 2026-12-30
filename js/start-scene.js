@@ -70,7 +70,7 @@ class StartScene extends Phaser.Scene {
     }
     this.layer = this.add.container(0, 0);
     this.cursor = null;
-    const width = 400;
+    const width = 420;
     const cx = VIEW_WIDTH / 2;
     if (this.page === 'settings') {
       const settings = makeSettingsPage(this, width / 2 + 30, 60, () => { this.page = 'main'; this.draw(); });
@@ -87,7 +87,7 @@ class StartScene extends Phaser.Scene {
     const button = (y, label, action, opts) => add(uiButton(this, width / 2, y, label, action,
       Object.assign({ size: 'large', pad: { x: 0, y: 7 }, width: 260, origin: [0.5, 0] }, opts)));
 
-    add(uiText(this, width / 2, 14, load ? 'Load a school' : 'School Game', 'title').setOrigin(0.5, 0));
+    add(uiText(this, width / 2, 14, load ? 'Load a school' : 'Luke Huard\'s School Game', 'title').setOrigin(0.5, 0));
     if (load) {
       SAVE_SLOTS.forEach((slot, n) => {
         const save = openSlot(slot.key);

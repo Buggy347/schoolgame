@@ -12,11 +12,11 @@ There are no build tools: `index.html` loads every file in order, and they share
 | `NEW_GAME_STEPS` | what a new school starts with |
 | `SAVED` | the fields that go into a save (forgetting one = it's lost after loading) |
 | `TIME_STEPS`, `DAY_EVENTS` | what runs all the time; what happens at a time of day |
-| `MORNING`, `EVENING`, `SUMMER_EVENING` | what happens every day |
+| `MORNING`, `EVENING` | what happens every day |
 | `YEAR_DAYS`, `YEAR_END`, `SUMMER_START`, `YEAR_START` | what happens in the year |
 | `OPENING_CHECKS` | the checklist before opening day |
 | `QUESTIONS`, `SIDE_SOURCES` | windows that need an answer; lines on the left |
-| `WINDOWS`, `PANELS`, `PLUS_TABS`, `BUDGET_TABS`, `BOTTOM_BUTTONS`, `CONTROLS` | the interface |
+| `WINDOWS`, `PANELS`, `PLUS_TABS`, `BUDGET_TABS`, `BOTTOM_BUTTONS`, `CONTROLS`, `OVERLAYS` | the interface |
 
 - **Causes** (`causes.js`): a grade, mood, vote or cost is a list of `{ text, amount }`. The same list makes the number and explains it. Never change such a number without a cause.
 - **One way to change a tile:** `applyChanges` in `tiles.js`. Planning, crews and tests all use it.
@@ -28,8 +28,8 @@ There are no build tools: `index.html` loads every file in order, and they share
 |---|---|
 | `js/settings.js` | the map, the times of the day, the start money, speeds, sounds |
 | `js/data/buildings.js` | what can be built, prices, the build tools |
-| `js/data/rooms.js` | the kinds of room and what they need |
-| `js/data/subjects.js` | subjects, class sizes, rules of the schedule |
+| `js/data/rooms.js` | the kinds of room, what they need, and the tabs of the Build panel (`BUILD_TABS`) |
+| `js/data/subjects.js` | subjects, courses, class sizes, rules of the schedule |
 | `js/data/traits.js` | personality and background, the jobs and their salaries |
 | `js/data/problems.js` | problems, their choices and effects |
 | `js/data/demands.js` | what the town can want |
@@ -37,7 +37,7 @@ There are no build tools: `index.html` loads every file in order, and they share
 | `js/data/surprises.js` | what hides in old, badly kept walls |
 | `js/data/names.js`, `js/data/help.js` | names; the Controls page |
 
-Some rules sit at the top of their own file: `VOTE` (`votes.js`), `APPROVAL` (`approval.js`), `BOARD` (`board.js`), `CREW` and `NOISE` (`projects.js`), `WANDER` (`staff.js`), `ZONES` (`zones.js`), `HINTS` (`hints.js`).
+Some rules sit at the top of their own file: `VOTE` (`votes.js`), `APPROVAL` (`approval.js`), `BOARD` (`board.js`), `CREW` and `NOISE` (`projects.js`), `WANDER` (`staff.js`), `TRASH` (`trash.js`), `WATCH` and `RISK` (`supervision.js`), `GREET` (`student-menu.js`), `CONFERENCE` (`visitors.js`), `STAFF_SICK`, `SUBS`, `BREAKS`, `STAFF_DAY`, `PICKUP` and `DETENTION` (`absences.js`), `MOVING` (`moving.js`), `FIRE_EXITS` (`opening.js`), `ZONES` (`zones.js`), `HINTS` (`hints.js`).
 
 ## The school (world)
 
@@ -46,10 +46,14 @@ Some rules sit at the top of their own file: `VOTE` (`votes.js`), `APPROVAL` (`a
 | `school-scene.js` | creating the world, and what runs every frame |
 | `tiles.js`, `map.js`, `building-art.js` | what is on every tile; drawing it; how things look |
 | `rooms.js`, `furnish.js` | finding rooms and rating them; filling them with furniture |
-| `build.js`, `money.js` | the build tools; the two accounts and prices |
+| `build.js`, `history.js`, `money.js` | the build tools; undo and redo; the two accounts and prices |
 | `opening.js`, `example-school.js` | the checklist and opening day; the ready-made school |
 | `pathfinding.js`, `people.js` | finding the way; walking and drawing people |
 | `principal.js`, `students.js`, `staff.js` | what each of them does all day |
+| `trash.js` | trash and dirt on the floor, trash cans, and the custodians' work |
+| `visitors.js` | parents and reporters who walk in; the conference room |
+| `absences.js` | sick staff and substitutes, breaks, students who are sent home, detention |
+| `moving.js` | families who come and go during the year |
 | `clock.js`, `calendar.js` | time and speed; what happens on which day |
 | `camera.js`, `input.js` | the camera; keys and mouse |
 
@@ -58,9 +62,10 @@ Some rules sit at the top of their own file: `VOTE` (`votes.js`), `APPROVAL` (`a
 | File | Owns |
 |---|---|
 | `records.js`, `grades.js`, `report-cards.js` | who the students are; learning; report cards, state tests, history |
-| `schedule.js`, `hiring.js` | who teaches what, when and where, and who has lunch when; vacant jobs and applicants |
+| `schedule.js`, `hiring.js` | the master schedule and assigning students (`planMaster`, `assignStudents`: pure rules); vacant jobs and applicants |
 | `zones.js` | the Wings tab: parts of the school for a grade or a subject (`zones` in the code, because `wings` are the sections that wear out) |
-| `problems.js` | problems, autorespond, choices |
+| `problems.js` | problems, who they're on, autorespond, choices |
+| `supervision.js` | the chance of trouble on every tile, and the guard's round |
 | `approval.js`, `board.js` | moods and the town's opinion; demands, the yearly review, being fired |
 | `budget.js`, `votes.js` | costs and the yearly request; the town vote |
 | `summer.js` | who leaves, the list of summer tasks |
@@ -80,6 +85,8 @@ Some rules sit at the top of their own file: `VOTE` (`votes.js`), `APPROVAL` (`a
 | `ui-kit.js`, `title-case.js`, `fonts.js`, `data/font-files.js` | the look: colours, texts, buttons, windows, fonts |
 | `ui-scene.js`, `windows.js` | the UI layer; windows, panels, tables, charts |
 | `top-bar.js`, `bottom-bar.js`, `alerts.js`, `hints.js` | the bars; news and questions; hints |
+| `overlays.js` | the Overlays menu (`OVERLAYS`: other files add theirs) and the names of the rooms |
+| `student-menu.js` | right-click a student (`STUDENT_ACTIONS`), and greeting |
 | `build-panel.js`, `project-panel.js`, `room-panel.js` | the Construction tab: tools and plans; the room panel |
 | `plusschool.js`, `staff-window.js`, `schedule-editor.js` | PlusSchool and its bigger tabs |
 | `approval.js`, `budget-window.js`, `building-window.js` | the other windows |
@@ -95,5 +102,5 @@ Some rules sit at the top of their own file: `VOTE` (`votes.js`), `APPROVAL` (`a
 |---|---|
 | `tools/play-test.js`, `tools/browser.js` | running the tests; the hidden Chrome |
 | `tools/test-helpers.js` | `T`: builds, plays days and whole careers, finds overlapping texts |
-| `tools/tests/*.js` | the tests, by subject. `20-careers.js` checks the balance, `40-interface.js` clicks every button, `43-window-sizes.js` tries other window sizes |
+| `tools/tests/*.js` | the tests, by subject. `20-careers.js` checks the balance, `40-interface.js` clicks every button, `43-window-sizes.js` tries other window sizes, `48-real-life.js` has everything that should be like a real school |
 | `tools/make-sounds.py` | makes the bell and the hammer |

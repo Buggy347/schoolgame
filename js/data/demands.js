@@ -84,7 +84,7 @@ const DEMANDS = {
     text: () => 'No class with more than 24 students',
     make: () => ({}),
     check: (school) => {
-      const most = Math.max(0, ...school.groups.map((g) => school.groupStudents(g.name).length));
+      const most = Math.max(0, ...school.lessons.map((l) => school.studentsIn(l).length));
       return { met: most <= 24, text: 'The biggest has ' + most + '.' };
     },
   },

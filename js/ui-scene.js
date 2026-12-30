@@ -18,6 +18,7 @@ class UIScene extends Phaser.Scene {
     this.sideKey = '';
     this.noteTimer = null;
     this.hint = null;
+    this.studentMenu = null;
     this.input.keyboard.removeAllKeys(true);
     this.input.keyboard.removeAllListeners();
     this.input.removeAllListeners();
@@ -33,6 +34,7 @@ class UIScene extends Phaser.Scene {
     this.makeBottomBar();   // see bottom-bar.js
     this.makePauseMenu();   // see pause-menu.js
     this.ready = true;
+    this.showOverlayMenu(false);   // see overlays.js
     if (keep && keep.panels) {
       keep.panels.forEach((p) => this.openPanel(p.name, p.args));
       if (keep.tool) {
@@ -68,6 +70,8 @@ class UIScene extends Phaser.Scene {
     this.updateBottomBar();
     this.updateWindows();
     this.updateAlerts();
+    this.updateOverlayMenu();
+    this.updateStudentMenu();
     this.updateHints();
   }
 

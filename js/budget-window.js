@@ -49,6 +49,11 @@ const BUDGET_TABS = {
       label: s.label + ' ' + moneyText(COSTS.supplies[key]), action: () => { school.policy.supplies = key; }, opts: { picked: school.policy.supplies === key },
     })));
     page.plain(x, y, 'For each student, a year. Grades ' + (signed(SUPPLIES[school.policy.supplies].effect) || '0'), 'small', { color: THEME.color.dim });
+    page.text(x, y + 26, 'Substitutes, when a teacher or cook is away', 'small', { color: THEME.color.title });
+    y = page.buttons(x, y + 44, 310, [[true, 'Call one'], [false, 'Do without']].map(([on, label]) => ({
+      label: label, action: () => { school.policy.subs = on; }, opts: { picked: (school.policy.subs !== false) === on },
+    })));
+    page.words(x, y, 310, moneyText(SUBS.pay) + ' a day for each. Without one, the class sits alone, or there\'s no lunch.', 'small', { color: THEME.color.dim });
   },
 
   next(page, school) {

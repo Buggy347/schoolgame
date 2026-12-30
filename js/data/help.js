@@ -5,7 +5,7 @@
 const CONTROLS = [
   ['Arrows / WASD', 'Move the camera'],
   ['Mouse wheel', 'Zoom'],
-  ['Right-click', 'Send the principal there'],
+  ['Right-click the map', 'Send the principal there'],
   ['Left-click', 'Look at a room or a person'],
   ['Left-drag', 'Build with the picked tool'],
   ['Right-click / Esc', 'Put the tool away'],

@@ -25,13 +25,13 @@ const plus = (tab, more = {}) => ['plus: ' + tab + Object.keys(more).join(' '), 
   const a = Object.assign({ tab: tab }, more);
   if (a.person === 'student') a.person = T.s.students[3].id;
   if (a.person === 'staff') a.person = T.s.staff[1].id;
-  if (a.lesson) a.lesson = T.s.lessons.find((l) => l.half === T.s.half()).id;
+  if (a.lesson) a.lesson = T.s.lessons[3].id;
   T.ui.openWindow('plus', a);
 }, tab, more];
+const BUILD_GROUPS = ['construction', 'floors', 'teaching', 'offices', 'shared', 'care'];
 const AREAS = {
   planning: [
     ['checklist', 'side', () => T.ui.openPanel('checklist')],
-    ...['structure', 'floors', 'seats', 'furniture', 'service'].map((g) => ['build ' + g, 'bottom', (g) => T.ui.openPanel('build', { group: g }), g]),
     ['room', 'side', () => T.ui.openPanel('room', { tile: T.s.tileIndex(27, 31) })],
     ['room choosing', 'side', () => T.ui.openPanel('room', { tile: T.s.tileIndex(27, 31), choosing: true })],
     plus('staff'),
@@ -39,8 +39,10 @@ const AREAS = {
     ['wings', 'bottom', () => { T.s.startZones(); T.s.setZone(T.s.addZone(), { grade: 9 }); T.s.addZone(); T.s.paintZone([T.s.tileIndex(27, 31)], 1); T.s.zoneId = 1; T.ui.openPanel('zones'); }],
     ['dev tools', '', () => T.ui.openWindow('dev')],
   ],
+  // (A page for every group; then every room's page, for its texts.)
+  building: BUILD_GROUPS.map((g) => ['build ' + g, 'bottom', (g) => T.ui.openPanel('build', { group: g }), g]),
   students: [plus('home'), plus('students'), plus('students', { person: 'student' })],
-  schedule: [plus('schedule'), plus('schedule', { lesson: true }), plus('scores')],
+  schedule: [plus('schedule'), plus('schedule', { lesson: true }), plus('students', { person: 'student', slot: 3 }), plus('scores')],
   people: [plus('staff', { list: 'team' }), ['vacant', '', () => { T.s.staff.filter((p) => ['cook', 'custodian'].includes(p.role) || p === T.s.staff.find((o) => o.role === 'teacher')).forEach((p) => T.s.leaveStaff(p)); T.ui.openWindow('plus', { tab: 'staff' }); }],
     ['vacant applicants', '', () => T.ui.openWindow('plus', { tab: 'staff', list: 'applicants', need: { role: 'cook', label: 'Cook' } })], plus('staff', { list: 'applicants' }), plus('staff', { person: 'staff' }), plus('staff', { person: 'staff', sure: true }),
     ...['students', 'staff', 'town'].map((g) => ['approval ' + g, '', (g) => T.ui.openWindow('approval', { group: g }), g])],
@@ -57,7 +59,7 @@ const AREAS = {
   ],
   tools: [
     ['build', 'bottom', () => { clean(); T.ui.openPanel('build'); }],
-    ['build seats', 'bottom', () => { clean(); T.ui.openPanel('build', { group: 'seats' }); }],
+    ['build teaching', 'bottom', () => { clean(); T.ui.openPanel('build', { group: 'teaching' }); }],
     ['wings', 'bottom', () => { T.s.startZones(); T.s.addZone(); T.ui.openPanel('zones'); }],
     ['dev tools', '', () => T.ui.openWindow('dev')],
   ],
@@ -67,7 +69,7 @@ const AREAS = {
 const quiet = (b) => ['locked', 'picked'].includes(b.state);
 
 const crawl = (area) => async (page, check) => {
-  await page.run(area === 'planning' ? start.planning : start.school);
+  await page.run(['planning', 'building'].includes(area) ? start.planning : start.school);
   let clicked = 0;
   const seen = new Set();
   const tabs = new Set();   // (PlusSchool's tabs are on all its pages: once is enough)

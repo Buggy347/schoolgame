@@ -26,7 +26,7 @@ const PLUS_TABS = {
     label: 'Home',
     draw(page, args, school) {
       page.plain(16, 50, school.schoolName, 'title');
-      page.plain(16, 82, school.dateText() + ' · ' + counted(school.students.length, 'student') + ' · ' + school.staff.length + ' staff · ' + counted(school.groups.length, 'class', 'classes'), 'small');
+      page.plain(16, 82, school.dateText() + ' · ' + counted(school.students.length, 'student') + ' · ' + school.staff.length + ' staff · ' + counted(school.lessons.length, 'class', 'classes') + ' a day', 'small');
       const averages = school.students.map((s) => school.averageOf(s)).filter((a) => a !== null);
       const a = school.attendance;
       const tiles = [
@@ -56,7 +56,7 @@ const PLUS_TABS = {
       }
       const problems = school.scheduleProblems();
       page.text(16, 350, 'Schedule', 'panelTitle');
-      page.words(16, 370, 360, problems.length ? problems.join('\n') : 'Every class has a teacher, a room and enough seats.', 'small', { color: problems.length ? '#fca790' : '#91db69' });
+      page.words(16, 370, 360, problems.length ? problems.join('\n') : 'Every class has a teacher, a room and enough seats, and every student has a full day.', 'small', { color: problems.length ? '#fca790' : '#91db69' });
       page.text(400, 170, 'News', 'panelTitle');
       page.table(400, 188, 364, 360, [
         { label: '', width: 74, value: (n) => n.date, color: () => THEME.color.dim },
@@ -82,14 +82,14 @@ const PLUS_TABS = {
       const rows = school.students.filter((s) => STUDENT_FILTERS[args.filter].test(s, school) && (!search || school.nameOf(s).toLowerCase().includes(search)));
       page.table(16, 78, 750, 474, [
         { label: 'Name', width: 170, value: (s) => s.last + ', ' + s.first, sort: (s) => s.last + s.first, color: () => '#ffffff' },
-        { label: 'Class', width: 60, value: (s) => s.group || s.grade, sort: (s) => s.grade * 10 + (s.group || 'A').charCodeAt(s.group.length - 1) / 100 },
-        { label: 'Average', width: 80, value: (s) => gradeText(school.averageOf(s)), sort: (s) => school.averageOf(s) || 0, color: (s) => gradeColor(school.averageOf(s)) },
+        { label: 'Year', width: 80, value: (s) => GRADE_NAMES[s.grade].one, sort: (s) => s.grade },
+        { label: 'Average', width: 70, value: (s) => gradeText(school.averageOf(s)), sort: (s) => school.averageOf(s) || 0, color: (s) => gradeColor(school.averageOf(s)) },
         { label: 'Mood', width: 60, value: (s) => Math.round(s.mood), sort: (s) => s.mood, color: (s) => barText(s.mood) },
         { label: 'Late', width: 50, value: (s) => s.days.late, sort: (s) => s.days.late },
         { label: 'Absent', width: 60, value: (s) => s.days.absent, sort: (s) => s.days.absent },
-        { label: 'Trouble', width: 66, value: (s) => s.trouble, sort: (s) => s.trouble },
+        { label: 'Trouble', width: 60, value: (s) => s.trouble, sort: (s) => s.trouble },
         { label: 'Now', width: 200, value: (s) => school.doingText(s) },
-      ], rows, { key: 'students', onRow: (s) => { args.person = s.id; args.course = null; }, empty: 'Nobody found.' });
+      ], rows, { key: 'students', onRow: (s) => { args.person = s.id; args.course = null; args.slot = null; }, empty: 'Nobody found.' });
     },
   },
 
@@ -136,10 +136,10 @@ const PLUS_TABS = {
 
 const STUDENT_FILTERS = {
   all: { label: 'All', test: () => true },
-  g9: { label: '9th', test: (s) => s.grade === 9 },
-  g10: { label: '10th', test: (s) => s.grade === 10 },
-  g11: { label: '11th', test: (s) => s.grade === 11 },
-  g12: { label: '12th', test: (s) => s.grade === 12 },
+  g9: { label: 'Freshmen', test: (s) => s.grade === 9 },
+  g10: { label: 'Sophomores', test: (s) => s.grade === 10 },
+  g11: { label: 'Juniors', test: (s) => s.grade === 11 },
+  g12: { label: 'Seniors', test: (s) => s.grade === 12 },
   failing: { label: 'Failing', test: (s, school) => school.averageOf(s) !== null && school.averageOf(s) < GRADES.pass },
   top: { label: 'Top', test: (s, school) => school.averageOf(s) >= 85 },
   unhappy: { label: 'Unhappy', test: (s) => s.mood < 45 },
@@ -159,7 +159,7 @@ function drawStudent(page, args, school, s) {
   }
   page.add(page.ui.add.image(46, 104, school.lookTexture(s.look)).setScale(0.62));
   page.plain(84, 74, school.nameOf(s), 'title');
-  page.plain(84, 104, 'Grade ' + s.grade + (s.group ? ', class ' + s.group : '') + ' · here since year ' + s.since + ' · ' + school.doingText(s), 'small');
+  page.plain(84, 104, GRADE_NAMES[s.grade].one + ' · here since year ' + s.since + (school.moveOf(s) ? (school.moveOf(s).sure ? ' · moves away ' : ' · may move away ') + school.inDays(school.moveOf(s).day - school.day) : '') + ' · ' + school.doingText(s), 'small');
   // Who they are.
   let y = 134;
   for (const [list, table, label] of [[s.traits, TRAITS, 'Personality'], [s.backgrounds, BACKGROUNDS, 'Background']]) {
@@ -205,7 +205,7 @@ function drawStudent(page, args, school, s) {
   page.text(x, y, 'Earlier years', 'small', { color: THEME.color.title });
   for (const p of s.past.slice(-3)) {
     y += 16;
-    page.plain(x, y, 'Year ' + p.year + ', grade ' + p.grade + ': ' + gradeText(p.average) + ', ' + counted(p.days.absent, 'day') + ' absent', 'small');
+    page.plain(x, y, 'Year ' + p.year + ', grade ' + p.grade + ': ' + gradeText(p.average) + ', ' + counted(p.days.absent, 'day') + ' absent' + (p.repeats ? ', repeated' : ''), 'small');
   }
   if (s.past.length === 0) {
     y += 16;
@@ -224,18 +224,16 @@ function drawStudent(page, args, school, s) {
   // Why the picked grade is what it is.
   const right = 546;
   const c = s.courses[args.course];
-  if (c) {
+  if (args.slot !== null && args.slot !== undefined) {
+    drawScheduleChoices(page, args, school, s, right, 134);   // see schedule-editor.js
+  } else if (c) {
     page.text(right, 134, 'Why: ' + args.course, 'panelTitle');
     page.plain(right, 154, 'The grade is ' + c.grade.toFixed(1) + ' and moves toward ' + Math.round(c.target) + ':', 'small');
-    const under = page.causes(right, 172, 214, c.causes, 18);
+    const under = page.causes(right, 172, 214, c.causes, 14);
     page.plain(right + 214, under + 2, '= ' + Math.round(c.target), 'small', { color: '#ffffff' }).setOrigin(1, 0);
     page.plain(right, under + 22, c.lessons + ' classes, late ' + c.late + ', missed ' + c.missed, 'small', { color: THEME.color.dim });
   }
-  page.text(right, 440, 'Today', 'small', { color: THEME.color.title });
-  ALL_PERIODS.forEach((p) => {
-    const l = school.phase === 'school' ? school.lessonFor(s.group, p) : null;
-    page.plain(right, 456 + p * 15, clockText(PERIODS[p].start) + '  ' + (!l && school.phase === 'school' && school.lunchOf(s.group) === p ? 'Lunch' : l ? l.subject + ', ' + (school.rooms[l.room] ? school.roomName(school.rooms[l.room]) : 'no room') : '–'), 'small');
-  });
+  drawStudentSchedule(page, args, school, s, right, page.height - 134);
 }
 
 // ----- TYPING -----
@@ -287,7 +285,7 @@ Object.assign(UIScene.prototype, {
 Object.assign(SchoolScene.prototype, {
 
   // A click on someone opens their page. True if someone was there.
-  clickPerson(at) {
+  personAt(at) {
     let best = null;
     let bestDistance = 14;
     for (const p of this.peopleHere()) {
@@ -297,8 +295,17 @@ Object.assign(SchoolScene.prototype, {
         bestDistance = d;
       }
     }
-    if (best) {
-      this.scene.get('UI').openWindow('plus', { tab: best.role ? 'staff' : 'students', person: best.id });
+    return best;
+  },
+  clickPerson(at) {
+    const best = this.personAt(at);
+    if (best && best.visitor) {
+      const p = this.problems.find((o) => o.id === best.problem);
+      if (p) {
+        this.respondTo(p, true);
+      }
+    } else if (best) {
+      this.scene.get('UI').openWindow('plus', { tab: best.role ? 'staff' : 'students', person: best.subFor || best.id });
     }
     return !!best;
   },

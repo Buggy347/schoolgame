@@ -5,6 +5,12 @@ function skillWord(skill) {
   return skill >= 80 ? 'excellent' : skill >= 65 ? 'good' : skill >= 45 ? 'fine' : skill >= 30 ? 'weak' : 'poor';
 }
 
+// Only teachers have it: how well they keep a class in order (see supervision.js).
+const MANAGEMENT_COLUMN = (school) => ({
+  label: 'Control', width: 78, value: (p) => (p.role === 'teacher' ? school.managementOf(p) + ' ' + skillWord(school.managementOf(p)) : ''),
+  sort: (p) => (p.role === 'teacher' ? school.managementOf(p) : -1), color: (p) => barText(school.managementOf(p) + 10),
+});
+
 function staffJob(p) {
   return p.role === 'teacher' ? p.main + ', also ' + p.second : ROLES[p.role].label;
 }
@@ -50,13 +56,14 @@ function drawStaffTab(page, args, school) {
       }
     }
     page.table(16, y, 750, page.height - y - 10, [
-      { label: 'Name', width: 150, value: (p) => p.last + ', ' + p.first, sort: (p) => p.last, color: () => '#ffffff' },
-      { label: 'Job', width: 200, value: (p) => staffJob(p), sort: (p) => p.role + p.main },
+      { label: 'Name', width: 140, value: (p) => p.last + ', ' + p.first, sort: (p) => p.last, color: () => '#ffffff' },
+      { label: 'Job', width: 180, value: (p) => staffJob(p), sort: (p) => p.role + p.main },
       { label: 'Skill', width: 80, value: (p) => p.skill + ' ' + skillWord(p.skill), sort: (p) => p.skill, color: (p) => barText(p.skill + 10) },
-      { label: 'Mood', width: 54, value: (p) => Math.round(p.mood), sort: (p) => p.mood, color: (p) => barText(p.mood) },
-      { label: 'Classes', width: 64, value: (p) => (p.role === 'teacher' ? school.loadOf(p.id, 0) + ' / ' + school.loadOf(p.id, 1) : '') },
-      { label: 'Salary', width: 80, value: (p) => moneyText(school.salaryOf(p)), sort: (p) => p.salary },
-      { label: 'Now', width: 110, value: (p) => (school.phase === 'school' ? school.doingText(p) : '') },
+      MANAGEMENT_COLUMN(school),
+      { label: 'Mood', width: 50, value: (p) => Math.round(p.mood), sort: (p) => p.mood, color: (p) => barText(p.mood) },
+      { label: 'Classes', width: 60, value: (p) => (p.role === 'teacher' ? school.loadOf(p.id) : '') },
+      { label: 'Salary', width: 70, value: (p) => moneyText(school.salaryOf(p)), sort: (p) => p.salary },
+      { label: 'Now', width: 88, value: (p) => (school.phase === 'school' ? school.doingText(p) : '') },
     ], school.staff, { key: 'team', onRow: (p) => { args.person = p.id; }, empty: 'Nobody works here yet. Press "See applicants" next to a vacant job.' });
     return;
   }
@@ -75,6 +82,7 @@ function drawStaffTab(page, args, school) {
     { label: 'Name', width: 140, value: (p) => p.last + ', ' + p.first, sort: (p) => p.last, color: () => '#ffffff' },
     { label: 'Job', width: 190, value: (p) => staffJob(p), sort: (p) => p.role + p.main },
     { label: 'Skill', width: 80, value: (p) => p.skill + ' ' + skillWord(p.skill), sort: (p) => p.skill, color: (p) => barText(p.skill + 10) },
+    MANAGEMENT_COLUMN(school),
     { label: 'Personality', width: 100, value: (p) => STAFF_TRAITS[p.trait].name, sort: (p) => p.trait },
     { label: 'Salary', width: 76, value: (p) => moneyText(school.salaryOf(p)), sort: (p) => p.salary },
     { label: '', width: 60, value: () => '+ Hire', color: () => '#f9c22b' },
@@ -84,7 +92,7 @@ function drawStaffTab(page, args, school) {
       args.list = 'team';   // that job is taken care of: back to the others
       args.need = null;
     }
-    page.ui.showNote(school.nameOf(p) + ' starts ' + (school.phase === 'school' ? 'today' : 'on the first day'));
+    page.ui.showNote(school.nameOf(p) + ' starts ' + (school.phase === 'school' ? 'tomorrow morning' : 'on the first day'));
   }, empty: 'No applicants left. New ones come every quarter.' });
 }
 
@@ -96,6 +104,10 @@ function drawStaffPerson(page, args, school, p) {
   page.add(page.ui.add.image(46, 104, school.lookTexture(p.look)).setScale(0.62));
   page.plain(84, 74, school.nameOf(p), 'title');
   page.plain(84, 104, ROLES[p.role].label + (p.main ? ' of ' + p.main + ' (also ' + p.second + ')' : '') + ' · here since year ' + p.since, 'small');
+  const sub = p.off > 0 && school.subOf(p.id);
+  if (p.off > 0) {
+    page.plain(84, 120, (p.sick ? 'Sick today' : 'A day off today') + (sub ? ': ' + school.nameOf(sub) + ' stands in' : ', and nobody stands in'), 'small', { color: '#f9c22b' });
+  }
   let y = 140;
   const line = (label, value, color) => {
     page.text(16, y, label, 'small', { color: THEME.color.title });
@@ -104,6 +116,10 @@ function drawStaffPerson(page, args, school, p) {
   };
   line('Job', ROLES[p.role].text);
   line('Skill', p.skill + ', ' + skillWord(p.skill));
+  if (p.role === 'teacher') {
+    const m = school.managementOf(p);
+    line('Class control', m + ', ' + skillWord(m) + ' classroom management: ' + (m >= 60 ? 'less' : m >= 40 ? 'some' : 'more') + ' trouble in class', barText(m + 10));
+  }
   line('Personality', STAFF_TRAITS[p.trait].name + ': ' + STAFF_TRAITS[p.trait].text);
   line('Salary', moneyText(school.salaryOf(p)) + ' a year');
   if (ROLES[p.role].room && school.roomsFor(ROLES[p.role].room).length === 0) {
@@ -111,12 +127,12 @@ function drawStaffPerson(page, args, school, p) {
   }
   if (p.role === 'teacher') {
     y += 8;
-    for (const half of [0, 1]) {
-      page.text(16, y, 'Semester ' + (half + 1), 'small', { color: THEME.color.title });
+    {
+      page.text(16, y, 'Schedule', 'small', { color: THEME.color.title });
       y += 16;
       ALL_PERIODS.forEach((period) => {
-        const l = school.lessonOfTeacher(p.id, period, half);
-        page.plain(16, y, (period + 1) + '.  ' + (l ? l.subject + ' ' + l.group + ', ' + (school.rooms[l.room] ? school.roomName(school.rooms[l.room]) : 'no room') : 'free'), 'small', { color: l ? THEME.color.soft : THEME.color.dim });
+        const l = school.lessonOfTeacher(p.id, period);
+        page.plain(16, y, (period + 1) + '.  ' + (l ? courseName(l) + ' (' + school.studentsIn(l).length + '), ' + (school.rooms[l.room] ? school.roomName(school.rooms[l.room]) : 'no room') : 'free'), 'small', { color: l ? THEME.color.soft : THEME.color.dim });
         y += 15;
       });
       y += 6;

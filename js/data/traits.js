@@ -36,8 +36,8 @@ const TRAIT_CHANCES = { secondTrait: 0.45, background: 0.7, secondBackground: 0.
 
 const STAFF_TRAITS = {
   inspiring: { name: 'Inspiring', text: 'Students learn more', grade: 3 },
-  strict:    { name: 'Strict', text: 'Less trouble in class, less fun too', trouble: 0.6, studentMood: -1.5 },
-  patient:   { name: 'Patient', text: 'Good with students who struggle', grade: 1, trouble: 0.8 },
+  strict:    { name: 'Strict', text: 'Less trouble in class, less fun too', management: 14, studentMood: -1.5 },
+  patient:   { name: 'Patient', text: 'Good with students who struggle', grade: 1, management: 6 },
   funny:     { name: 'Funny', text: 'Students like these classes', studentMood: 2 },
   stressed:  { name: 'Easily stressed', text: 'Lower mood', mood: -7 },
   cheerful:  { name: 'Cheerful', text: 'Higher mood', mood: 7 },
@@ -53,5 +53,8 @@ const ROLES = {
   maintenance: { label: 'Maintenance worker', salary: 41000, text: 'Slows down the wear of the building and fixes small things.' },
   counselor:   { label: 'Counselor', salary: 48000, room: 'counseling', text: 'Calms and helps students. Needs an office of their own.' },
   nurse:       { label: 'Nurse', salary: 45000, room: 'nurse', text: 'Fewer sick days, and takes care of the ill. Needs a nurse\'s office.' },
-  assistant:   { label: 'Assistant principal', salary: 74000, text: 'Responds to problems alone, like you on autorespond.' },
+  assistant:   { label: 'Assistant principal', salary: 74000, room: 'assistantoffice', text: 'Takes the issues you can\'t get to in time. Needs an office of their own.' },
+  secretary:   { label: 'Secretary', salary: 33000, room: 'mainoffice', text: 'Visitors wait longer, and being late costs students less. Needs a main office.' },
+  guard:       { label: 'Security guard', salary: 36000, room: 'security', text: 'Walks the hallways: less trouble around them. Needs a security office.' },
+  librarian:   { label: 'Librarian', salary: 42000, room: 'library', text: 'Finds every student the right book: the library helps grades twice as much.' },
 };

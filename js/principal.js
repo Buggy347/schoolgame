@@ -38,6 +38,7 @@ Object.assign(SchoolScene.prototype, {
       p.path = path;
       p.ordered = !!byPlayer;
       p.going = null;   // (the problem they're going to: see respondTo)
+      p.greeting = null;   // (the student they're going to greet: see student-menu.js)
     } else if (byPlayer) {
       this.note('The principal can\'t get there');
     }

@@ -14,8 +14,12 @@ module.exports = {
     await page.picture('plus-teacher');
     await page.run(() => T.ui.openWindow('plus', { tab: 'staff', list: 'applicants' }));
     await page.picture('plus-applicants');
-    await page.run(() => { T.ui.openWindow('plus', { tab: 'schedule', lesson: T.s.lessons.find((l) => l.half === 1 && SUBJECTS[l.subject].elective).id }); });
+    await page.run(() => { T.ui.openWindow('plus', { tab: 'schedule', lesson: T.s.lessons.find((l) => SUBJECTS[l.subject].elective).id }); });
     await page.picture('plus-editor');
+    await page.run(() => { const t = T.s.staff.find((p) => p.role === 'teacher'); T.ui.openWindow('plus', { tab: 'schedule', spot: { teacher: t.id, period: ALL_PERIODS.find((p) => !T.s.lessonOfTeacher(t.id, p)) } }); });
+    await page.picture('plus-spot');
+    await page.run(() => T.ui.openWindow('plus', { tab: 'students', person: T.s.students[3].id, slot: 4 }));
+    await page.picture('plus-student-slot');
     for (const tab of ['now', 'next', 'votes', 'days']) {
       await page.run((tab) => T.ui.openWindow('budget', { tab }), tab);
       await page.picture('budget-' + tab);
@@ -26,30 +30,54 @@ module.exports = {
     }
     check(true);
   },
-  'schedule editor: clashes are refused': async (page, check) => {
+  'schedule editor: clashes are refused, own choices stay': async (page, check) => {
     const r = await page.run(() => {
-      T.open();
+      T.build();
       const s = T.s;
-      const a = s.lessons.find((l) => l.half === 0 && l.period === 0);
-      const b = s.lessons.find((l) => l !== a && l.half === 0 && l.period === 0);
+      const out = { bad: [] };
+      const a = s.lessons.find((l) => s.lessons.some((o) => o !== l && o.period === l.period && o.room !== l.room));
+      const b = s.lessons.find((l) => l !== a && l.period === a.period && l.room !== a.room);
       const wrongTeacher = s.staff.find((p) => p.role === 'teacher' && p.main !== a.subject && p.second !== a.subject);
-      const out = { room: s.editLesson(a, { room: b.room }), wrong: s.editLesson(a, { teacher: wrongTeacher.id }), locked: a.locked };
-      const free = Object.values(s.rooms).filter((r) => s.roomFits(r, a.subject));
-      // Every swap that is allowed leaves nothing double-booked.
+      Object.assign(out, { room: s.editLesson(a, { room: b.room }), wrong: s.editLesson(a, { teacher: wrongTeacher.id }), locked: a.locked });
+      // Every move that is allowed leaves nothing double-booked.
       let done = 0;
-      for (const l of s.lessons) for (const p of ALL_PERIODS) if (s.editLesson(l, { period: p }) === '') done++;
-      const twice = (key) => { const seen = new Set(); return s.lessons.some((l) => { const k = [l.half, l.period, l[key]].join('|'); if (seen.has(k)) return true; seen.add(k); return false; }); };
+      for (const l of s.lessons) for (const p of ALL_PERIODS) if (p !== l.period && s.editLesson(l, { period: p }) === '') { done++; if (done % 9 === 0) s.assignStudentsNow(); }
       out.done = done;
-      out.lunches = s.groups.every((g) => [0, 1].every((h) => { const free = ALL_PERIODS.filter((p) => !s.lessonFor(g.name, p, h)); return free.length === 1 && LUNCH_PERIODS.includes(free[0]); }));
-      out.clash = twice('teacher') || twice('room') || twice('group');
-      s.autoSchedule([0]);
-      out.kept = s.lessons.filter((l) => l.half === 0 && l.locked).length;
+      out.clash = T.checkSchedule(true).filter((x) => !x.startsWith('student'));
+      out.dropped = s.students.some((x) => s.lessonsOf(x).length < 7);
+      // By hand from nothing: a few classes, then a suggestion that keeps them.
+      s.clearMaster();
+      out.empty = s.lessons.length === 0 && s.students.every((x) => !x.schedule) && !s.canOpen();
+      const math = s.staff.find((p) => p.main);
+      const Math_ = math.main;
+      const mine = [s.addLesson(9, Math_, 0, math.id), s.addLesson(10, Math_, 6, math.id)];
+      out.twice = s.addLesson(11, Math_, 0, math.id);
+      s.suggestMaster();
+      out.kept = mine.every((m) => s.lessons.some((l) => l.grade === m.grade && l.subject === Math_ && l.period === m.period && l.teacher === math.id && l.locked));
       out.count = s.lessons.length;
+      s.assignStudentsNow();
+      out.after = T.checkSchedule();
+      // One student: another period for lunch, and it stays.
+      const x = s.students[0];
+      const lunch = LUNCH_PERIODS.find((p) => p !== s.lunchOf(x));
+      out.lunch = s.changeSchedule(x, lunch, 'lunch');
+      out.noLunch = s.changeSchedule(x, 0, 'lunch');
+      const pick = s.lessonsOf(x).find((l) => !LUNCH_PERIODS.includes(l.period));
+      out.pick = s.changeSchedule(x, pick.period, pick);
+      const has = () => s.lunchOf(x) === lunch && s.lessonOf(x, pick.period) === pick;
+      out.has = [has()];
+      s.assignStudentsNow();
+      out.has.push(has());
+      out.end = T.checkSchedule();
       return out;
     });
-    check(r.room.includes('is in') && r.wrong.includes('can\'t teach') && !r.locked, 'refusals: ' + JSON.stringify(r));
-    check(r.done > 0 && !r.clash && r.lunches, 'swaps: ' + JSON.stringify(r));
-    check(r.kept > 0 && r.count === 32, 'locked lessons stay: ' + JSON.stringify(r));
+    page.report(JSON.stringify(r));
+    check(r.room.includes('is in') && r.wrong.includes('can\'t teach') && !r.locked, 'refusals');
+    check(r.done > 0 && r.clash.length === 0 && r.dropped, 'moves: ' + r.clash);
+    check(r.empty && typeof r.twice === 'string', 'clearing it, and twice at the same time');
+    check(r.kept && r.count === 28, 'what the player placed stays');
+    check(r.after.length === 0 && r.end.length <= 1, 'full days: ' + r.after + r.end);   // (a lunch at another time can cost that one student a class)
+    check(r.noLunch.includes('Lunch is in') && r.pick === '' && r.has.every((h) => h), 'one student\'s picks stay');
   },
   'plusschool: with the mouse and keyboard': async (page, check) => {
     await page.run(() => { T.open(); T.s.questions = []; T.ui.closeWindow(true); T.minutes(80); T.s.questions = []; });

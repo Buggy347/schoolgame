@@ -29,7 +29,7 @@ const screens = (size) => {
         s.hintsSeen = HINTS.map((h) => h.key);
       }
       T.build();
-      T.use('locker', 30, 36, 33, 36);
+      T.use('locker', 28, 36, 30, 36);
       if (!s.openSchool()) throw new Error('Not open');
       T.until(() => s.day === 2 && s.minute > 500);
       for (const kind of Object.keys(PROBLEMS)) {

@@ -45,9 +45,10 @@ Object.assign(UIScene.prototype, {
       return { key: key, parts: [name, back, bar, spot], bar: bar };
     });
 
-    // Under the bar at the left: autorespond, on or off. The list of problems
-    // comes under it (see alerts.js).
-    this.autoButton = uiButton(this, 6, TOP_BAR.height + 7, 'Auto Respond to Incidents: Off', () => this.school.setAuto(!this.school.auto),
+    // Under the bar at the left: the overlays, and autorespond, on or off. The
+    // list of problems comes under them (see alerts.js).
+    this.makeOverlayButton();   // see overlays.js
+    this.autoButton = uiButton(this, this.overlayButton.x + this.overlayButton.width + 6, TOP_BAR.height + 7, 'Auto Respond to Incidents: Off', () => this.school.setAuto(!this.school.auto),
       { size: 'normal', pad: { x: 10, y: 5 } }).setDepth(91);
 
     const onMap = { backgroundColor: '#2e222fe6', padding: { x: 10, y: 5 }, align: 'center' };

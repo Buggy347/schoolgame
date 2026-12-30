@@ -82,6 +82,30 @@ const T = {
   look(x, y, zoom = 1) { T.s.setViewZoom(zoom); T.s.cameras.main.centerOn(x * 32, y * 32); },
 };
 
+// What's wrong with everyone's schedule: [sentence]. free: rooms and teachers don't have to be there.
+T.checkSchedule = (free) => {
+  const s = T.s;
+  const wrong = [];
+  for (const x of s.students) {
+    const day = x.schedule || [];
+    const lessons = s.lessonsOf(x);
+    const subjects = new Set(lessons.map((l) => l.subject));
+    if (day.length !== PERIODS.length || lessons.length !== 7 || subjects.size !== 7 || day.filter((e) => e === 'lunch').length !== 1 || !LUNCH_PERIODS.includes(day.indexOf('lunch')) ||
+      REQUIRED_SUBJECTS.some((q) => !subjects.has(q))) wrong.push('student ' + x.id + ': ' + JSON.stringify(day.map((e, p) => (typeof e === 'number' ? (s.lessonOf(x, p) || { subject: '?' }).subject : e))));
+    if (lessons.some((l) => l.grade !== x.grade || day[l.period] !== l.id)) wrong.push('student ' + x.id + ' is in the wrong class');
+  }
+  for (const key of ['teacher', 'room']) {
+    const seen = new Set();
+    for (const l of s.lessons.filter((o) => o[key])) {
+      if (seen.has(l.period + '-' + l[key])) wrong.push(key + ' ' + l[key] + ' has two classes in period ' + (l.period + 1));
+      seen.add(l.period + '-' + l[key]);
+    }
+  }
+  s.lessons.filter((l) => s.studentsIn(l).length > s.classSize).forEach((l) => wrong.push(courseName(l) + ' has ' + s.studentsIn(l).length + ' students'));
+  if (!free) s.lessons.filter((l) => !l.teacher || !s.roomFits(s.rooms[l.room], l.subject)).forEach((l) => wrong.push(courseName(l) + ' lacks a teacher or a room'));
+  return wrong;
+};
+
 // Whole careers, for the balance tests. T.career(kind, years) plays a kind of
 // principal and gives a report of every year.
 //   careful:  builds what's needed, asks for what can pass, keeps things repaired
@@ -121,8 +145,10 @@ T.ask = (kind) => {
   const s = T.s;
   const lacking = s.classroomsLacking(true);
   const wants = kind === 'careful' ? [300000, 250000, 200000, 150000, 120000, 100000] : [100000];
-  const enough = kind === 'careful' && lacking === 0 && s.money.construction > 300000;
-  for (const want of enough ? [100000, 60000, 0] : wants) {
+  // (A big pile makes voters angry, and with a debt there's something to cut.)
+  const enough = kind === 'careful' && s.money.construction > (lacking === 0 ? 300000 : 500000);
+  if (kind === 'careful') s.policy.salary = s.money.running < 0 || s.runningAtYearEnd() < -20000 ? -5 : 0;
+  for (const want of enough ? (s.money.construction > 500000 ? [0] : [100000, 60000, 0]) : wants) {
     s.changeRequest('construction', want);
     if (votePoll(s.requestCauses('construction')).low >= 50) break;
   }
@@ -189,15 +215,17 @@ T.module = () => {
     T.use('door', left + 4, 35);
     T.use('door', left + 4, 39);
     T.use('remove', wall, 36, wall, 38);
+    T.use('door', left, 37);
     T.room(left + 4, 31, 'classroom');
     T.room(left + 4, 42, n === 0 ? 'cafeteria' : 'classroom');
     return n === 0 ? 1 : 2;
   }
-  const wall = 55 + 9 * (n - 2);
+  const wall = 58 + 9 * (n - 2);
   T.use('wing', wall + 1, 28, wall + 9, 39);
   T.use('wall', wall + 1, 35, wall + 8, 35);
   T.use('door', wall + 4, 35);
   T.use('remove', wall, 36, wall, 38);
+  T.use('door', wall + 9, 37);
   T.room(wall + 4, 31, 'classroom');
   return 1;
 };

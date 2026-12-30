@@ -1,12 +1,12 @@
 // rooms.js - part of the school game (index.html lists every file).
 //  Rooms: areas closed in by walls and doors, with a floor. They're worked
 //  out from the map every time it changes. What the player wants a room for is
-//  kept on its tiles (useAt), so a room that's split or joined keeps it. The
-//  idea comes from Historia's rooms.js. (Methods of the school scene.)
+//  kept on its tiles (useAt), so a room that's split or joined keeps it.
+//  (Methods of the school scene.)
 //
 //  this.rooms[id] = {
 //    id, use (a key of ROOM_TYPES, or null: a hallway), number (12),
-//    dirt (0 to 100),
+//    dirt (0 to 100: what lies on its floor, see trash.js),
 //    ...and worked out again each time: tiles, doors, count ({ desk: 12 }),
 //    seats (tile numbers), missing (texts), works, wing, water, middle
 //  }
@@ -67,6 +67,7 @@ Object.assign(SchoolScene.prototype, {
       this.checkRoom(room);
     }
     this.numberRooms();
+    this.countDirt();   // see trash.js
   },
 
   // Work out what's in a room, and what it still needs. look(tile, layer):
@@ -161,7 +162,7 @@ Object.assign(SchoolScene.prototype, {
     if (!room) {
       return 'nowhere';
     }
-    return room.use ? ROOM_TYPES[room.use].label + ' ' + room.number : (room.tiles.length > 30 ? 'Hallway' : 'Empty room');
+    return room.use ? ROOM_TYPES[room.use].label + ' ' + room.number : HALL.label;
   },
 
   // How good a room is, as a list of { text, amount } (see causes.js).

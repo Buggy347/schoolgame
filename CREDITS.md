@@ -2,7 +2,7 @@
 
 ## This game
 
-Made with JavaScript and the Phaser game library. Parts of the code come from Historia, an older game (see `reference/`).
+Made with JavaScript and the Phaser game library.
 
 ## Phaser 3.80.1
 

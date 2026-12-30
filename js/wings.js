@@ -78,7 +78,7 @@ Object.assign(SchoolScene.prototype, {
           this.breakSystem(wing, key);
         }
         if (wing.broken.roof && key === 'roof') {
-          Object.values(this.rooms).filter((r) => r.wing === wing.id).forEach((r) => { r.dirt = Math.min(100, r.dirt + 12); });
+          Object.values(this.rooms).filter((r) => r.wing === wing.id).forEach((r) => this.addDirt(r, 10, 'puddle'));
         }
       }
     }

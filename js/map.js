@@ -1,5 +1,5 @@
 // map.js - part of the school game (index.html lists every file).
-//  Drawing the map: the ground, floors and buildings, the names of the rooms,
+//  Drawing the map: the ground, floors and buildings,
 //  and the overlay on top (plans, closed areas). What is on the tiles:
 //  tiles.js. How buildings look: building-art.js. (Methods of the school scene.)
 
@@ -112,33 +112,7 @@ Object.assign(SchoolScene.prototype, {
       }
     }
     this.drawPlans(g, box);   // see plans.js
-    this.showRoomLabels();
+    this.showRoomLabels();   // see overlays.js
     this.showSurprises();
-  },
-
-  // Each room's name, in its middle.
-  showRoomLabels() {
-    const seen = new Set();
-    for (const room of Object.values(this.rooms)) {
-      if (!room.use) {
-        continue;
-      }
-      seen.add(String(room.id));
-      let label = this.roomLabels[room.id];
-      if (!label) {
-        label = uiText(this, 0, 0, '', 'small', { color: '#ffffff', stroke: '#2e222f', strokeThickness: 4, align: 'center' })
-          .setOrigin(0.5, 0.5).setDepth(6.5).setAlpha(0.85);
-        this.roomLabels[room.id] = label;
-      }
-      label.setText(ROOM_TYPES[room.use].short + ' ' + room.number)
-        .setColor(room.works ? '#ffffff' : '#fca790')
-        .setPosition(this.tileCenter(room.middle.x), this.tileCenter(room.middle.y));
-    }
-    for (const [id, label] of Object.entries(this.roomLabels)) {
-      if (!seen.has(id)) {
-        label.destroy();
-        delete this.roomLabels[id];
-      }
-    }
   },
 });

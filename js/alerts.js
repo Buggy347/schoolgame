@@ -122,13 +122,13 @@ Object.assign(UIScene.prototype, {
     })));
     // (It ends above the hint and the build panel.)
     const under = this.hint ? this.hintBox.y : this.bottomTop - this.bottomPanelHeight();
-    const key = JSON.stringify([under, lines.map((l) => [l.text, l.color])]);
+    const key = JSON.stringify([under, this.sideTop(), lines.map((l) => [l.text, l.color])]);
     if (key === this.sideKey) {
       return;   // nothing new
     }
     this.sideKey = key;
     (this.sideTexts || []).forEach((t) => t.destroy());
-    let y = TOP_BAR.height + 6 + (this.hasAutoButton() ? this.autoButton.height + 7 : 0);
+    let y = this.sideTop();
     let full = false;
     this.sideTexts = lines.map((l, n) => {
       if (full) {
@@ -142,7 +142,7 @@ Object.assign(UIScene.prototype, {
       }
       y += label.height + 3;
       if (l.at || l.action) {
-        label.setInteractive({ useHandCursor: true }).on('pointerdown', () => (l.action ? l.action() : this.goTo(l.at)));
+        label.setInteractive({ useHandCursor: true }).on('pointerdown', () => (l.action ? l.action(this) : this.goTo(l.at)));
       }
       return label;
     }).filter((label) => label);
@@ -173,6 +173,13 @@ Object.assign(UIScene.prototype, {
 const SIDE_SOURCES = [
   (school) => school.studentTrouble().map((text) => ({ text: text, color: '#fca790' })),
   (school) => (school.phase === 'school' && school.day <= 2 ? school.scheduleProblems().map((text) => ({ text: text, color: '#f9c22b' })) : []),
+  // What a school that's open still lacks.
+  (school) => school.fireExits().filter((b) => !b.safe).map((b) => ({
+    text: b.doors.length === 0 ? 'A building has no outside door' : 'A building needs a second fire exit, ' + FIRE_EXITS.apart + ' tiles from the first', color: '#f9c22b',
+    at: { x: school.tileX(b.tiles[0]), y: school.tileY(b.tiles[0]) },
+  })),
+  (school) => (school.kitchenFrom > 1 && school.roomsFor('kitchen').length === 0
+    ? [{ text: school.hasKitchen() ? 'New: from year ' + school.kitchenFrom + ' on, lunch needs a kitchen' : 'No kitchen: nobody gets lunch', color: '#f9c22b', action: (ui) => ui.openPanel('build') }] : []),
 ];
 
 SAVED.push('news', 'questions');

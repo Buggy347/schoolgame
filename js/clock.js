@@ -58,12 +58,6 @@ Object.assign(SchoolScene.prototype, {
   quarter() {
     return Math.min(4, Math.floor((this.day - 1) / YEAR.quarter) + 1);
   },
-  half() {
-    return this.day <= YEAR.half ? 0 : 1;
-  },
-  isSchoolDay() {
-    return this.phase === 'school';
-  },
 
   // Days since opening, summers included: for "how long ago" and saves.
   dayNumber() {

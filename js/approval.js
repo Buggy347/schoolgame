@@ -9,6 +9,9 @@ const APPROVAL = {
   townBase: 48,
   drift: 0.3,         // a mood moves this much of the way each evening
   townDrift: 0.14,    // the town changes its mind more slowly
+  // Running money gone: how bad it is with a small debt, and with a big one
+  // (big: this share of the year's budget).
+  broke: { staff: [-6, -13], town: [-3, -7], vote: VOTE.debt, big: 0.3 },
   weights: { students: 0.3, staff: 0.3, town: 0.4 },   // for the board
 };
 
@@ -19,6 +22,16 @@ Object.assign(SchoolScene.prototype, {
     this.townCauses = [];
     this.townMemories = [];    // { text, amount, days }: school days it still counts
     this.counts = {};          // this year: { suspensions, ignored, solved... }
+  },
+
+  // What a debt does: how angry it makes the staff or the town, or (vote) how
+  // much it speaks for more money (0: there is none).
+  brokeAmount(group) {
+    if (this.money.running >= 0) {
+      return 0;
+    }
+    const [small, big] = APPROVAL.broke[group];
+    return small + (big - small) * Math.min(1, -this.money.running / (this.approved.running * APPROVAL.broke.big));
   },
 
   count(what, n = 1) {
@@ -67,13 +80,13 @@ Object.assign(SchoolScene.prototype, {
     };
     causes.push(...this.traitCauses(s, 'mood'));
     causes.push(...s.memories.map((m) => ({ text: m.text, amount: m.amount })));
-    if (s.absent) {
+    if (s.absent || s.wentHome) {
       return causes;
     }
-    const lessons = ALL_PERIODS.map((p) => this.lessonFor(s.group, p)).filter((l) => l);
+    const lessons = this.lessonsOf(s);
     const rooms = lessons.map((l) => this.rooms[l.room]).filter((r) => r);
     add('The classrooms', average(rooms.map((r) => this.roomQuality(r))) * 1.1);
-    add('Fun electives', lessons.reduce((sum, l) => sum + (SUBJECTS[l.subject].fun || 0), 0));
+    add('Fun electives', lessons.reduce((sum, l) => sum + (SUBJECTS[l.subject].fun || 0), 0) / 2);
     add('Teachers', average(lessons.map((l) => (l.teacher && this.personById(l.teacher) ? STAFF_TRAITS[this.personById(l.teacher).trait].studentMood || 0 : -2))) * 1.5);
     add(s.ate ? 'A warm lunch' : s.noLunch || 'No lunch', s.ate ? 4 : -8);
     add('No restroom to go to', s.noToilet ? -9 : 0);
@@ -83,6 +96,7 @@ Object.assign(SchoolScene.prototype, {
     const avg = this.averageOf(s);
     add('Good grades', avg !== null && avg >= 84 ? 4 : 0);
     add('Bad grades', avg !== null && avg < 64 ? -5 : 0);
+    add('Empty periods', -4 * Math.min(2, CLASSES_EACH - lessons.length));
     add('Rushing to class', s.lateToday >= 2 ? -3 : 0);
     add('Nobody keeps order', Math.max(PROBLEM_RULES.disorder.most, this.disorder * PROBLEM_RULES.disorder.students));
     add('A dirty school', -Math.max(0, this.averageDirt() - 25) / 7);
@@ -111,16 +125,19 @@ Object.assign(SchoolScene.prototype, {
     causes.push(...p.memories.map((m) => ({ text: m.text, amount: m.amount })));
     add('A staff room', this.roomsFor('staffroom').length > 0 ? 6 : 0);
     add('No staff room', this.roomsFor('staffroom').length > 0 ? 0 : -6);
+    add('No restroom for the staff', this.staffRestrooms().length > 0 ? 0 : -5);
+    add('No time for lunch', this.noLunchBreak(p) ? -4 : 0);
     if (this.policy) {
       add('Pay', this.policy.salary * 0.9);
       add('Supplies', this.suppliesEffect() * 1.5);
-      add('Paid late: no money left', this.money.running < 0 ? -18 : 0);
+      add('Paid late: no money left', this.brokeAmount('staff'));
     }
     if (p.role === 'teacher') {
       const load = this.loadOf(p.id);
-      add(load >= 4 ? 'No time to prepare' : 'Time to prepare', load >= 4 ? -9 : 4);
-      const lessons = this.lessons.filter((l) => l.teacher === p.id && l.half === this.half());
-      const size = average(lessons.map((l) => this.groupStudents(l.group).length));
+      const busy = load > SCHEDULE_RULES.goodLoad;
+      add(busy ? 'No time to prepare' : 'Time to prepare', busy ? -9 : 4);
+      const lessons = this.lessons.filter((l) => l.teacher === p.id);
+      const size = average(lessons.map((l) => this.studentsIn(l).length));
       add('Big classes', size > 22 ? (22 - size) * 0.9 : 0);
       add('Small classes', size > 0 && size <= 15 ? 2 : 0);
       add('Classes without a good room', lessons.some((l) => !this.roomFits(this.rooms[l.room], l.subject)) ? -7 : 0);
@@ -151,7 +168,7 @@ Object.assign(SchoolScene.prototype, {
       add('Graduation rate (' + Math.round(lastYear.graduation * 100) + '%)', (lastYear.graduation - 0.85) * 25);
     }
     if (this.approved) {
-      add('The school is out of money', this.money.running < 0 ? -10 : 0);
+      add('The school is out of money', this.brokeAmount('town'));
       const pile = this.money.construction - UNSPENT.free;
       add('Unspent construction money', pile > 0 && this.year > 1 ? -Math.min(8, pile / UNSPENT.perPoint) : 0);
       add('High construction taxes', -clamp((this.approved.construction - TAXES.construction) / 50000, 0, 9));

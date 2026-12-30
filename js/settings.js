@@ -62,7 +62,7 @@ const SCHOOL_PATH = { left: 39, right: 40, top: 47, color: 0xab947a };
 const PRINCIPAL_START = { x: 40, y: 48 };   // the tile the principal starts on
 
 // ----- THE START -----
-const START_MONEY = 1300000;    // the construction fund for the first school
+const START_MONEY = 1360000;    // the construction fund for the first school
 const START_STUDENTS = 40;      // on the first day, in all four grades
 const MIN_WING = 4;             // the smallest new building, in tiles each way
 
@@ -77,32 +77,30 @@ const GAME_SPEEDS = [
 ];
 // Times of day are in minutes after midnight: 7.5 * 60 is 7:30 in the morning.
 const TIME = {
-  msPerMinute: 400,       // one game minute, in real milliseconds at 1× (a day is about 4 minutes)
+  msPerMinute: 500,       // one game minute, in real milliseconds at 1× (a day is about 5 minutes)
   dayStart: 7 * 60,       // the clock starts here each day...
   arrive: 7 * 60 + 10,    // ...the first student comes in...
   leave: 15 * 60,         // ...classes are over...
   dayEnd: 17 * 60,        // ...and the next day begins (the night is skipped)
 };
-// The five periods of a day. Every class of students has four lessons, and
-// lunch in one of the LUNCH_PERIODS (counted from 0: periods 2, 3 and 4).
-const PERIODS = [
-  { start: 7 * 60 + 50, end: 9 * 60 },
-  { start: 9 * 60 + 20, end: 10 * 60 + 30 },
-  { start: 10 * 60 + 50, end: 12 * 60 },
-  { start: 12 * 60 + 20, end: 13 * 60 + 30 },
-  { start: 13 * 60 + 50, end: 15 * 60 },
-];
+// The eight periods of a day. Every student has seven classes, and lunch in
+// one of the LUNCH_PERIODS (counted from 0: periods 4, 5 and 6).
+const BELL_TIMES = { first: 7 * 60 + 45, periods: 8, length: 42, between: 14 };
+const PERIODS = Array.from({ length: BELL_TIMES.periods }, (_, n) => {
+  const start = BELL_TIMES.first + n * (BELL_TIMES.length + BELL_TIMES.between);
+  return { start: start, end: start + BELL_TIMES.length };
+});
 const ALL_PERIODS = PERIODS.map((p, n) => n);
-const LUNCH_PERIODS = [1, 2, 3];
-const YEAR = { days: 20, quarter: 5, half: 10, summer: 4 };
+const LUNCH_PERIODS = [3, 4, 5];
+const YEAR = { days: 20, quarter: 5, summer: 4 };
 
 // ----- PEOPLE (see people.js) -----
 // A tile holds this many walkers before it slows them, and never slower than this.
 const CROWD = { free: 3, slowest: 0.45 };
 // How fast they walk, in tiles per second at 1×.
-const WALK_SPEED = { principal: 5.5, student: 4, staff: 4.2, crew: 4 };
+const WALK_SPEED = { principal: 6.5, student: 4.9, staff: 5.2, crew: 4 };
 const SHIRT_COLORS = [0x4d9be6, 0xe83b3b, 0x1ebc73, 0xf9c22b, 0xa884f3, 0xf79617, 0x0eaf9b, 0xf04f78];
-const STAFF_COLORS = { teacher: 0x323353, custodian: 0x165a4c, cook: 0xffffff, nurse: 0x8ff8e2, counselor: 0x905ea9, maintenance: 0xcd683d, assistant: 0x3e3546 };
+const STAFF_COLORS = { teacher: 0x323353, custodian: 0x165a4c, cook: 0xffffff, nurse: 0x8ff8e2, counselor: 0x905ea9, maintenance: 0xcd683d, assistant: 0x3e3546, secretary: 0xf04f78, guard: 0x484a77, librarian: 0x9e4539 };
 const SKIN_COLORS = [0xfdcbb0, 0xe6904e, 0x9e4539, 0xfca790, 0xcd683d];
 const HAIR_COLORS = [0x45293f, 0x2e222f, 0x7a3045, 0xfbb954];
 

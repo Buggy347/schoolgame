@@ -5,13 +5,16 @@
 
 const GRADES = {
   start: 70,          // where every student starts
-  step: 0.15,         // each class moves the grade this much of the way to its target
+  step: 0.1,          // each class moves the grade this much of the way to its target
+  late: -4,
+  lateSecretary: -2,  // (they check in at the main office)
   skill: 8,           // the best teacher: +8, the worst: -8
   second: -2,         // a teacher's second subject
   mood: 6,            // the happiest student: +6
   crowdFrom: 20,      // classes over this size cost...
   crowding: -0.6,     // ...this much for each student more
-  library: 2,
+  library: 2,         // with a librarian...
+  libraryAlone: 1,    // ...and without
   missed: 45,         // the target of a class they missed
   pass: 60,
 };
@@ -32,7 +35,7 @@ Object.assign(SchoolScene.prototype, {
     causes.push(...this.traitCauses(student, 'grade', lesson.subject));
     add('Mood', (student.mood - 50) / 50 * GRADES.mood);
     if (teacher) {
-      add('Teacher (' + this.nameOf(teacher) + ')', (teacher.skill - 50) / 45 * GRADES.skill + (STAFF_TRAITS[teacher.trait].grade || 0));
+      add((teacher.sub ? 'Substitute (' : 'Teacher (') + this.nameOf(teacher) + ')', (teacher.skill - 50) / 45 * GRADES.skill + (STAFF_TRAITS[teacher.trait].grade || 0));
       add('Teacher\'s mood', (teacher.mood - 55) / 45 * 3);
       add('Teacher\'s second subject', teacher.main !== lesson.subject ? GRADES.second : 0);
     } else {
@@ -48,10 +51,10 @@ Object.assign(SchoolScene.prototype, {
       add('No room', -15);
     }
     add('Big class (' + size + ')', size > GRADES.crowdFrom ? (size - GRADES.crowdFrom) * GRADES.crowding : 0);
-    add('Library', this.roomsFor('library').length > 0 ? GRADES.library : 0);
+    add(this.hasRole('librarian') ? 'Library' : 'Library without a librarian', this.roomsFor('library').length === 0 ? 0 : this.hasRole('librarian') ? GRADES.library : GRADES.libraryAlone);
     add('Class supplies', this.suppliesEffect ? this.suppliesEffect() : 0);
-    add('Hungry', lesson.period > this.lunchOf(lesson.group) && student.ate === false ? -3 : 0);
-    add('Late', here && here.late ? -4 : 0);
+    add('Hungry', lesson.period > this.lunchOf(student) && student.ate === false ? -3 : 0);
+    add('Late', !here || !here.late ? 0 : this.staffAtWork('secretary').length > 0 ? GRADES.lateSecretary : GRADES.late);
     return causes;
   },
 
@@ -60,35 +63,22 @@ Object.assign(SchoolScene.prototype, {
     if (this.phase !== 'school') {
       return;
     }
-    for (const group of this.groups) {
-      const lesson = this.lessonFor(group.name, period);
-      if (!lesson) {
-        continue;
-      }
+    for (const lesson of this.lessons.filter((l) => l.period === period)) {
       const room = this.roomFits(this.rooms[lesson.room], lesson.subject) ? this.rooms[lesson.room] : null;
       const teacher = this.teacherInClass(lesson, room);
-      const students = this.groupStudents(group.name);
+      const students = this.studentsIn(lesson);
       for (const s of students) {
         const at = s.here && room ? s.arrived[period] : null;
         const noRoom = s.here && !room;
         const here = at !== null || noRoom ? { late: at !== null && at > PERIODS[period].start + ARRIVE.grace, noSeat: s.problem === 'noSeat' } : null;
         this.learn(s, lesson, room, teacher, students.length, here);
       }
-      if (room) {
-        this.addDirt(room, students.length * 0.35);
-      }
-    }
-    // Walking about makes the hallways dirty.
-    for (const room of Object.values(this.rooms)) {
-      if (!room.use && room.tiles.length > 12) {
-        this.addDirt(room, this.students.length * 0.12);
-      }
     }
   },
 
   // The teacher, if they made it to the room.
   teacherInClass(lesson, room) {
-    const teacher = lesson.teacher ? this.personById(lesson.teacher) : null;
+    const teacher = this.teacherOf(lesson);
     if (!teacher || !teacher.here || !room) {
       return null;
     }

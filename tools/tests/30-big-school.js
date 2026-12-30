@@ -10,18 +10,18 @@ const big = async (page, check) => {
     delete s.canAfford;
     s.money.running = 3000000;
     while (s.students.length < 150) s.makeStudent(9 + s.students.length % 4).since = s.year;
+    s.phase = 'summer';   // (so everything is planned again)
     s.classSize = 16;   // (the rooms have 17 seats)
     s.newApplicants(30);
-    s.autoSchedule();
     s.hireSuggested(40);
-    s.autoSchedule();
+    s.phase = 'school';
     s.students.forEach((x) => { x.arrived = ALL_PERIODS.map(() => null); });
     s.setAuto(true);
-    // One whole day as fast as it goes, then the second day's first class change.
+    // One whole day as fast as it goes, then the second day's first lunch, when the most people walk.
     const started = performance.now();
     T.until(() => s.day === 2);
     const day = performance.now() - started;
-    T.until(() => s.minute >= 555);
+    T.until(() => s.minute >= 617);
     T.look(39, 34, 0.5);
     s.setSpeed(4);
     return { students: s.students.length, staff: s.staff.length, classrooms: s.roomsFor('classroom').length,

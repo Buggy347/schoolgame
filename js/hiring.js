@@ -12,7 +12,7 @@ Object.assign(SchoolScene.prototype, {
 
   // A fresh list: a teacher for every main subject, then others.
   newApplicants(count) {
-    const roles = ['custodian', 'cook', 'maintenance', 'counselor', 'nurse', 'assistant'];
+    const roles = Object.keys(ROLES).filter((r) => r !== 'teacher');
     this.applicants = Object.keys(SUBJECTS).filter((s) => !SUBJECTS[s].elective || count >= HIRING.applicants)
       .slice(0, count).map((s) => this.makeApplicant('teacher', s));
     roles.forEach((r) => this.applicants.push(this.makeApplicant(r)));
@@ -30,7 +30,8 @@ Object.assign(SchoolScene.prototype, {
     applicant.since = this.year;
     applicant.arriveAt = this.minute + 5;
     applicant.leaveAt = TIME.leave + 10 + Math.random() * 25;
-    applicant.lastDay = this.minute > 12 * 60 ? this.day : 0;   // too late today: from tomorrow
+    applicant.lastDay = this.phase === 'school' ? this.day : 0;   // (not today any more: from tomorrow)
+    applicant.starts = true;
     this.staff.push(applicant);
     this.staffChanged();
   },
@@ -52,20 +53,17 @@ Object.assign(SchoolScene.prototype, {
 
   // The team changed: teachers need classes, and classes need teachers.
   staffChanged() {
-    if (this.phase === 'planning' || this.phase === 'summer') {
-      this.scheduleOld = true;   // planned again when it's needed
-      return;
-    }
-    // During the year only what's missing is filled in: nobody else moves.
+    this.scheduleOld = true;   // (who's lacking now? see hiringNeeds)
+    // Only what's missing is filled in: nobody else moves.
     const teachers = this.staff.filter((t) => t.role === 'teacher');
     for (const l of this.lessons) {
       if (l.teacher && !teachers.some((t) => t.id === l.teacher)) {
         l.teacher = null;
       }
       if (!l.teacher) {
-        const free = teachers.filter((t) => (t.main === l.subject || t.second === l.subject) && !this.lessonOfTeacher(t.id, l.period, l.half) &&
-          this.loadOf(t.id, l.half) < SCHEDULE_RULES.mostLoad)
-          .sort((a, b) => (a.main === l.subject ? 0 : 1) - (b.main === l.subject ? 0 : 1) || this.loadOf(a.id, l.half) - this.loadOf(b.id, l.half));
+        const free = teachers.filter((t) => (t.main === l.subject || t.second === l.subject) && !this.lessonOfTeacher(t.id, l.period) &&
+          this.loadOf(t.id) < SCHEDULE_RULES.mostLoad)
+          .sort((a, b) => (a.main === l.subject ? 0 : 1) - (b.main === l.subject ? 0 : 1) || this.loadOf(a.id) - this.loadOf(b.id));
         if (free.length > 0) {
           l.teacher = free[0].id;
         }
@@ -73,8 +71,22 @@ Object.assign(SchoolScene.prototype, {
     }
   },
 
-  loadOf(teacherId, half = this.half()) {
-    return this.lessons.filter((l) => l.teacher === teacherId && l.half === half).length;
+  loadOf(teacherId) {
+    return this.lessons.filter((l) => l.teacher === teacherId).length;
+  },
+
+  // The classes there have to be, with who could teach them: during the year
+  // that's the master schedule. Before it, the best one the game can think of.
+  expectedLessons() {
+    if (this.phase === 'school' && this.lessons.length > 0) {
+      return this.lessons;
+    }
+    const rooms = Object.values(this.rooms).filter((r) => r.works && ROOM_TYPES[r.use].teaching).map((r) => r.id + r.use).join();
+    if (this.scheduleOld || !this.outlook || this.outlook.rooms !== rooms) {
+      this.scheduleOld = false;
+      this.outlook = { rooms: rooms, lessons: this.makeMaster().lessons };
+    }
+    return this.outlook.lessons;
   },
 
   // The jobs nobody does: [{ role, subject, label, why }], the most needed
@@ -84,12 +96,8 @@ Object.assign(SchoolScene.prototype, {
     if (this.students.length === 0 && this.phase === 'planning') {
       this.enrolFirstStudents();
     }
-    if (this.scheduleOld || this.lessons.length === 0) {
-      this.scheduleOld = false;
-      this.autoSchedule();
-    }
     const missing = {};
-    this.lessons.filter((l) => !l.teacher).forEach((l) => { missing[l.subject] = (missing[l.subject] || 0) + 1; });
+    this.expectedLessons().filter((l) => !l.teacher).forEach((l) => { missing[l.subject] = (missing[l.subject] || 0) + 1; });
     Object.entries(missing).sort((a, b) => b[1] - a[1]).forEach(([subject, n]) => {
       needs.push({ role: 'teacher', subject: subject, label: subject + ' teacher', why: counted(n, 'class', 'classes') + ' without a teacher' });
     });
@@ -100,6 +108,12 @@ Object.assign(SchoolScene.prototype, {
     }
     if (count('custodian') * 60 < students) {
       needs.push({ role: 'custodian', label: ROLES.custodian.label, why: 'One for every 60 students' });
+    }
+    // An office that waits for someone: possible, not needed.
+    for (const [role, def] of Object.entries(ROLES)) {
+      if (def.room && count(role) === 0 && this.roomsFor(def.room).length > 0) {
+        needs.push({ role: role, label: def.label, why: role === 'librarian' ? 'The library is ready' : 'Their office is ready', optional: true });
+      }
     }
     for (const need of needs) {
       if (!this.applicants.some((a) => this.fitsNeed(a, need))) {
@@ -112,17 +126,20 @@ Object.assign(SchoolScene.prototype, {
     return person.role === need.role && (!need.subject || person.main === need.subject || person.second === need.subject);
   },
 
-  // Hire what's lacking, from the best applicants. (For the dev tools and the tests.)
+  // Hire what's lacking, from the best applicants, and plan the year. (For the dev tools and the tests.)
   hireSuggested(most = 30) {
     let hired = 0;
     for (; hired < most; hired++) {
-      const need = this.hiringNeeds()[0];
+      const need = this.hiringNeeds().find((n) => !n.optional);
       if (!need) {
         break;
       }
       const fits = this.applicants.filter((a) => a.role === need.role && (!need.subject || a.main === need.subject))
         .sort((a, b) => b.skill - a.skill);
       this.hire(fits[0] || this.makeApplicant(need.role, need.subject));
+    }
+    if (this.phase !== 'school') {
+      this.autoSchedule();
     }
     return hired;
   },
@@ -137,6 +154,11 @@ OPENING_CHECKS.push(
     const lacking = teachers > 0 ? school.hiringNeeds().filter((n) => n.role === 'teacher').map((n) => n.subject) : [];
     return { text: teachers === 0 ? 'Teachers (open PlusSchool to see the vacant jobs)' : 'A teacher for every class' + (lacking.length ? ' (lacking: ' + lacking.join(', ') + ')' : ''),
       ok: teachers > 0 && lacking.length === 0 };
+  },
+  (school) => {
+    const full = school.fullSchedules();
+    const all = Math.max(START_STUDENTS, school.students.length);
+    return { text: 'Students with a full schedule: ' + full + ' of ' + all + (full < all ? ' (PlusSchool, Schedule: ' + (school.lessons.length === 0 ? 'make a master schedule' : 'assign students') + ')' : ''), ok: full >= all };
   },
   (school) => ({ text: 'A cook for the cafeteria', ok: school.staff.some((p) => p.role === 'cook') }),
 );

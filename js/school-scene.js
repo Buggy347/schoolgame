@@ -56,6 +56,7 @@ class SchoolScene extends Phaser.Scene {
     this.watching = null;
     this.problemPictures = null;
     this.problemTip = null;
+    this.problemMarks = null;
     this.problemHand = false;
     this.principalLine = null;
     for (const method of NEW_GAME_STEPS) {
@@ -80,10 +81,12 @@ class SchoolScene extends Phaser.Scene {
       this.step(Math.min(ms, LONGEST_STEP));
       ms -= LONGEST_STEP;
     }
+    this.showTrash();
     this.showPeople();
     this.showPrincipal();
     this.showProblems();
     this.showZones();
+    this.showOverlay();
     this.drawOverlay();
   }
 

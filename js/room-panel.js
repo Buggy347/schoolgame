@@ -11,7 +11,8 @@ PANELS.room = {
     }
     const planning = school.phase === 'planning';
     const width = page.width - 20;
-    page.text(10, 7, room.planned ? (room.use ? ROOM_TYPES[room.use].label : 'Room') + ' (Planned)' : school.roomName(room), 'panelTitle');
+    const title = page.text(10, 7, room.planned ? (room.use ? ROOM_TYPES[room.use].label : HALL.label) + ' (Planned)' : school.roomName(room), 'panelTitle');
+    title.setScale(Math.min(1, (page.width - 40) / title.width));
     let y = 26;
     const put = (text, extra) => {
       const label = page.words(10, y, width, text, 'small', extra);
@@ -35,7 +36,7 @@ PANELS.room = {
       }
       if (ROOM_TYPES[room.use].teaching && !planning && !room.planned) {
         const lessons = school.lessonsIn(room.id);
-        put(lessons.length ? lessons.map((l) => 'Period ' + (l.period + 1) + ': ' + l.subject + ' ' + l.group).join('\n') : 'No classes here this semester');
+        put(lessons.length ? lessons.map((l) => 'Period ' + (l.period + 1) + ': ' + courseName(l)).join('\n') : 'No classes here');
       }
       const zone = room.planned ? null : school.zoneOfRoom(room);
       if (zone) {
@@ -47,7 +48,7 @@ PANELS.room = {
       page.text(10, y, 'Quality ' + signed(school.roomQuality(room)), 'small', { color: THEME.color.title });
       y = page.causes(10, y + 16, width, school.roomQualityCauses(room), 6) + 4;
     } else {
-      put(room.tiles.length > 30 ? 'A hallway, as long as you don\'t pick a use for it.' : 'Pick what this room is for.', { color: THEME.color.dim });
+      put('Every space without a use is a hallway. Give it one here, or with a room\'s tab under Construction.', { color: THEME.color.dim });
     }
 
     // What it's for.
@@ -63,11 +64,11 @@ PANELS.room = {
       choices.push({ label: 'Hallway', action: () => { school.setRoomUse(room, null); args.choosing = false; }, opts: { picked: !use } });
       return page.buttons(10, y + 17, width, choices) + 6;
     }
-    const list = [{ label: use ? 'Change use' : 'Pick a use', action: () => { args.choosing = true; }, opts: { paint: use ? 'normal' : 'picked' } }];
+    const list = [{ label: use ? 'Change use' : 'Pick a use', action: () => { args.choosing = true; }, opts: {} }];
     if (use) {
       const changes = school.furnishChanges(room, use);
       list.push({
-        label: 'Furnish ' + (changes.length ? moneyText(school.changesPrice(changes)) : '(done)'),
+        label: 'Auto Furnish ' + (changes.length ? moneyText(school.changesPrice(changes)) : '(done)'),
         action: () => school.placeChanges(changes, {}),
         opts: { locked: changes.length === 0, paint: room.works ? 'normal' : 'picked' },
       });
@@ -80,10 +81,13 @@ Object.assign(SchoolScene.prototype, {
 
   // Change what a room is for. Pipes are laid when it needs water.
   setRoomUse(room, use) {
+    return this.placeChanges(this.useChanges(room, use), {});
+  },
+  useChanges(room, use) {
     const pipes = use && ROOM_TYPES[use].water && !room.water;
     const planning = this.phase === 'planning';
     const water = use && ROOM_TYPES[use].water;
-    const changes = room.tiles.map((i) => {
+    return room.tiles.map((i) => {
       const change = { use: use };
       if (pipes) {
         change.pipes = 1;
@@ -92,6 +96,5 @@ Object.assign(SchoolScene.prototype, {
       }
       return [i, change];
     });
-    return this.placeChanges(changes, {});
   },
 });

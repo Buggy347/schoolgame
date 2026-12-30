@@ -1,11 +1,12 @@
 // students.js - part of the school game (index.html lists every file).
-//  What students do all day: they come in, walk to each class, eat lunch when
-//  their class has it, use the restrooms, and go home. The player never moves them. When something stops
+//  What students do all day: they come in, walk to each class of their
+//  schedule, eat lunch, use the restrooms, and go home. The player never moves them. When something stops
 //  them, a red "!" shows over their head, and the list on the left says what's
 //  wrong. (Methods of the school scene.)
 
 // What can stop a student, as the player reads it.
 const STUDENT_PROBLEMS = {
+  noClass: 'have an empty period (PlusSchool, Schedule)',
   noRoom: 'have a class without a room',
   noWay: 'can\'t reach their room (a door is missing, or it\'s closed off)',
   noSeat: 'have no seat in class',
@@ -15,13 +16,13 @@ const ARRIVE = { spread: 18, grace: 4 };                 // minutes: the first t
 // eat: minutes at the table; stay: they sit and talk up to this much longer, if
 // nobody waits for the seat; perCook: meals one cook can make; turns: how
 // often each seat is used in a day
-const LUNCH_RULES = { eat: 10, stay: 40, perCook: 80, turns: 4 };
-const TOILET = { atLunch: 0.55, between: 0.07, minutes: 2, perStall: 15 };
+const LUNCH_RULES = { eat: 10, stay: 25, perCook: 80, turns: 4 };
+const TOILET = { atLunch: 0.55, between: 0.045, minutes: 2 };
 const SICK_CHANCE = 0.025;
 
 Object.assign(SchoolScene.prototype, {
 
-  // The part of the day: 'before', 0 to 4 (that period, and the walk to it), 'home'.
+  // The part of the day: 'before', 0 to 7 (that period, and the walk to it), 'home'.
   slotNow() {
     if (this.minute < TIME.arrive) {
       return 'before';
@@ -65,10 +66,11 @@ Object.assign(SchoolScene.prototype, {
       p.seat = null;
       p.busy = null;
       p.off = Math.max(0, (p.off || 0) - 1);
+      p.sick = false;
       p.lastDay = 0;
       const early = p.role === 'custodian' || p.role === 'cook';
-      p.arriveAt = TIME.dayStart + 5 + Math.random() * (early ? 5 : 25);
-      p.leaveAt = p.role === 'custodian' ? TIME.dayEnd - 15 : p.role === 'cook' ? PERIODS[LUNCH_PERIODS[LUNCH_PERIODS.length - 1]].end + 30 : TIME.leave + 10 + Math.random() * 25;
+      p.arriveAt = TIME.dayStart + 3 + Math.random() * (early ? 5 : 18);
+      p.leaveAt = p.role === 'custodian' ? TIME.dayEnd - 15 : p.role === 'cook' ? PERIODS[LUNCH_PERIODS[LUNCH_PERIODS.length - 1]].end + 75 : TIME.leave + 10 + Math.random() * 25;
     }
   },
 
@@ -79,10 +81,8 @@ Object.assign(SchoolScene.prototype, {
     }
     this.countCrowd();
     const now = this.slotNow();
-    // The classes that have lunch in this period: their students' slot is 'lunch'.
-    const lunching = LUNCH_PERIODS.includes(now) ? this.groups.filter((g) => !this.lessonFor(g.name, now)).map((g) => g.name) : [];
     for (const s of this.students) {
-      const slot = lunching.includes(s.group) ? 'lunch' : now;
+      const slot = this.slotOf(s, now);   // see absences.js
       if (!s.here) {
         if (typeof now === 'number' && !s.absent && !s.leaving && this.minute >= s.arriveAt) {
           this.putOn(s, SCHOOL_PATH.left + s.id % 2, MAP_HEIGHT - 1);
@@ -90,8 +90,8 @@ Object.assign(SchoolScene.prototype, {
         }
         continue;
       }
-      if (s.inProblem) {
-        this.walk(s, ms);   // in the middle of something (see problems.js)
+      if (this.heldByProblem(s)) {
+        this.stayPut(s, ms);   // in the middle of something (see problems.js)
         continue;
       }
       if (s.slot !== slot) {
@@ -150,13 +150,20 @@ Object.assign(SchoolScene.prototype, {
       if (!this.walkToGate(s)) {
         s.problem = 'noExit';
       }
+    } else if (s.slot === 'waiting') {
+      this.goToOffice(s);
+    } else if (s.slot === 'detention') {
+      const room = this.rooms[this.detention.room];
+      if (!room || !this.walkIntoRoom(s, room, room.seats)) {
+        this.walkToHall(s);
+      }
     } else if (s.slot === 'lunch') {
       this.goToLunch(s);
     } else if (typeof s.slot === 'number') {
-      const lesson = this.lessonFor(s.group, s.slot);
+      const lesson = this.lessonOf(s, s.slot);
       const room = lesson && this.rooms[lesson.room];
       if (!lesson || !this.roomFits(room, lesson.subject)) {
-        s.problem = 'noRoom';
+        s.problem = lesson ? 'noRoom' : 'noClass';
         this.walkToHall(s);
         return;
       }
@@ -175,7 +182,9 @@ Object.assign(SchoolScene.prototype, {
     if (s.errand === 'toilet') {
       if (s.errandUntil === null) {
         s.errandUntil = this.minute + TOILET.minutes;
-        this.addDirt(this.roomAt(s.tileX, s.tileY), 1.2);
+        if (chance(TRASH.toilet)) {
+          this.throwAway(s);
+        }
       } else if (this.minute >= s.errandUntil) {
         s.needToilet = false;
         this.goToSlot(s);
@@ -189,7 +198,7 @@ Object.assign(SchoolScene.prototype, {
       }
     } else if (s.slot === 'lunch') {
       this.lunchArrived(s);
-    } else if (typeof s.slot === 'number' && s.arrived[s.slot] === null && s.problem !== 'noRoom' && s.problem !== 'noWay' &&
+    } else if (typeof s.slot === 'number' && s.arrived[s.slot] === null && s.problem !== 'noRoom' && s.problem !== 'noClass' && s.problem !== 'noWay' &&
         this.roomIdAt[this.tileIndex(s.tileX, s.tileY)] === s.wantsRoom) {
       s.arrived[s.slot] = this.minute;
     }
@@ -197,8 +206,13 @@ Object.assign(SchoolScene.prototype, {
 
   // ----- LUNCH AND RESTROOMS -----
 
+  // Is there a kitchen to cook in? (A school from before kitchens has until
+  // the year kitchenFrom to build one.)
+  hasKitchen() {
+    return this.roomsFor('kitchen').some((r) => this.canReachRoom(r)) || this.year < this.kitchenFrom;
+  },
   mealsLeft() {
-    return this.staffAtWork('cook').length * LUNCH_RULES.perCook - this.mealsToday;
+    return !this.hasKitchen() ? 0 : this.staffAtWork('cook').length * LUNCH_RULES.perCook - this.mealsToday;
   },
 
   goToLunch(s) {
@@ -255,9 +269,11 @@ Object.assign(SchoolScene.prototype, {
 
   finishMeal(s, eaten) {
     s.ate = eaten && this.mealsLeft() > 0;
-    s.noLunch = s.ate ? null : !eaten ? 'No seat at lunch' : this.staffAtWork('cook').length === 0 ? 'No cook, no lunch' : 'The food ran out';
+    s.noLunch = s.ate ? null : !eaten ? 'No seat at lunch' : !this.hasKitchen() ? 'No kitchen, no lunch' : this.staffAtWork('cook').length === 0 ? 'No cook, no lunch' : 'The food ran out';
     this.mealsToday += s.ate ? 1 : 0;
-    this.addDirt(this.roomAt(s.tileX, s.tileY), eaten ? 0.7 : 0);
+    if (eaten && chance(TRASH.meal)) {
+      this.throwAway(s);
+    }
   },
 
   // The restrooms this student can use: the boys' or the girls', and every
@@ -265,8 +281,9 @@ Object.assign(SchoolScene.prototype, {
   restroomsFor(s) {
     return this.roomsFor(s.gender === 'boy' ? 'boys' : 'girls').concat(this.roomsFor('single'));
   },
+  // (The staff's own isn't one of them.)
   allRestrooms() {
-    return RESTROOMS.flatMap((use) => this.roomsFor(use));
+    return RESTROOMS.filter((use) => !ROOM_TYPES[use].adults).flatMap((use) => this.roomsFor(use));
   },
 
   // To the closest working restroom. False if there is none.
@@ -351,7 +368,7 @@ Object.assign(SchoolScene.prototype, {
 
   // Somewhere in the hallway (or by the school path if there's none).
   walkToHall(p) {
-    const halls = Object.values(this.rooms).filter((r) => !r.use && r.tiles.length > 12 && !this.isRoomClosed(r));
+    const halls = Object.values(this.rooms).filter((r) => !r.use && r.tiles.length >= HALL.least && !this.isRoomClosed(r));
     for (let tries = 0; tries < 3; tries++) {
       const room = halls.length > 0 ? pick(halls) : null;
       const goal = room ? pick(room.tiles) : this.tileIndex(SCHOOL_PATH.left + p.id % 2, SCHOOL_PATH.top + p.id % 6);
@@ -400,14 +417,26 @@ Object.assign(SchoolScene.prototype, {
     if (p.absent) {
       return p.absent === 'suspended' ? 'Suspended' : 'Absent today';
     }
+    if (p.role && p.off > 0) {
+      return p.sick ? 'Sick today' : 'Has a day off';
+    }
+    if (!p.here && p.wentHome) {
+      return p.wentHome === 'sick' ? 'Went home sick' : 'Suspended';
+    }
+    if (!p.here && p.role && this.phase === 'school' && p.lastDay === this.day && p.starts) {
+      return 'Starts tomorrow';
+    }
     if (!p.here) {
       return this.phase === 'school' && this.minute < TIME.leave && this.minute < (p.arriveAt || 0) ? 'On the way to school' : 'At home';
     }
-    if (p.inProblem || p.busy) {
+    if (p.busy || (p.inProblem && this.heldByProblem(p))) {
       return 'Dealing with a problem';
     }
     const room = this.roomAt(p.tileX, p.tileY);
     const place = room ? this.roomName(room) : 'outside';
+    if (p.role && p.rest) {
+      return p.rest.kind === 'lunch' ? 'Lunch break' : 'Going to the restroom';
+    }
     if (p.role) {
       return (p.path.length > 0 ? 'Walking, ' : 'At work, ') + place;
     }
@@ -417,11 +446,17 @@ Object.assign(SchoolScene.prototype, {
     if (p.slot === 'home') {
       return 'Going home';
     }
+    if (p.slot === 'waiting') {
+      return p.sentHome && p.sentHome.restUntil ? 'Resting, ' + place : 'Waiting to be picked up, ' + place;
+    }
+    if (p.slot === 'detention') {
+      return 'Detention, ' + place;
+    }
     if (p.slot === 'lunch') {
       return p.path.length > 0 ? 'Walking at lunch' : p.seat ? (p.ate === null ? 'Eating lunch' : 'Talking at the lunch table') : 'Lunch break, ' + place;
     }
-    const lesson = this.lessonFor(p.group, p.slot);
-    return (p.path.length > 0 ? 'Walking to ' : 'In ') + (lesson ? lesson.subject : 'class');
+    const lesson = this.lessonOf(p, p.slot);
+    return !lesson ? 'Nothing on the schedule, ' + place : (p.path.length > 0 ? 'Walking to ' : 'In ') + lesson.subject;
   },
 });
 

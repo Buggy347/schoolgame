@@ -9,6 +9,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
+process.setMaxListeners(0);   // (many browsers in one run)
 
 function findBrowser() {
   const places = [
@@ -71,6 +72,7 @@ async function openGame(opts = {}) {
     }
   });
   child.stdio[3].on('error', () => {});
+  process.on('exit', () => child.kill());   // (never leave a browser behind)
   child.on('exit', () => {
     for (const w of waiting.values()) w.reject(new Error('The browser closed'));
     waiting.clear();
@@ -143,11 +145,12 @@ async function openGame(opts = {}) {
       await page.mouse('mouseMoved', x2, y2, 'left');
       await page.mouse('mouseReleased', x2, y2);
     },
-    async key(key, code, keyCode) {
-      const text = key.length === 1 ? key : undefined;
-      await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: keyCode, text });
+    // modifiers: 2 = Ctrl, 8 = Shift.
+    async key(key, code, keyCode, modifiers = 0) {
+      const text = key.length === 1 && !modifiers ? key : undefined;
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: keyCode, text, modifiers });
       await wait(60);
-      await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode, modifiers });
       await wait(60);
     },
     async shot(file) {
@@ -166,7 +169,12 @@ async function openGame(opts = {}) {
     },
   };
   await send('Page.navigate', { url: 'file:///' + path.join(ROOT, 'index.html').replace(/\\/g, '/') });
-  await page.until('typeof game !== "undefined" && !!game && game.isRunning && game.scene.isActive("Start")');
+  try {
+    await page.until('typeof game !== "undefined" && !!game && game.isRunning && game.scene.isActive("Start")', 60000);
+  } catch (e) {
+    await page.close();
+    throw e;
+  }
   return page;
 }
 

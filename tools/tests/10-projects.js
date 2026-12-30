@@ -30,7 +30,7 @@ module.exports = {
       s.placeChanges(s.furnishChanges(planned, 'lab'), {});
       const facts = s.aboutDraft();
       const p = facts.phases[0];
-      const out = { price: p.price, total: facts.total, days: p.days, why: s.whyNotStart(), moves: p.effects.moves.map((m) => m.lesson.group + ' ' + (m.to ? s.roomName(m.to) : 'none')), closed: p.effects.rooms.length };
+      const out = { price: p.price, total: facts.total, days: p.days, why: s.whyNotStart(), moves: p.effects.moves.map((m) => courseName(m.lesson) + ' ' + (m.to ? s.roomName(m.to) : 'none')), closed: p.effects.rooms.length };
       const money = s.money.construction;
       const project = s.startProject();
       out.paid = money - s.money.construction;
@@ -54,7 +54,7 @@ module.exports = {
     check(r.temps === 0 && r.crew === 0, 'everything tidied up');
     check(r.took >= 1 && r.took <= 5, 'took ' + r.took + ' days');
   },
-  'projects: a new wing needs temporary walls': async (page, check) => {
+  'projects: an addition is closed off with fences and temporary walls': async (page, check) => {
     await page.run(setup);
     const r = await page.run(() => {
       const s = T.s;
@@ -68,23 +68,55 @@ module.exports = {
       const west = T.room(26, 24, 'classroom');
       const before = { why: s.whyNotStart(), gaps: s.aboutDraft().gaps };
       s.addTempWalls();
-      const after = { why: s.whyNotStart(), gaps: s.aboutDraft().gaps, temps: s.draft.phases[0].temps.length, total: s.aboutDraft().total };
+      const after = { why: s.whyNotStart(), gaps: s.aboutDraft().gaps, temps: s.draft.phases[0].temps.length, kinds: [...new Set(s.draft.phases[0].temps.map((i) => s.tempKind(i) + !!s.floors[i]))].sort().join(), total: s.aboutDraft().total };
       const project = s.startProject();
       const out = { before, after };
+      T.until(() => project.phases[0].at > 0, 10);
+      out.stand = s.buildings.map((b, i) => (b === 'fence' && s.floors[i]) || (b === 'tempwall' && !s.floors[i])).filter((x) => x).length;
       T.until(() => s.projects.length === 0, 25);
       out.day = s.day; out.bad = bad;
       out.phase = s.phase;
       out.room = s.roomName(s.roomAt(26, 24)) + ' ' + s.roomAt(26, 24).works;
-      out.temps = s.buildings.filter((b) => b === 'tempwall').length;
+      out.temps = s.buildings.filter((b) => b === 'tempwall' || b === 'fence').length;
       out.closed = s.closedAt.filter((c) => c).length;
       out.wings = s.ownWings().map((w) => w.name + ' ' + s.wingTiles(w.id).length);
       return out;
     });
     page.report(JSON.stringify(r));
-    check(r.before.gaps > 0 && r.before.why.includes('temporary walls'), 'refused without walls');
+    check(r.before.gaps > 0 && r.before.why.includes('lose'), 'refused without: ' + r.before.why);
     check(r.after.gaps === 0 && r.after.why === '', 'fine with them');
+    check(/^(fencefalse)?,?(tempwalltrue)?$/.test(r.after.kinds) && r.stand === 0, 'fences outside, temporary walls inside: ' + r.after.kinds);
     check(r.bad.length === 0, r.bad.length + ' ' + r.bad.slice(0, 3).join('; '));
     check(r.room.endsWith('true') && r.temps === 0 && r.closed === 0, r.room + ' ' + r.temps + ' ' + r.closed);
+  },
+  'projects: a fence placed by hand keeps students out': async (page, check) => {
+    await page.run(setup);
+    const r = await page.run(() => {
+      const s = T.s;
+      const out = {};
+      const money = s.money.construction;
+      const at = (x, y) => s.tileIndex(x, y);
+      // Around a piece of grass; and not on a floor.
+      T.use('fence', 10, 10, 16, 10); T.use('fence', 10, 16, 16, 16); T.use('fence', 10, 11, 10, 15); T.use('fence', 16, 11, 16, 15);
+      out.stands = s.buildings.filter((b) => b === 'fence').length;
+      out.cost = money - s.money.construction;
+      out.plan = !!s.draft && !s.isDraftEmpty();
+      out.inside = s.useTool(s.toolChanges('fence', s.boxTiles(27, 37, 30, 37)));
+      out.tempOutside = s.useTool(s.toolChanges('tempwall', s.boxTiles(38, 48, 38, 48)));
+      const way = (to) => !!s.findPath(38, 50, ...to, 'school');
+      out.ways = [way([13, 13]), way([8, 13])];
+      s.undo();
+      out.undone = s.buildings.filter((b) => b === 'fence').length;
+      s.redo();
+      T.use('remove', 10, 10, 16, 16);
+      out.gone = s.buildings.filter((b) => b === 'fence').length;
+      return out;
+    });
+    page.report(JSON.stringify(r));
+    check(r.stands === 24 && r.cost === 24 * 40 && !r.plan, 'stands at once');
+    check(!r.inside && !r.tempOutside, 'fences not inside, temporary walls not outside');
+    check(!r.ways[0] && r.ways[1], 'nobody gets in: ' + r.ways);
+    check(r.undone === 19 && r.gone === 0, 'undo and remove');
   },
   'projects: save and load in the middle': async (page, check) => {
     await page.run(setup);
@@ -147,10 +179,10 @@ module.exports = {
       const phases = s.draft.phases.map((p) => Object.keys(p.changes).length);
       s.startProject();
       T.until(() => s.projects[0].phases[1].state === 'building', 10);
-      const during = { homeless: s.lessons.filter((l) => l.half === s.half() && !l.room).length, moved: s.lessons.filter((l) => l.movedFrom && l.room).length };
+      const during = { homeless: s.lessons.filter((l) => !l.room).length, moved: s.lessons.filter((l) => l.movedFrom && l.room).length };
       T.until(() => s.projects.length === 0, 15);
       T.days(1);
-      return { portable, phases, during, wings: s.ownWings().map((w) => w.kind), works: s.roomsFor('classroom').length + s.roomsFor('lab').length, homeless: s.lessons.filter((l) => l.half === s.half() && !l.room).length };
+      return { portable, phases, during, wings: s.ownWings().map((w) => w.kind), works: s.roomsFor('classroom').length + s.roomsFor('lab').length, homeless: s.lessons.filter((l) => !l.room).length };
     });
     page.report(JSON.stringify(r));
     check(r.portable === 25000, 'a portable costs 25,000: ' + r.portable);
@@ -209,8 +241,14 @@ module.exports = {
       const out = { atStart: s.surprises.length, solved: [] };
       Object.keys(SURPRISES).forEach((kind, n) => s.hideSurprise(kind, inner[n * 9]));
       // Survey: most are found.
-      s.surveyWing(wing.id);
-      out.known = s.surprises.filter((x) => x.known).length;
+      out.known = 0;
+      const before = Object.assign({}, s.money);
+      for (let n = 0; n < 20; n++) {   // (the average of 20: each one is found by chance)
+        s.surprises.forEach((x) => { x.known = false; });
+        Object.assign(s.money, before);
+        s.surveyWing(wing.id);
+        out.known += s.surprises.filter((x) => x.known).length / 20;
+      }
       // Tear down a wall at every kind, each answer.
       for (const kind of Object.keys(SURPRISES)) {
         SURPRISES[kind].options.forEach((option, n) => {
@@ -238,7 +276,7 @@ module.exports = {
     });
     page.report(JSON.stringify(r));
     check(r.atStart === 0, 'a new school hides nothing');
-    check(r.known >= 2, 'the survey found ' + r.known);
+    check(r.known >= 2 && r.known <= 4, 'the survey found ' + r.known);
     check(r.solved.length === 8 && r.solved.every((x) => x === 'ok'), 'each surprise, each answer');
     check(r.murals === 1, 'the mural stays');
   },

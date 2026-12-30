@@ -17,9 +17,9 @@ const ZONES = {
   names: { 9: 'Freshman Wing', 10: 'Sophomore Wing', 11: 'Junior Wing', 12: 'Senior Wing' },
 };
 
-// Two more tools. (They're not in the Construction tab: their group isn't in TOOL_GROUPS.)
-TOOLS.zone = { group: 'zones', label: 'Paint a wing', act: 'zone', shape: 'box', hint: 'Click a room, or drag over several, to add them to this wing.' };
-TOOLS.zoneErase = { group: 'zones', label: 'Erase a wing', act: 'zone', erase: true, shape: 'box', hint: 'Click a room, or drag over several, to take them out of their wing.' };
+// Two more tools. (The Wings tab picks them: they're not in BUILD_TABS.)
+TOOLS.zone = { label: 'Paint a wing', act: 'zone', shape: 'box', hint: 'Click a room, or drag over several, to add them to this wing.' };
+TOOLS.zoneErase = { label: 'Erase a wing', act: 'zone', erase: true, shape: 'box', hint: 'Click a room, or drag over several, to take them out of their wing.' };
 
 Object.assign(SchoolScene.prototype, {
 
@@ -88,7 +88,7 @@ Object.assign(SchoolScene.prototype, {
       }
       found.add(i);
       const room = this.rooms[this.roomIdAt[i]];
-      if (room && (room.use || room.tiles.length <= 30)) {
+      if (room && room.use) {
         room.tiles.forEach((t) => found.add(t));
       }
     }
@@ -128,7 +128,7 @@ Object.assign(SchoolScene.prototype, {
   // The colours and names on the map, while the tab is open.
   showZones() {
     const ui = this.scene.get('UI');
-    const on = ui.ready && ui.isPanelOpen('zones');
+    const on = ui.ready && (ui.isPanelOpen('zones') || this.mapOverlay === 'wings');
     if (!this.zoneOverlay) {
       this.zoneOverlay = this.add.graphics().setDepth(4);
     }
@@ -220,12 +220,13 @@ PANELS.zones = {
       { label: 'Paint rooms', action: tool('zone'), opts: { size: 'normal', picked: school.tool === 'zone' } },
       { label: 'Erase', action: tool('zoneErase'), opts: { size: 'normal', picked: school.tool === 'zoneErase' } },
       { label: 'Delete this wing', action: () => school.deleteZone(zone.id), opts: { size: 'normal' } },
-      ...(school.phase === 'school' ? [{ label: 'Plan the schedule again', action: () => { school.autoSchedule(); page.ui.showNote('The schedule is planned again'); }, opts: { size: 'normal' } }] : []),
+      ...(school.phase === 'school' ? [{ label: 'Plan the schedule again', action: () => { school.lessons = school.lessons.filter((l) => l.locked); school.autoSchedule(); page.ui.showNote('The schedule is planned again'); }, opts: { size: 'normal' } }] : []),
     ]);
     return Math.max(y, at) + 4;
   },
 };
 
+OVERLAYS.wings = { label: 'Wings', order: 5, note: (school) => (Object.keys(school.zones).length ? '' : 'You have no wings yet: see the Wings tab.') };
 BOTTOM_BUTTONS.push({ label: 'Wings', key: 'Z', icon: 'wings', order: 2, action: (ui) => ui.togglePanel('zones'), on: (ui) => ui.isPanelOpen('zones') });
 NEW_GAME_STEPS.push('startZones');
 SAVED.push('zones', 'zoneAt', 'nextZoneId');

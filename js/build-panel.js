@@ -1,10 +1,10 @@
 // build-panel.js - part of the school game (index.html lists every file).
-//  The Construction tab: the build tools (TOOLS in data/buildings.js) as cards
-//  with a picture and a price, and the ways to the plans (project-panel.js)
-//  and the building's condition (building-window.js). And the checklist for
-//  opening day.
+//  The Construction tab: a tab for each kind of room (BUILD_TABS in
+//  data/rooms.js) with its tools (TOOLS in data/buildings.js) as cards, undo
+//  and redo, and the ways to the plans (project-panel.js) and the building's
+//  condition (building-window.js). And the checklist for opening day.
 
-const TOOL_CARD = { width: 76, height: 74, gap: 4 };
+const TOOL_CARD = { width: 82, height: 78, gap: 4 };
 
 PANELS.build = {
   bottom: true,
@@ -13,9 +13,14 @@ PANELS.build = {
   closed: (school) => school.setTool(null),
   draw(page, args, school) {
     const planning = school.phase === 'planning';
-    args.group = args.group || 'structure';
     const ui = page.ui;
-    // The parts of the tab. (Before opening day there's only building.)
+    // Undo and redo, at the right.
+    let right = page.width - 36;
+    for (const [label, can, action] of [['Redo', school.canRedo(), () => school.redo()], ['Undo', school.canUndo(), () => school.undo()]]) {
+      const b = page.button(right, 7, label, action, { size: 'normal', locked: !can, origin: [1, 0] });
+      right -= b.width + THEME.gap;
+    }
+    // The parts of the Construction tab. (Before opening day there's only building.)
     let x = 8;
     if (!planning) {
       const part = (label, action, picked) => {
@@ -26,23 +31,43 @@ PANELS.build = {
       const jobs = school.projects.length + (school.draft ? 1 : 0);
       part('Plans' + (jobs ? ' (' + jobs + ')' : ''), () => ui.togglePanel('project'), ui.isPanelOpen('project'));
       part('Condition', () => ui.openWindow('building'), false);
-      page.add(ui.add.rectangle(x + 5, 8, 1, 24, 0x625565).setOrigin(0, 0));
-      x += 16;
     }
-    page.buttons(x, 10, page.width - x - 34, TOOL_GROUPS.map((g) => ({
-      label: g.label, action: () => { args.group = g.key; }, opts: { picked: args.group === g.key, pad: { x: 8, y: 3 } },
-    })));
-    const tools = Object.entries(TOOLS).filter(([, t]) => t.group === args.group && !(planning && t.act === 'tempwall'));
+    // The groups, and under them the rooms of the picked group.
+    const group = BUILD_TABS.find((g) => g.key === args.group) || BUILD_TABS[0];
+    const pad = { x: 9, y: 3 };
+    const wide = !planning && page.width < 960;   // (a narrow screen: a row of their own)
+    let y = page.buttons(wide || planning ? 8 : x + 14, wide ? 38 : 9, wide ? page.width - 16 : right - x - 20, BUILD_TABS.map((g) => ({
+      label: g.label, action: () => { args.group = g.key; school.setTool(null); }, opts: { picked: g === group, pad: pad },
+    }))) + 3;
+    y = Math.max(y, 37);
+    let tools = group.tools;
+    let about = planning ? 'Everything can be undone for free until opening day.' : 'What you draw goes into a plan first. Nothing costs money until you start the work.';
+    if (group.rooms) {
+      args.rooms = args.rooms || {};
+      const use = args.rooms[group.key] || group.rooms[0];
+      page.add(ui.add.rectangle(8, y - 2, page.width - 16, 1, 0x625565).setOrigin(0, 0));
+      y = page.buttons(8, y + 2, page.width - 16, group.rooms.map((key) => ({
+        label: key === 'hall' ? HALL.label : ROOM_TYPES[key].label, action: () => { args.rooms[group.key] = key; school.setTool(null); }, opts: { picked: key === use, pad: { x: 7, y: 2 } },
+      }))) + 3;
+      tools = ['room-' + use].concat(use === 'hall' ? [] : ['furnish'], roomItems(use));
+      about = use === 'hall' ? 'Every closed-in space without another use is a hallway, whatever its shape.' : roomNeedsText(use);
+    }
+    tools = tools.filter((key) => !(planning && key === 'tempwall'));
     const perRow = Math.max(1, Math.floor((page.width - 16 + TOOL_CARD.gap) / (TOOL_CARD.width + TOOL_CARD.gap)));
-    tools.forEach(([key, tool], n) => {
-      toolCard(page, 8 + (n % perRow) * (TOOL_CARD.width + TOOL_CARD.gap), 40 + Math.floor(n / perRow) * (TOOL_CARD.height + TOOL_CARD.gap), key, tool, school);
+    tools.forEach((key, n) => {
+      toolCard(page, 8 + (n % perRow) * (TOOL_CARD.width + TOOL_CARD.gap), y + Math.floor(n / perRow) * (TOOL_CARD.height + TOOL_CARD.gap), key, TOOLS[key], school);
     });
-    const y = 40 + Math.ceil(tools.length / perRow) * (TOOL_CARD.height + TOOL_CARD.gap);
-    page.plain(8, y, planning ? 'Everything can be undone for free until opening day.'
-      : 'What you draw goes into a plan first. Nothing costs money until you start the work.', 'small', { color: THEME.color.dim });
-    return y + 21;
+    y += Math.ceil(tools.length / perRow) * (TOOL_CARD.height + TOOL_CARD.gap);
+    return y + page.words(8, y, page.width - 16, about, 'small', { color: THEME.color.dim }).height + 5;
   },
 };
+
+// What a kind of room needs, in one sentence.
+function roomNeedsText(use) {
+  const t = ROOM_TYPES[use];
+  const needs = Object.entries(t.needs).map(([kind, n]) => n + ' × ' + BUILDINGS[kind].label.toLowerCase());
+  return t.text + ' Needs at least ' + t.minSize + ' tiles, a door' + (needs.length ? ', ' : '') + needs.join(', ') + '.';
+}
 
 // One tool: a picture, its name and its price.
 function toolCard(page, x, y, key, tool, school) {
@@ -55,7 +80,7 @@ function toolCard(page, x, y, key, tool, school) {
   const g = page.add(page.ui.add.graphics({ x: x + TOOL_CARD.width / 2, y: y + 17 }));
   drawToolIcon(g, key, tool);
   const middle = x + TOOL_CARD.width / 2;
-  const label = page.text(middle, y + 45, tool.label, 'small', { color: '#ffffff', align: 'center', lineSpacing: -4, wordWrap: { width: TOOL_CARD.width - 2 } }).setOrigin(0.5, 0.5);
+  const label = page.text(middle, y + 47, tool.act === 'room' ? 'Zone This Room' : tool.label, 'small', { color: '#ffffff', align: 'center', lineSpacing: -4, wordWrap: { width: TOOL_CARD.width - 2 } }).setOrigin(0.5, 0.5);
   label.setScale(Math.min(1, (TOOL_CARD.width - 4) / label.width));
   page.plain(middle, y + TOOL_CARD.height - 15, toolPrice(tool), 'small', { color: MONEY_COLORS.good }).setOrigin(0.5, 0);
 }
@@ -70,7 +95,15 @@ function drawToolIcon(g, key, tool) {
     draw();
     g.restore();
   };
-  if (tool.cover) {
+  if (tool.act === 'room') {
+    // A closed-in room, in the colour it has on the map.
+    artBox(g, 0xc7dcd0, -17, -13, 34, 27);
+    artBox(g, tool.use ? ROOM_COLORS[tool.use] : 0x9babb2, -14, -10, 28, 21);
+    artBox(g, 0x9e4539, -4, 11, 8, 3);
+  } else if (tool.act === 'furnish') {
+    small(0.8, -17, -14, () => BUILDING_ART.desk(g, 0, 0, none));
+    small(0.8, 0, -8, () => BUILDING_ART.plant(g, 0, 0, none));
+  } else if (tool.cover) {
     const [a, b] = COVERS[tool.cover].colors;
     [[-1, -1], [0, 0]].forEach(([cx, cy]) => artBox(g, a, cx * 14, cy * 14, 14, 14));
     [[0, -1], [-1, 0]].forEach(([cx, cy]) => artBox(g, b, cx * 14, cy * 14, 14, 14));
@@ -91,7 +124,7 @@ function drawToolIcon(g, key, tool) {
       });
     });
   } else {
-    small(0.95, -15, -15, () => BUILDING_ART[tool.act === 'tempwall' ? 'tempwall' : tool.build](g, 0, 0, none));
+    small(0.95, -15, -15, () => BUILDING_ART[tool.build || tool.act](g, 0, 0, none));
   }
 }
 
@@ -102,8 +135,11 @@ function toolPrice(tool) {
   if (tool.act === 'portable') {
     return moneyText(PRICES.portable);
   }
-  if (tool.act === 'tempwall') {
-    return moneyText(BUILDINGS.tempwall.cost);
+  if (tool.act === 'room') {
+    return tool.use && ROOM_TYPES[tool.use].water ? moneyText(PRICES.pipes) : 'Free';   // (the water pipes)
+  }
+  if (BUILDINGS[tool.act]) {
+    return moneyText(BUILDINGS[tool.act].cost);   // (temporary walls and fences)
   }
   if (tool.act === 'lunchtable') {
     return moneyText(LUNCH_TABLE.rows.reduce((sum, kind) => sum + BUILDINGS[kind].cost * LUNCH_TABLE.width, 0));
@@ -142,14 +178,25 @@ PANELS.checklist = {
       return null;
     }
     page.text(10, 7, 'Before the first day', 'panelTitle');
-    let y = 28;
-    for (const check of school.openingChecklist()) {
-      page.plain(10, y, check.ok ? '✔' : '✘', 'small', { color: check.ok ? '#91db69' : '#fca790' });
-      const label = page.words(26, y, page.width - 36, check.text, 'small', { color: check.ok ? THEME.color.dim : THEME.color.text });
-      y += label.height + 4;
+    const tools = page.ui.panels.bottom;
+    const room = VIEW_HEIGHT - TOP_BAR.height - BOTTOM_BAR.height - (tools ? tools.height : 0) - 90;
+    const labels = school.openingChecklist().map((check) => ({ check: check,
+      text: page.words(26, 0, page.width - 36, check.text, 'small', { color: check.ok ? THEME.color.dim : THEME.color.text }) }));
+    // Not enough room above the tools: leave out explanations (between brackets), the last ones first.
+    let gap = 3;
+    const height = () => labels.reduce((sum, l) => sum + l.text.height + gap, 0);
+    for (let n = labels.length - 1; n > 0 && height() > room; n--) {
+      labels[n].text.setText(labels[n].check.text.replace(/ \([^)]*\)$/, ''));
     }
-    page.button(page.width / 2, y + 6, 'Open school', () => school.openSchool(),
+    gap = height() > room ? 1 : gap;   // (still too much: closer together)
+    let y = 27;
+    for (const { check, text } of labels) {
+      page.plain(10, y, check.ok ? '✔' : '✘', 'small', { color: check.ok ? '#91db69' : '#fca790' });
+      text.setY(y);
+      y += text.height + gap;
+    }
+    page.button(page.width / 2, y + 4, 'Open school', () => school.openSchool(),
       { size: 'large', origin: [0.5, 0], locked: !school.canOpen(), paint: 'picked' });
-    return y + 48;
+    return y + 44;
   },
 };

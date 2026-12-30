@@ -18,8 +18,8 @@ const NOISE = { near: 8, far: 15, nearAmount: -4, farAmount: -1.5 };   // tiles 
 const REFUND = 0.7;       // stopping a project: this much of the unbuilt part comes back
 
 const STEP_NAMES = {
-  temp: 'Temporary walls', clear: 'Clearing', demolish: 'Demolition', unslab: 'Tearing down', slab: 'Slab and roof', pipes: 'Water pipes',
-  walls: 'Walls, windows, doors', use: 'Changing the use', cover: 'Floors', furnish: 'Furniture', untemp: 'Taking the temporary walls away',
+  temp: 'Closing it off', clear: 'Clearing', demolish: 'Demolition', unslab: 'Tearing down', slab: 'Slab and roof', pipes: 'Water pipes',
+  walls: 'Walls, windows, doors', use: 'Changing the use', cover: 'Floors', furnish: 'Furniture', untemp: 'Opening it up again',
 };
 
 Object.assign(SchoolScene.prototype, {
@@ -38,7 +38,7 @@ Object.assign(SchoolScene.prototype, {
     }
     const facts = this.aboutDraft();
     if (facts.gaps > 0) {
-      return 'Students can walk into the work: add temporary walls';
+      return 'Students can walk into the work: close it off';
     }
     if (!this.canAfford('construction', facts.total)) {
       return 'It costs ' + moneyText(facts.total) + ', there is ' + moneyText(this.money.construction);
@@ -63,7 +63,7 @@ Object.assign(SchoolScene.prototype, {
     this.count('built', facts.total);
     this.projects.push(project);
     this.draft = null;
-    this.draftUndo = [];
+    this.clearHistory();
     this.draftChanged();
     this.projectsChanged();
     this.addNews('Work is planned: ' + project.name + '.', 'plain');
@@ -120,7 +120,7 @@ Object.assign(SchoolScene.prototype, {
   // Rooms only close and open while nobody has class: so nobody is in the
   // middle of a lesson when it moves.
   isQuietMoment() {
-    return this.phase === 'summer' || (this.phase === 'school' && (this.minute < TIME.arrive || this.minute > TIME.leave + 20));
+    return this.phase === 'summer' || (this.phase === 'school' && (this.minute < TIME.arrive || (this.minute > TIME.leave + 20 && !this.detentionOn())));
   },
   schoolPeopleIn(area) {
     const tiles = new Set(area);
@@ -165,9 +165,9 @@ Object.assign(SchoolScene.prototype, {
     phase.area = [...area];
     // (The first phases may have changed the building: look at it again.)
     const temps = this.phase === 'school' ? this.withTempWalls(area, phase.temps) : [];
-    const more = temps.length - phase.temps.length;
-    if (this.phase === 'school' && more > 0) {
-      this.spend('construction', more * BUILDINGS.tempwall.cost);
+    const more = temps.filter((i) => !phase.temps.includes(i));
+    if (this.phase === 'school' && more.length > 0) {
+      this.spend('construction', this.tempsCost(more));
     }
     phase.temps = temps;
     phase.steps = this.makeSteps(phase);
@@ -179,6 +179,9 @@ Object.assign(SchoolScene.prototype, {
     this.addNews('Crews start: ' + this.phaseName(project, phase) + '.', 'plain', this.phaseSpot(phase));
   },
 
+  isTemp(i) {
+    return this.buildings[i] === 'tempwall' || this.buildings[i] === 'fence';
+  },
   phaseName(project, phase) {
     return project.name + (project.phases.length > 1 ? ', phase ' + (project.phases.indexOf(phase) + 1) : '');
   },
@@ -210,7 +213,7 @@ Object.assign(SchoolScene.prototype, {
     const list = phase.changes;
     const wall = (kind) => kind !== null && kind !== undefined && BUILDINGS[kind].wall === true;
     const now = (i) => this.buildings[i];
-    add('temp', false, phase.temps.filter((i) => now(i) === null).map((i) => [i, BUILDINGS.tempwall.work]));
+    add('temp', false, phase.temps.filter((i) => now(i) === null).map((i) => [i, BUILDINGS[this.tempKind(i)].work]));
     add('clear', false, list.filter(([i, c]) => 'building' in c && now(i) !== null && !wall(now(i))).map(([i]) => [i, PRICES.clearWork]));
     add('demolish', true, list.filter(([i, c]) => 'building' in c && wall(now(i))).map(([i]) => [i, PRICES.demolishWork]));
     add('unslab', true, list.filter(([, c]) => c.floor === 0).map(([i]) => [i, PRICES.removeShellWork]));
@@ -233,7 +236,7 @@ Object.assign(SchoolScene.prototype, {
         step.wing = system.wing;
       }
     });
-    add('untemp', false, phase.temps.map((i) => [i, BUILDINGS.tempwall.work / 2]));
+    add('untemp', false, phase.temps.map((i) => [i, BUILDINGS[this.tempKind(i)].work / 2]));
     if (steps.length === 0) {
       add('use', false, [[list.length ? list[0][0] : 0, 0]]);
     }
@@ -266,9 +269,9 @@ Object.assign(SchoolScene.prototype, {
     let result = null;
     if (step.key === 'temp') {
       if (inTheWay('tempwall')) return false;
-      result = { building: 'tempwall' };
+      result = { building: this.tempKind(i) };
     } else if (step.key === 'untemp') {
-      result = this.buildings[i] === 'tempwall' ? { building: null } : null;
+      result = this.isTemp(i) ? { building: null } : null;
     } else if (step.key === 'clear' || step.key === 'demolish') {
       if (step.key === 'demolish' && this.meetSurprise(project, i)) {
         return false;   // it waits: see surprises.js
@@ -339,7 +342,7 @@ Object.assign(SchoolScene.prototype, {
     this.projects = this.projects.filter((p) => p !== project);
     for (const phase of project.phases) {
       if (phase.state === 'building' || phase.state === 'ready') {
-        this.applyChanges(phase.temps.filter((i) => this.buildings[i] === 'tempwall').map((i) => [i, { building: null }]));
+        this.applyChanges(phase.temps.filter((i) => this.isTemp(i)).map((i) => [i, { building: null }]));
         this.closeArea(phase, 0);
       }
     }
@@ -367,7 +370,7 @@ Object.assign(SchoolScene.prototype, {
       return afterSchool || step.noisy ? '' : 'the crew comes after school';
     }
     if (step.key === 'temp' || step.key === 'untemp') return '';
-    if (!this.isSealed(phase)) return 'waits for temporary walls';
+    if (!this.isSealed(phase)) return 'waits until it\'s closed off';
     if (step.noisy && project.quiet && this.minute < TIME.leave) return 'noisy work waits until 3:00';
     return '';
   },
@@ -390,16 +393,16 @@ Object.assign(SchoolScene.prototype, {
   },
   sealGaps(phase, gaps) {
     const more = gaps.filter((i) => !phase.temps.includes(i));
-    this.spend('construction', more.length * BUILDINGS.tempwall.cost);
+    this.spend('construction', this.tempsCost(more));
     phase.temps = phase.temps.concat(more);
     const job = (i, work) => ({ i: i, left: work, by: null });
-    phase.steps.splice(phase.at, 0, { key: 'temp', noisy: false, jobs: gaps.filter((i) => this.buildings[i] === null).map((i) => job(i, BUILDINGS.tempwall.work)) });
+    phase.steps.splice(phase.at, 0, { key: 'temp', noisy: false, jobs: gaps.filter((i) => this.buildings[i] === null).map((i) => job(i, BUILDINGS[this.tempKind(i)].work)) });
     let last = phase.steps[phase.steps.length - 1];
     if (last.key !== 'untemp') {
       last = { key: 'untemp', noisy: false, jobs: [] };
       phase.steps.push(last);
     }
-    last.jobs.push(...more.map((i) => job(i, BUILDINGS.tempwall.work / 2)));
+    last.jobs.push(...more.map((i) => job(i, BUILDINGS[this.tempKind(i)].work / 2)));
   },
 
   // Every morning: a pause is over.
@@ -411,7 +414,7 @@ Object.assign(SchoolScene.prototype, {
     for (const project of this.projects) {
       const phase = this.activePhase(project);
       if (phase && phase.state === 'building' && phase.heavy) {
-        this.addNews(project.name + ' isn\'t finished: it goes on behind temporary walls.', 'bad', this.phaseSpot(phase));
+        this.addNews(project.name + ' isn\'t finished: it goes on, closed off from the students.', 'bad', this.phaseSpot(phase));
       }
     }
   },
@@ -420,6 +423,9 @@ Object.assign(SchoolScene.prototype, {
 
   // What construction noise does to a class in this room (0 or less).
   noiseIn(room) {
+    return this.noiseAt(room.middle.x, room.middle.y);
+  },
+  noiseAt(x, y) {
     if (this.projects.length === 0 || this.phase !== 'school') {
       return 0;
     }
@@ -432,7 +438,7 @@ Object.assign(SchoolScene.prototype, {
       const spots = phase.steps[phase.at].jobs;
       let near = Infinity;
       for (const j of spots) {
-        near = Math.min(near, Math.hypot(this.tileX(j.i) - room.middle.x, this.tileY(j.i) - room.middle.y));
+        near = Math.min(near, Math.hypot(this.tileX(j.i) - x, this.tileY(j.i) - y));
       }
       worst = Math.min(worst, near <= NOISE.near ? NOISE.nearAmount : near <= NOISE.far ? NOISE.farAmount : 0);
     }

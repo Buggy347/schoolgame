@@ -5,6 +5,9 @@
 // What has to be ready: each entry looks at the school and gives
 // { text, ok }. Later files add to the list.
 const OPENING_CHECKS = [];
+// Outside doors every building has to have, and how far apart (tiles). A
+// small one (up to this many tiles) or a portable needs only one.
+const FIRE_EXITS = { doors: 2, apart: 8, small: 60 };
 
 Object.assign(SchoolScene.prototype, {
 
@@ -29,6 +32,43 @@ Object.assign(SchoolScene.prototype, {
     }
     playSound(this, 'open');
     return true;
+  },
+
+  // The buildings: floors that touch. [{ tiles, doors (outside doors), needs
+  // (how many), safe (are there enough, far enough apart?) }]
+  fireExits() {
+    if (this.exitsFor === this.mapVersion && this.exitList) {
+      return this.exitList;
+    }
+    this.exitsFor = this.mapVersion;
+    this.exitList = [];
+    const seen = new Set();
+    for (let start = 0; start < this.floors.length; start++) {
+      if (!this.floors[start] || seen.has(start)) {
+        continue;
+      }
+      const tiles = [start];
+      seen.add(start);
+      for (let n = 0; n < tiles.length; n++) {
+        for (const i of this.around4(tiles[n])) {
+          if (this.floors[i] && !seen.has(i)) {
+            seen.add(i);
+            tiles.push(i);
+          }
+        }
+      }
+      const doors = tiles.filter((i) => this.buildings[i] === 'door' && this.around4(i).some((n) => !this.floors[n]) && this.around4(i).some((n) => this.roomIdAt[n]));
+      const portable = tiles.every((i) => (this.wings[this.floors[i]] || {}).kind === 'portable');
+      const needs = portable || tiles.length <= FIRE_EXITS.small ? 1 : FIRE_EXITS.doors;
+      const far = doors.some((a) => doors.some((b) => Math.hypot(this.tileX(a) - this.tileX(b), this.tileY(a) - this.tileY(b)) >= FIRE_EXITS.apart));
+      this.exitList.push({ tiles: tiles, doors: doors, needs: needs, safe: doors.length >= needs && (needs === 1 || far) });
+    }
+    return this.exitList;
+  },
+
+  startOpening() {
+    this.kitchenFrom = 1;   // the year from which lunch needs a kitchen
+    this.exitList = null;
   },
 
   // Can people walk from the school path to this room?
@@ -65,7 +105,7 @@ function restroomCheck(school) {
   if ((has.boys && has.girls) || singles >= wanted) {
     return { text: 'Restrooms for everyone', ok: true };
   }
-  const broken = Object.values(school.rooms).find((r) => ROOM_TYPES[r.use] && ROOM_TYPES[r.use].restroom && !(r.works && school.canReachRoom(r)));
+  const broken = Object.values(school.rooms).find((r) => ROOM_TYPES[r.use] && ROOM_TYPES[r.use].restroom && !ROOM_TYPES[r.use].adults && !(r.works && school.canReachRoom(r)));
   const why = broken ? school.roomName(broken) + (broken.works ? ' can\'t be reached from the path' : ' needs ' + broken.missing.join(', '))
     : has.boys || has.girls ? 'the ' + (has.boys ? 'girls\'' : 'boys\'') + ' restroom is missing'
       : singles > 0 ? singles + ' of ' + wanted + ' single-stall ones'
@@ -78,13 +118,27 @@ OPENING_CHECKS.push(
     const seats = school.roomsFor('classroom').filter((r) => school.canReachRoom(r)).reduce((sum, r) => sum + r.seats.length, 0);
     return { text: 'Classroom desks students can reach: ' + Math.min(seats, START_STUDENTS) + ' of ' + START_STUDENTS, ok: seats >= START_STUDENTS };
   },
-  roomCheck('classroom', 4, 'close in an area, click it, and pick Classroom'),
+  roomCheck('classroom', 4, 'close in a floor with walls and a door, then zone it: Construction, Teaching'),
   restroomCheck,
+  (school) => {
+    const own = roomCheck('staffrestroom', 1, 'or a single-stall one')(school);
+    return own.ok || roomCheck('single', 1)(school).ok ? { text: 'A restroom for the staff', ok: true } : own;
+  },
   roomCheck('cafeteria', 1),
+  roomCheck('kitchen', 1),
   (school) => {
     const places = school.roomsFor('cafeteria').reduce((sum, r) => sum + r.seats.length, 0) * LUNCH_RULES.turns;
     return { text: 'Lunch places (' + LUNCH_RULES.turns + ' turns a seat): ' + Math.min(places, START_STUDENTS) + ' of ' + START_STUDENTS, ok: places >= START_STUDENTS };
   },
-  roomCheck('custodian', 1),
+  roomCheck('office', 1),
   roomCheck('mechanical', 1),
+  (school) => {
+    const unsafe = school.fireExits().filter((b) => !b.safe);
+    const doors = unsafe.length > 0 ? unsafe[0].doors.length : 0;
+    return { text: 'Two fire exits: outside doors, ' + FIRE_EXITS.apart + ' tiles apart' + (unsafe.length === 0 ? '' : doors >= FIRE_EXITS.doors ? ' (they\'re too close together)' : ' (' + doors + ' of ' + unsafe[0].needs + ')'),
+      ok: school.ownWings().length > 0 && unsafe.length === 0 };
+  },
 );
+
+NEW_GAME_STEPS.push('startOpening');
+SAVED.push('kitchenFrom');

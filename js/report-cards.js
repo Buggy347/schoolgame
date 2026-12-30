@@ -100,7 +100,7 @@ QUESTIONS.report = {
     const before = school.trend[args.index - 1];
     const change = before ? ' (' + signed(now.grade - before.grade) + ')' : '';
     return 'The average grade is ' + now.grade.toFixed(1) + ', a ' + letterOf(now.grade) + change + '.\n' +
-      (now.failing ? counted(now.failing, 'student is', 'students are') + ' failing. PlusSchool shows who, and why.' : 'Nobody is failing.');
+      (now.failing ? counted(now.failing, 'student is', 'students are') + ' failing. ' + (now.failing === 1 ? 'With an average under ' : 'Anyone with an average under ') + GRADES.pass + ' at the end of the year has to repeat it. PlusSchool shows who, and why.' : 'Nobody is failing.');
   },
   draw(page, args, y) {
     const now = page.school.trend[args.index];

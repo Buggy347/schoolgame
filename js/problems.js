@@ -3,8 +3,11 @@
 //  end. What each kind does: PROBLEMS in data/problems.js. (Methods of the
 //  school scene.)
 //
-//  this.problems: [{ id, kind, at (tile number), students (ids), teacher (an id
-//    or null), until (the minute it's too late), total (minutes it had),
+//  this.problems: [{ id, kind, students (ids), teacher (an id or null),
+//    on (the id of the person it's about: it goes where they go, or null),
+//    at (the tile it's on right now), period (when it started),
+//    until (the minute it's too late), total (minutes it had),
+//    room (the conference room they talk in, or nothing),
 //    chosen (the number of the option picked), work (minutes still to do),
 //    helper (a staff id or null), text }]
 
@@ -29,7 +32,7 @@ Object.assign(SchoolScene.prototype, {
 
   rollProblems(ms) {
     const minutes = ms / TIME.msPerMinute;
-    if (this.minute < PERIODS[0].start - 15 || this.minute > PERIODS[3].end - 15) {
+    if (this.minute < PERIODS[0].start - 15 || this.minute > PERIODS[PERIODS.length - 1].end - 15) {
       return;
     }
     const rules = PROBLEM_RULES;
@@ -37,14 +40,16 @@ Object.assign(SchoolScene.prototype, {
       return;
     }
     const perDay = (rules.perDay + this.students.length * rules.perStudent) * this.troubleFactor();
-    if (!chance(perDay * minutes / (PERIODS[3].end - PERIODS[0].start))) {
+    if (!chance(perDay * minutes / (PERIODS[PERIODS.length - 1].end - PERIODS[0].start))) {
       return;
     }
     const weights = Object.entries(PROBLEMS).map(([kind, def]) => [kind, Math.max(0, def.weight(this))]);
     let roll = Math.random() * weights.reduce((sum, [, w]) => sum + w, 0);
     const found = weights.find(([, w]) => (roll -= w) < 0);
-    if (found) {
-      this.startProblem(found[0]);
+    const made = found && PROBLEMS[found[0]].make(this);
+    // (Trouble starts less often where an adult keeps an eye on things.)
+    if (made && (!PROBLEMS[found[0]].trouble || this.troubleStarts(made.at))) {
+      this.startProblem(found[0], made);
     }
   },
 
@@ -60,35 +65,131 @@ Object.assign(SchoolScene.prototype, {
     if (!made || made.at === undefined || made.at === null) {
       return null;
     }
-    const office = def.office && this.roomsFor('office').length > 0;
-    const patience = def.patience * (office ? PROBLEM_RULES.officeTime : 1);
+    const patience = def.patience * (def.visitor && this.staffAtWork('secretary').length > 0 ? PROBLEM_RULES.secretaryTime : 1);
     const p = {
-      id: this.nextProblemId++, kind: kind, at: made.at, students: made.students || [], teacher: made.teacher || null,
-      total: patience, until: this.minute + patience, chosen: null, work: null, helper: null, text: '',
+      id: this.nextProblemId++, kind: kind, at: made.at, students: made.students || [], teacher: made.teacher || null, on: null,
+      period: Math.max(0, this.periodNow()), total: patience, until: this.minute + patience, chosen: null, work: null, helper: null, text: '',
     };
+    const conference = def.talk && this.freeConference();
+    if (conference) {
+      p.room = conference.id;
+    }
+    if (def.visitor) {
+      p.on = this.callVisitor(def.visitor, p);   // see visitors.js
+    } else if (p.students.length > 0) {
+      p.on = p.students[0];
+      p.students.forEach((id) => { this.personById(id).inProblem = p.id; });
+    } else if (p.teacher) {
+      p.on = p.teacher;
+      this.personById(p.teacher).inProblem = p.id;
+    }
     p.text = def.text(this, p);
     this.problems.push(p);
-    // (In class, they stay in their seat. Otherwise they go to the spot.)
-    if (!made.seated) {
+    // Some stay where it happens (the others go on with their day).
+    if (def.holds || def.roams) {
       p.students.forEach((id, n) => {
         const s = this.personById(id);
-        this.leaveSeat(s);
+        const spot = n === 0 ? p.at : this.around4(p.at).find((i) => this.isWalkable(this.tileX(i), this.tileY(i)) && this.roomIdAt[i] === this.roomIdAt[p.at]) || p.at;
         s.errand = null;
-        s.inProblem = p.id;
-        const spot = n === 0 ? p.at : this.around4(p.at).find((i) => this.isWalkable(this.tileX(i), this.tileY(i))) || p.at;
-        s.path = this.findPath(s.tileX, s.tileY, this.tileX(spot), this.tileY(spot)) || [];
+        if (this.tileIndex(s.tileX, s.tileY) !== spot) {
+          this.leaveSeat(s);
+          s.path = this.findPath(s.tileX, s.tileY, this.tileX(spot), this.tileY(spot)) || [];
+        } else {
+          s.path = [];
+        }
       });
     }
+    p.at = this.placeOf(p);
     this.count('problems');
     this.callHelper(p);
     playSound(this, 'open');
     return p;
   },
 
+  // ----- WHERE IT IS -----
+
+  // The issue someone is in, or null.
+  problemOf(person) {
+    return person.inProblem ? this.problems.find((p) => p.id === person.inProblem) || null : null;
+  },
+  // The one it's about: it goes where they go. (null: a spill, graffiti...)
+  carrierOf(p) {
+    return p.on ? this.personById(p.on) : null;
+  },
+  // The tile it's on right now.
+  placeOf(p) {
+    const person = this.carrierOf(p);
+    return person && person.here ? this.tileIndex(person.tileX, person.tileY) : p.at;
+  },
+  // Do they stand still for it? Some issues hold people in place. In others
+  // they walk on, and only wait for whoever comes to deal with it.
+  heldByProblem(person) {
+    if (person.id === this.principal.greeting && this.isClose(this.principal, person)) {
+      return true;
+    }
+    const p = this.problemOf(person);
+    if (!p) {
+      return false;
+    }
+    const def = PROBLEMS[p.kind];
+    if (def.holds || def.roams) {
+      return true;
+    }
+    const helper = p.helper && this.personById(p.helper);
+    return p.on === person.id && ((this.principal.going === p.id && this.isClose(this.principal, person)) || this.isAtProblem(this.principal, p) || (!!helper && this.isClose(helper, person)));
+  },
+  isClose(a, b) {
+    return Math.hypot(a.x - b.x, a.y - b.y) <= PROBLEM_RULES.waits * TILE_SIZE;
+  },
+  // What someone does who's held: finish their step and stand there, walk to
+  // the place where it happens, or (skipping class) hang around here and there.
+  stayPut(person, ms) {
+    const p = this.problemOf(person);
+    const def = p ? PROBLEMS[p.kind] : {};
+    const met = p && (this.isClose(this.principal, person) && this.principal.going === p.id || p.work !== null || p.helpWork !== undefined);
+    if (def.holds || (def.roams && !met)) {
+      if (def.roams && this.hasArrived(person)) {
+        p.moveAt = p.moveAt || this.minute + 4 + Math.random() * 8;
+        if (this.minute > p.moveAt) {
+          p.moveAt = null;
+          const spot = chance(0.5) && this.spotInRestroom([person]) || this.spotInHall();
+          person.path = this.findPath(person.tileX, person.tileY, this.tileX(spot), this.tileY(spot)) || [];
+        }
+      }
+      this.walk(person, ms);
+      return;
+    }
+    const path = person.path;
+    person.path = [];
+    this.walk(person, ms);
+    person.path = path;
+  },
+
+  // Someone on the way to a tile that moves (a student who walks): stop when
+  // they're close enough, and look for a new way now and then.
+  keepUp(walker, i) {
+    const close = Math.hypot(walker.x / TILE_SIZE - this.tileX(i) - 0.5, walker.y / TILE_SIZE - this.tileY(i) - 0.5) <= PROBLEM_RULES.reach;
+    const mine = this.roomIdAt[this.tileIndex(walker.tileX, walker.tileY)];
+    if (close && (mine === this.roomIdAt[i] || !mine || !this.roomIdAt[i])) {
+      walker.path = [];
+      return;
+    }
+    const end = walker.path[walker.path.length - 1];
+    const right = end && Math.max(Math.abs(end.x - this.tileX(i)), Math.abs(end.y - this.tileY(i))) <= 1 && this.roomIdAt[this.tileIndex(end.x, end.y)] === this.roomIdAt[i];
+    if (right || (this.minute < (walker.lookAgain || 0) && walker.lookAgain < this.minute + 1)) {
+      return;
+    }
+    walker.lookAgain = this.minute + 0.3;
+    const path = this.findPathToAny(walker.tileX, walker.tileY, this.spotsBy(i), walker.isPrincipal ? 'principal' : undefined);
+    if (path) {
+      walker.path = path;
+    }
+  },
+
   // ----- WHO AND WHERE -----
 
   spotInHall() {
-    const halls = Object.values(this.rooms).filter((r) => !r.use && r.tiles.length > 12 && !this.isRoomClosed(r) && this.canReachRoom(r));
+    const halls = Object.values(this.rooms).filter((r) => !r.use && r.tiles.length >= HALL.least && !this.isRoomClosed(r) && this.canReachRoom(r));
     const hall = halls.sort((a, b) => b.tiles.length - a.tiles.length)[chance(0.75) ? 0 : halls.length - 1];
     const free = hall ? hall.tiles.filter((i) => !this.buildings[i]) : [];
     return free.length > 0 ? pick(free) : this.tileIndex(SCHOOL_PATH.left, SCHOOL_PATH.top);
@@ -101,11 +202,18 @@ Object.assign(SchoolScene.prototype, {
     const free = pick(rooms).tiles.filter((i) => !this.buildings[i]);
     return free.length > 0 ? pick(free) : null;
   },
-  // A restroom that's in use (of anyone, or one these students can go to).
+  // A restroom for students (any, or one these students can go to).
   spotInRestroom(students) {
     const rooms = this.allRestrooms().filter((r) => this.canReachRoom(r) && (!students || students.every((s) => this.restroomsFor(s).includes(r))));
     const free = rooms.length > 0 ? pick(rooms).tiles.filter((i) => !this.buildings[i]) : [];
     return free.length > 0 ? pick(free) : null;
+  },
+  // A free tile under a wall, for graffiti: in a restroom, or else a hallway.
+  spotByWall() {
+    const rooms = this.allRestrooms().filter((r) => this.canReachRoom(r));
+    const halls = Object.values(this.rooms).filter((r) => !r.use && r.tiles.length >= HALL.least && this.canReachRoom(r));
+    const tiles = (rooms.length > 0 && chance(0.6) ? rooms : halls).flatMap((r) => r.tiles).filter((i) => !this.buildings[i] && this.buildings[i - MAP_WIDTH] === 'wall');
+    return tiles.length > 0 ? pick(tiles) : this.spotInRestroom() || this.spotInHall();
   },
   spotNear(kind) {
     const all = [];
@@ -125,54 +233,59 @@ Object.assign(SchoolScene.prototype, {
     return clamp(this.students.length * 2.6 / Math.max(20, hall), 0.5, 2.5);
   },
 
-  // Pick students, the ones who get into trouble more often first.
-  withStudents(count, opts) {
-    if (opts.at === null || opts.at === undefined) {
+  // Pick students, the ones who get into trouble more often first. A second
+  // one has to be close to the first. at: where it happens, if that's not
+  // simply where they are.
+  withStudents(count, opts = {}) {
+    for (let tries = 0; tries < 5; tries++) {
+      const found = this.findStudents(count, opts);
+      if (found) {
+        return found;
+      }
+    }
+    return null;   // (nobody, or never two close together)
+  },
+  findStudents(count, opts) {
+    if (opts.at === null) {
       return null;
     }
-    const free = this.students.filter((s) => s.here && !s.inProblem && s.slot !== 'home' && (!opts.test || opts.test(s)));
+    const free = this.students.filter((s) => s.here && !s.inProblem && s.slot !== 'home' && !s.sentHome && (!opts.test || opts.test(s)));
     const chosen = [];
     while (chosen.length < count && free.length > 0) {
       const weights = free.map((s) => (opts.who === 'leader' ? (s.traits.includes('leader') ? 20 : 1) : this.traitFactor(s, 'trouble') * (s.mood < 45 ? 1.6 : 1)));
       let roll = Math.random() * weights.reduce((a, b) => a + b, 0);
       let n = weights.findIndex((w) => (roll -= w) < 0);
       n = n < 0 ? 0 : n;
-      chosen.push(free.splice(n, 1)[0].id);
+      const s = free.splice(n, 1)[0];
+      chosen.push(s.id);
+      const near = free.filter((o) => Math.hypot(o.tileX - s.tileX, o.tileY - s.tileY) <= PROBLEM_RULES.together && this.roomIdAt[this.tileIndex(o.tileX, o.tileY)] === this.roomIdAt[this.tileIndex(s.tileX, s.tileY)]);
+      free.splice(0, free.length, ...near);
     }
-    return chosen.length === count ? { at: opts.at, students: chosen } : null;
+    const first = this.personById(chosen[0]);
+    return chosen.length === count ? { at: opts.at !== undefined ? opts.at : this.tileIndex(first.tileX, first.tileY), students: chosen } : null;
   },
   // Students who have a break: at lunch, or else anyone (between classes).
   withFreeStudents(count) {
     const lunch = this.lunchOn();
-    return this.withStudents(count, { at: lunch && chance(0.6) && this.spotIn('cafeteria') || this.spotInHall(), test: (s) => !lunch || s.slot === 'lunch' });
-  },
-  // Students who should be in class, but hide in a restroom.
-  withSkippers(count) {
-    const found = this.withStudents(count, { at: 0, test: (s) => typeof s.slot === 'number' });
-    if (found) {
-      found.at = this.spotInRestroom(found.students.map((id) => this.personById(id))) || this.spotInHall();
-    }
-    return found;
+    return this.withStudents(count, { test: (s) => !lunch || s.slot === 'lunch' });
   },
   // The room the principal stands in (0 = none).
   principalRoom() {
     return this.roomIdAt[this.tileIndex(this.principal.tileX, this.principal.tileY)];
   },
   // Someone in the middle of a lesson. byTrouble: those who get into trouble
-  // more often first. With the principal in the room, it rarely happens.
+  // more often first.
   withClassStudent(byTrouble) {
     const period = this.periodNow();
     const seated = this.students.filter((s) => s.here && !s.inProblem && s.seat !== null && s.slot === period && this.hasArrived(s));
     if (period < 0 || seated.length === 0) {
       return null;
     }
-    const found = byTrouble ? this.withStudents(1, { at: 0, test: (o) => seated.includes(o) }) : null;
+    const found = byTrouble ? this.withStudents(1, { test: (o) => seated.includes(o) }) : null;
     const s = found ? this.personById(found.students[0]) : pick(seated);
-    const lesson = this.lessonFor(s.group, period);
-    if (this.roomIdAt[this.tileIndex(s.tileX, s.tileY)] === this.principalRoom() && !chance(PROBLEM_RULES.watched)) {
-      return null;
-    }
-    return lesson && lesson.teacher ? { at: this.tileIndex(s.tileX, s.tileY), students: [s.id], teacher: lesson.teacher, seated: true } : null;
+    const lesson = this.lessonOf(s, period);
+    const teacher = lesson && this.teacherOf(lesson);
+    return lesson && lesson.teacher && (teacher || byTrouble) ? { at: this.tileIndex(s.tileX, s.tileY), students: [s.id], teacher: teacher ? teacher.id : lesson.teacher } : null;
   },
   withUnhappyParent() {
     const students = this.students.filter((s) => s.here && Object.keys(s.courses).length > 0).sort((a, b) => a.mood - b.mood).slice(0, 8);
@@ -180,39 +293,39 @@ Object.assign(SchoolScene.prototype, {
       return null;
     }
     const s = pick(students);
-    const lesson = this.lessons.find((l) => l.group === s.group && l.half === this.half() && l.teacher);
-    return lesson ? { at: this.spotIn('office') || this.spotInHall(), students: [s.id], teacher: lesson.teacher, seated: true } : null;
+    const lesson = pick(this.lessonsOf(s).filter((l) => l.teacher));
+    return lesson ? { at: this.tileIndex(SCHOOL_PATH.left, SCHOOL_PATH.top), students: [s.id], teacher: lesson.teacher } : null;
   },
   // A class that hears the construction now.
   withNoisyClass() {
-    const lessons = this.lessons.filter((l) => l.half === this.half() && l.period === this.periodNow() && l.teacher && this.rooms[l.room] && this.noiseIn(this.rooms[l.room]) < 0);
+    const lessons = this.lessons.filter((l) => l.period === this.periodNow() && l.teacher && this.rooms[l.room] && this.noiseIn(this.rooms[l.room]) < 0);
     if (lessons.length === 0) {
       return null;
     }
     const lesson = pick(lessons);
     const teacher = this.personById(lesson.teacher);
-    return teacher && teacher.here ? { at: this.tileIndex(teacher.tileX, teacher.tileY), teacher: teacher.id, seated: true } : null;
+    return teacher && teacher.here ? { at: this.tileIndex(teacher.tileX, teacher.tileY), teacher: teacher.id } : null;
   },
-  // Another room for the class this teacher has now, for the rest of the semester.
+  // Another room for the class this teacher has now, for the rest of the year.
   moveNoisyClass(teacher) {
     const lesson = this.lessonOfTeacher(teacher.id, Math.max(0, this.periodNow()));
     if (!lesson) {
       return false;
     }
     const free = Object.values(this.rooms).filter((r) => this.roomFits(r, lesson.subject) && this.noiseIn(r) === 0 &&
-      !this.lessons.some((o) => o.half === lesson.half && o.period === lesson.period && o.room === r.id));
+      !this.lessons.some((o) => o.period === lesson.period && o.room === r.id));
     if (free.length === 0) {
-      this.addNews('There\'s no quiet room free for ' + lesson.group + '.', 'bad');
+      this.addNews('There\'s no quiet room free for ' + courseName(lesson) + '.', 'bad');
       return false;
     }
     lesson.room = free[0].id;
-    this.addNews(lesson.group + ' ' + lesson.subject + ' moves to ' + this.roomName(free[0]) + '.', 'plain');
+    this.addNews(courseName(lesson) + ' moves to ' + this.roomName(free[0]) + '.', 'plain');
     // Those in class now walk there.
-    this.groupStudents(lesson.group).filter((s) => s.here && s.slot === lesson.period).forEach((s) => { const at = s.arrived[lesson.period]; this.goToSlot(s); s.arrived[lesson.period] = at; });
+    this.studentsIn(lesson).filter((s) => s.here && s.slot === lesson.period).forEach((s) => { const at = s.arrived[lesson.period]; this.goToSlot(s); s.arrived[lesson.period] = at; });
     return true;
   },
   withUpsetStaff() {
-    const people = this.staff.filter((p) => p.here && !p.busy).sort((a, b) => a.mood - b.mood).slice(0, 3);
+    const people = this.staff.filter((p) => p.here && !p.busy && !p.inProblem).sort((a, b) => a.mood - b.mood).slice(0, 3);
     if (people.length === 0) {
       return null;
     }
@@ -225,13 +338,13 @@ Object.assign(SchoolScene.prototype, {
 
   // ----- WHO DEALS WITH IT -----
 
-  // Someone on the staff who can do this alone?
+  // Someone on the staff who can do this alone? The assistant principal only
+  // takes what the principal leaves alone for a while.
   callHelper(p) {
     const def = PROBLEMS[p.kind];
-    for (const role of [def.helper, 'assistant']) {
-      if (!role) {
-        continue;
-      }
+    const waited = this.minute - (p.until - p.total);
+    const left = waited >= p.total * PROBLEM_RULES.assistantAfter && p.chosen === null && !this.isOnTheWay(p) && !this.isAtProblem(this.principal, p);
+    for (const role of (def.helpers || []).concat(left ? 'assistant' : [])) {
       const free = this.staffAtWork(role).filter((s) => s.here && !s.busy);
       const helper = free.sort((a, b) => this.distanceTo(a, p) - this.distanceTo(b, p))[0];
       if (helper) {
@@ -265,7 +378,9 @@ Object.assign(SchoolScene.prototype, {
   // click on the icon, on the line in the list, and autorespond.
   respondTo(p, byPlayer) {
     const me = this.principal;
+    me.greeting = null;
     if (this.isAtProblem(me, p)) {
+      me.going = p.id;
       return true;
     }
     const path = this.findPathToAny(me.tileX, me.tileY, this.spotsBy(p.at), 'principal');
@@ -282,7 +397,7 @@ Object.assign(SchoolScene.prototype, {
     return !!path;
   },
   isOnTheWay(p) {
-    return this.principal.going === p.id && this.principal.path.length > 0;
+    return this.principal.going === p.id && !this.isAtProblem(this.principal, p);
   },
 
   updateProblems(ms) {
@@ -294,7 +409,19 @@ Object.assign(SchoolScene.prototype, {
     this.autorespond();
     for (const p of this.problems.slice()) {
       const def = PROBLEMS[p.kind];
+      const carrier = this.carrierOf(p);
+      if (p.on && (!carrier || !carrier.here)) {
+        this.ignoreProblem(p);   // they went home, and nobody did anything
+        continue;
+      }
+      p.at = this.placeOf(p);
       const helper = p.helper ? this.personById(p.helper) : null;
+      if (this.principal.going === p.id) {
+        this.keepUp(this.principal, p.at);
+      }
+      if (helper) {
+        this.keepUp(helper, p.at);
+      }
       const principalThere = this.isAtProblem(this.principal, p);
       const helperThere = !!helper && this.isAtProblem(helper, p, PROBLEM_RULES.reach + 0.5);
       if (principalThere && (p.chosen !== null || def.size === 'small')) {
@@ -399,15 +526,15 @@ Object.assign(SchoolScene.prototype, {
     this.count('solved');
     if (def.size === 'big') {
       const option = def.options[p.chosen !== null ? p.chosen : this.safeOption(p)];
-      const effects = Object.assign({}, this.effectsOf(p, option));
-      if (by !== 'you' && by.role === def.helper) {
+      const effects = Object.assign({}, this.softened(p, this.effectsOf(p, option)));
+      if (by !== 'you' && (def.helpers || []).includes(by.role)) {
         // Someone who knows how: fixed without any harm.
         this.applyEffects({ cost: def.helperCost || 0 }, p);
       } else {
         this.applyEffects(effects, p);
       }
     } else {
-      this.applyEffects({ students: 1 }, p);
+      this.applyEffects(def.solved || { students: 1 }, p);
     }
   },
 
@@ -434,9 +561,18 @@ Object.assign(SchoolScene.prototype, {
       const s = this.personById(id);
       if (s && s.inProblem === p.id) {
         s.inProblem = null;
-        s.nextSlot = null;
-        s.slot = null;       // back to where they should be
+        if (PROBLEMS[p.kind].holds || PROBLEMS[p.kind].roams) {
+          s.nextSlot = null;
+          s.slot = null;       // back to where they should be
+        }
       }
+    }
+    const teacher = p.teacher && this.personById(p.teacher);
+    if (teacher && teacher.inProblem === p.id) {
+      teacher.inProblem = null;
+    }
+    if (this.principal.going === p.id) {
+      this.principal.going = null;
     }
     const helper = p.helper ? this.personById(p.helper) : null;
     if (helper) {
@@ -461,8 +597,14 @@ Object.assign(SchoolScene.prototype, {
         s.suspended = e.suspend;
         this.count('suspensions');
       }
+      if (e.sendHome) {
+        this.sendHome(s, e.sendHome);   // see absences.js
+      }
+      if (e.detention === 'all' || (e.detention && s === students[0])) {
+        s.detention = this.dayNumber();
+      }
       if (e.grade) {
-        const lesson = this.lessonFor(s.group, Math.max(0, this.periodNow()));
+        const lesson = this.lessonOf(s, p.period);
         const course = lesson && s.courses[lesson.subject];
         if (course && course.grade !== null) {
           course.grade = clamp(course.grade + e.grade, 0, 100);
@@ -477,7 +619,7 @@ Object.assign(SchoolScene.prototype, {
     if (e.off && teacher) {
       teacher.off = e.off + 1;   // (from tomorrow: the mornings count down)
     }
-    if (e.dirt && room) room.dirt = Math.min(100, room.dirt + e.dirt);
+    if (e.dirt && room) this.addDirt(room, e.dirt, p.kind === 'graffiti' ? 'mud' : 'puddle', p.at);
     if (e.closeRoom && room) {
       this.brokenRooms[room.id] = true;
       this.mapVersion++;
@@ -488,7 +630,7 @@ Object.assign(SchoolScene.prototype, {
       this.later = (this.later || []).concat({ kind: p.kind, students: p.students, days: 1 + Math.floor(Math.random() * 3) });
     }
     if (e.follow && chance(e.follow[1])) {
-      this.later = (this.later || []).concat({ kind: e.follow[0], students: p.students, teacher: p.teacher, days: 1 });
+      this.later = (this.later || []).concat({ kind: e.follow[0], students: p.students, teacher: teacher && teacher.subFor ? teacher.subFor : p.teacher, days: 1 });
     }
     if (e.pauseWork) this.projects.forEach((o) => { o.paused = true; });
     if (e.moveClass && teacher) this.moveNoisyClass(teacher);
@@ -510,8 +652,9 @@ Object.assign(SchoolScene.prototype, {
     words(e.town, 'the town');
     words(e.grade, 'their grade');
     if (e.cost) parts.push('costs ' + moneyText(e.cost));
-    if (e.suspend) parts.push('they miss ' + counted(e.suspend, 'day'));
-    if (e.off) parts.push('no teacher tomorrow');
+    if (e.suspend) parts.push('they go home now, and miss ' + counted(e.suspend, 'day'));
+    if (e.detention) parts.push('until 4:00 with a teacher');
+    if (e.off) parts.push('away tomorrow');
     if (e.closeRoom) parts.push('the room is out of use today');
     if (e.pauseWork) parts.push('the crews lose the rest of the day');
     if (e.moveClass) parts.push('if a quiet room is free');
@@ -542,7 +685,8 @@ Object.assign(SchoolScene.prototype, {
     this.later = (this.later || []).filter((l) => l.days > 0);
     for (const l of due) {
       if (l.students.every((id) => { const s = this.personById(id); return s && s.here && !s.inProblem; })) {
-        this.startProblem(l.kind, { at: this.spotInHall(), students: l.students, teacher: l.teacher, seated: PROBLEMS[l.kind].office });
+        const s = this.personById(l.students[0]);
+        this.startProblem(l.kind, { at: this.tileIndex(s.tileX, s.tileY), students: l.students, teacher: l.teacher });
       }
     }
   },
@@ -552,7 +696,7 @@ NEW_GAME_STEPS.push('startProblems');
 TIME_STEPS.push('updateProblems');
 MORNING.push('problemsMorning');
 EVENING.unshift('problemsEvening');
-DAY_EVENTS.push([PERIODS[2].end + 5, (school) => { if (school.phase === 'school') school.problemsAgain(); }]);
+DAY_EVENTS.push([PERIODS[4].end + 5, (school) => { if (school.phase === 'school') school.problemsAgain(); }]);
 SAVED.push('disorder', 'problems', 'nextProblemId', 'auto', 'promises', 'brokenRooms', 'later');
 
 QUESTIONS.problem = {
@@ -560,16 +704,16 @@ QUESTIONS.problem = {
   text(school, args) {
     const p = school.problems.find((o) => o.id === args.id);
     const cause = PROBLEMS[p.kind].cause;
-    return p.text + (cause ? '\n' + cause(school) : '');
+    return p.text + (cause ? '\n' + cause(school) : '') + (school.inConference(p) ? '\nYou talk in the conference room: that goes a bit better.' : '');
   },
   draw(page, args, y) {
     const school = page.school;
     const p = school.problems.find((o) => o.id === args.id);
     for (const id of p.students) {
       const s = school.personById(id);
-      page.plain(16, y, school.nameOf(s) + ', ' + s.group + ': ' + s.traits.map((t) => TRAITS[t].name.toLowerCase()).join(', ') + ' · mood ' + Math.round(s.mood) + ' · ' +
+      const line = page.words(16, y, page.width - 32, school.nameOf(s) + ', ' + GRADE_NAMES[s.grade].one.toLowerCase() + ': ' + s.traits.map((t) => TRAITS[t].name.toLowerCase()).join(', ') + ' · mood ' + Math.round(s.mood) + ' · ' +
         (s.record.length ? 'last on record: ' + s.record[0].text.toLowerCase() : 'clean record'), 'small', { color: THEME.color.dim });
-      y += 16;
+      y += line.height + 1;
     }
     return y + 8;
   },
@@ -577,7 +721,7 @@ QUESTIONS.problem = {
     const p = school.problems.find((o) => o.id === args.id);
     return PROBLEMS[p.kind].options.map((option, n) => ({
       label: option.label,
-      text: school.canChoose(option) ? 'Takes ' + option.minutes + ' minutes. ' + school.effectsText(typeof option.effects === 'function' ? { } : option.effects, p).replace('No side effects', typeof option.effects === 'function' ? 'It depends on what they see' : 'No side effects') + '.'
+      text: school.canChoose(option) ? 'Takes ' + option.minutes + ' minutes. ' + school.effectsText(typeof option.effects === 'function' ? { } : school.softened(p, option.effects), p).replace('No side effects', typeof option.effects === 'function' ? 'It depends on what they see' : 'No side effects') + '.'
         : 'You have no ' + ROLES[option.needs].label.toLowerCase() + ' at work.',
       safe: option.safe,
       can: school.canChoose(option),
@@ -609,6 +753,7 @@ Object.assign(SchoolScene.prototype, {
   // A bubble over every problem, as big at any zoom. The ring around it runs
   // out; once someone deals with it, a green one fills up.
   showProblems() {
+    this.drawMarks();
     this.problemPictures = this.problemPictures || new Map();
     for (const [id, picture] of this.problemPictures) {
       if (!this.problems.some((p) => p.id === id)) {
@@ -646,9 +791,38 @@ Object.assign(SchoolScene.prototype, {
     this.showProblemTip(over);
   },
 
-  // Where a bubble is, on the map: over the tile, at any zoom.
+  // Where a bubble is, on the map: over the person or the tile, at any zoom.
   bubbleAt(p) {
-    return { x: this.tileCenter(this.tileX(p.at)), y: this.tileCenter(this.tileY(p.at)) - 10 - (BUBBLE.size + 9) / this.viewZoom() };
+    const on = this.carrierOf(p);
+    const at = on && on.here ? on : { x: this.tileCenter(this.tileX(p.at)), y: this.tileCenter(this.tileY(p.at)) };
+    const lower = PROBLEMS[p.kind].mark === 'paint' ? 36 : 0;   // (it doesn't hide what's on the wall)
+    return { x: at.x, y: at.y - 10 + lower - (BUBBLE.size + 9) / this.viewZoom() };
+  },
+  // What lies there (or is on the wall) while nobody has dealt with it.
+  drawMarks() {
+    if (!this.problemMarks) {
+      this.problemMarks = this.add.graphics().setDepth(2.5);
+    }
+    const g = this.problemMarks;
+    g.clear();
+    for (const p of this.problems.filter((o) => PROBLEMS[o.kind].mark)) {
+      const x = this.tileX(p.at) * TILE_SIZE;
+      const y = this.tileY(p.at) * TILE_SIZE;
+      const mark = PROBLEMS[p.kind].mark;
+      if (mark === 'paint') {
+        // On the wall above it, in two colours.
+        g.lineStyle(3, 0xf04f78).beginPath().moveTo(x + 1, y - 9).lineTo(x + 6, y - 21).lineTo(x + 11, y - 8).lineTo(x + 16, y - 20).lineTo(x + 20, y - 10).strokePath();
+        g.lineStyle(3, 0x8ff8e2).strokeCircle(x + 26, y - 14, 5);
+      } else {
+        const wide = mark === 'flood' ? 2.6 : 1;
+        g.fillStyle(0x4d9be6, 0.6).fillEllipse(x + 16, y + 18, 34 * wide, 22 * wide).fillEllipse(x + 6, y + 9, 18 * wide, 12 * wide).fillEllipse(x + 28, y + 26, 16 * wide, 11 * wide);
+        if (mark === 'tray') {
+          g.fillStyle(0xf79617).fillRect(x + 9, y + 12, 15, 10);
+          g.fillStyle(0xffffff).fillCircle(x + 14, y + 17, 3);
+          g.fillStyle(0x91db69).fillCircle(x + 20, y + 16, 2);
+        }
+      }
+    }
   },
   // The problem whose bubble is under the mouse, or null.
   problemUnder(pointer) {

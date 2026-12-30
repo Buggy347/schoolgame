@@ -1,5 +1,5 @@
 // furnish.js - part of the school game (index.html lists every file).
-//  "Furnish" in the room window: fill a room with everything its kind needs,
+//  "Auto Furnish" in the room window: fill a room with everything its kind needs,
 //  with walking space in between. How each kind is filled: front, desk, fill...
 //  in ROOM_TYPES. (Methods of the school scene.)
 
@@ -27,6 +27,37 @@ Object.assign(SchoolScene.prototype, {
       return inRoom.has(i) && !keep.has(i) && !placed.has(i);
     };
     const put = (kind, x, y) => placed.set(this.tileIndex(x, y), kind);
+    // A room with more doors is also a way through: would something here cut
+    // the way from one door to another?
+    const parts = () => {
+      const seen = new Set();
+      let count = 0;
+      for (const start of [...keep].filter((i) => inRoom.has(i) && !seen.has(i))) {
+        if (seen.has(start)) {
+          continue;
+        }
+        count++;
+        const stack = [start];
+        while (stack.length > 0) {
+          const i = stack.pop();
+          if (!seen.has(i) && inRoom.has(i) && !placed.has(i)) {
+            seen.add(i);
+            stack.push(...this.around4(i));
+          }
+        }
+      }
+      return count;
+    };
+    const splits = (i) => {
+      if (doors.length < 2) {
+        return false;
+      }
+      const before = parts();
+      placed.set(i, 'wall');
+      const after = parts();
+      placed.delete(i);
+      return after > before;
+    };
     // One row, from its middle outward.
     const fillRow = (y, kinds) => {
       const row = [];
@@ -35,7 +66,7 @@ Object.assign(SchoolScene.prototype, {
       }
       row.sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
       for (const kind of kinds) {
-        const x = row.find((c) => isFree(c, y));
+        const x = row.find((c) => isFree(c, y) && !splits(this.tileIndex(c, y)));
         if (x === undefined) {
           return;
         }
@@ -61,6 +92,9 @@ Object.assign(SchoolScene.prototype, {
     const blocks = (kind, i) => {
       const before = inRoom.size - placed.size - reach().size;
       const lost = lonely().length;
+      if (splits(i)) {
+        return true;
+      }
       placed.set(i, kind);
       const bad = inRoom.size - placed.size - reach().size > before || lonely().length > lost;
       placed.delete(i);
@@ -93,7 +127,7 @@ Object.assign(SchoolScene.prototype, {
       // Two seats, then a way through, and so on. The last row stays free.
       for (let y = top + 2; y < bottom; y++) {
         for (let x = left; x <= right; x++) {
-          if ((x - left) % 3 !== 0 && isFree(x, y)) {
+          if ((x - left) % 3 !== 0 && isFree(x, y) && !splits(this.tileIndex(x, y))) {
             put(type.fill, x, y);
           }
         }

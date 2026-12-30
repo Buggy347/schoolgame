@@ -8,7 +8,7 @@
 // things, and the width of the big buttons.
 const MENU = { width: 460, top: 70, bottom: 24, gap: 14, buttonWidth: 210 };
 
-const CONTROLS_ROW = 24;   // the height of one row of the Controls page
+const CONTROLS_ROW = 24;   // the height of one row of the Controls page (less when the view is low)
 
 // Put things one under the other, centred on cx, from y down, "gap" apart
 // (their origin is set to their top centre). Returns the y under the last.
@@ -49,15 +49,16 @@ Object.assign(UIScene.prototype, {
 
     // Page 2: the controls, one row per entry of CONTROLS (data/help.js).
     const controls = this.add.container(0, 0);
+    const row = Math.min(CONTROLS_ROW, (VIEW_HEIGHT - MENU.top - 90) / CONTROLS.length);
     CONTROLS.forEach(([key, what], i) => {
-      const y = MENU.top + i * CONTROLS_ROW;
+      const y = MENU.top - 8 + i * row;
       controls.add([
         uiText(this, 60, y, key, 'panelTitle'),
         uiText(this, 200, y, what, 'body'),
       ]);
     });
     const controlsBack = button('Back', () => this.showMenuPage('main'));
-    const controlsBottom = stackCentred([controlsBack], cx, MENU.top + CONTROLS.length * CONTROLS_ROW + 16, 0);
+    const controlsBottom = stackCentred([controlsBack], cx, MENU.top + CONTROLS.length * row, 0);
     controls.add(controlsBack);
 
     // Page 3: the settings (see settings-menu.js).

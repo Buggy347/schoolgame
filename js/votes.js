@@ -10,12 +10,17 @@ const VOTE = {
   running: 0.8,         // ...then each 1% costs this much
   construction: 0.3,    // construction: each 1% of the whole budget
   less: 0.25,           // asking for less: each 1% wins this much
-  mostNeed: 10,
+  mostNeed: 13,
+  growth: 0.7,          // running: each 1% more students speaks this much for it
+  // These come on top of mostNeed:
+  debt: [4, 11],        // running: bills the school can't pay: a few, or a lot (see brokeAmount in approval.js)
+  again: 6,             // running: last year's "no" left the school short
 };
 
 // kind: 'running' or 'construction'. request, last: the amounts asked now and
 // approved last. info: { town (0 to 100), total (both amounts approved last),
-// needs: [{ text, amount }] (what speaks for it), unspent, lowTaxes }.
+// needs: [{ text, amount, onTop }] (what speaks for it; onTop: mostNeed doesn't
+// limit it), unspent, lowTaxes }.
 function voteCauses(kind, request, last, info) {
   const causes = [{ text: 'Voters in general', amount: VOTE.base }];
   const add = (text, amount) => {
@@ -34,9 +39,9 @@ function voteCauses(kind, request, last, info) {
   }
   let left = VOTE.mostNeed;
   for (const need of info.needs) {
-    const amount = Math.min(left, need.amount);
+    const amount = need.onTop ? need.amount : Math.min(left, need.amount);
     add(need.text, amount);
-    left -= amount;
+    left -= need.onTop ? 0 : amount;
   }
   add('Unspent construction money', kind === 'construction' ? -clamp((info.unspent - UNSPENT.free) / UNSPENT.perPoint, 0, 15) : 0);
   add('The town wants low taxes', info.lowTaxes && more > VOTE.freeIncrease ? -3 : 0);

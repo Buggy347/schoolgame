@@ -12,7 +12,7 @@
 const WINDOWS = {};
 const PANELS = {};
 
-const PANEL = { width: 236, refresh: 700 };   // refresh: redraw this often, in ms
+const PANEL = { width: 252, refresh: 700 };   // refresh: redraw this often, in ms
 
 // What a draw function works with. (x, y) are pixels inside the window.
 class Page {
@@ -91,15 +91,15 @@ class Page {
       const label = this.plain(x, y, '', 'small');
       fitPlain(label, c.text, width - 46);
       this.plain(x + width, y, signed(c.amount), 'small', { color: c.amount >= 0 ? '#91db69' : '#fca790' }).setOrigin(1, 0);
-      y += 15;
+      y += 16;
     }
     if (sorted.length > max) {
       this.plain(x, y, '...and ' + (sorted.length - max) + ' more', 'small', { color: THEME.color.dim });
-      y += 15;
+      y += 16;
     }
     if (sorted.length === 0) {
       this.plain(x, y, 'Nothing special', 'small', { color: THEME.color.dim });
-      y += 15;
+      y += 16;
     }
     return y;
   }
@@ -111,7 +111,7 @@ class Page {
   table(x, y, width, height, columns, rows, opts = {}) {
     const memory = this.args.tables = this.args.tables || {};
     const state = memory[opts.key || 'table'] = memory[opts.key || 'table'] || { first: 0, sort: null, down: false };
-    const rowHeight = opts.rowHeight || 19;
+    const rowHeight = opts.rowHeight || 20;
     if (state.sort !== null && columns[state.sort] && columns[state.sort].sort) {
       const by = columns[state.sort].sort;
       rows = rows.slice().sort((a, b) => {
@@ -219,7 +219,7 @@ Object.assign(UIScene.prototype, {
 
   setupWindows() {
     this.window = null;   // the open window: { name, args, win }
-    this.panels = { side: null, bottom: null };   // the open panels
+    this.panels = { bottom: null, side: null };   // the open panels
     this.pageOld = false; // something changed: draw again
     this.input.on('wheel', (pointer, over, dx, dy) => {
       const open = this.window || this.panelUnder(pointer);
@@ -302,6 +302,7 @@ Object.assign(UIScene.prototype, {
     this.closePanel(slot);
     this.panels[slot] = { name: name, args: args, slot: slot, x: 0, y: 0, width: 0, height: 0 };
     this.drawPanel(this.panels[slot]);
+    this.pageOld = true;   // (the other panel may have less room now)
   },
 
   drawPanel(open) {

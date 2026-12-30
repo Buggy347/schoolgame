@@ -19,7 +19,7 @@ module.exports['first minutes: with the mouse only'] = async (page, check) => {
   await press('Build an Example');
   await page.key('`', 'Backquote', 192);
   check(await page.run('T.s.ownWings().length') === 1, 'the example is built');
-  await page.wait(700);
+  await page.until("T.ui.hint && T.ui.hint.key === 'staff'", 5000).catch(() => {});
   check(await page.run('T.ui.hint && T.ui.hint.key') === 'staff', 'the hint about staff: ' + await page.run('T.ui.hint && T.ui.hint.key'));
   await page.picture('first-2');
   await press('PlusSchool');
@@ -35,6 +35,12 @@ module.exports['first minutes: with the mouse only'] = async (page, check) => {
   }
   check(await page.run('T.s.hiringNeeds().length') === 0, 'every job is taken');
   check(await page.run('T.ui.window.args.list') === 'team', 'back to the team');
+  // The year's classes: a master schedule, then the students.
+  await press('Schedule');
+  await press('Suggest a');
+  await page.picture('first-master');
+  await press('Assign Students');
+  check(await page.run('T.s.fullSchedules()') === 40, 'everyone has a full day');
   await press('✕');
   await page.wait(700);
   await page.picture('first-3');

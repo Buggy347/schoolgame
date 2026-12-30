@@ -16,17 +16,23 @@ You are the principal of a public high school, seen from above. Every school yea
 
 1. **Planning:** build the whole school before the first day, from one construction fund. Building is instant and undoing is free.
 2. **The school year:** 20 days in 4 quarters, with report cards, state tests and a town vote on the budget.
-3. **Summer:** 4 days for big construction, hiring and the next schedule. Seniors have left, freshmen come.
+3. **Summer:** 4 days for big construction, hiring and the next schedule. Seniors have left, freshmen come. Who failed the year repeats the grade (seniors too).
 
 ## The main parts
 
-- **The day** has 5 periods. Every class has four lessons and a lunch in period 2, 3 or 4, so the cafeteria fills in turns. The year has two semesters.
-- **Rooms you need to open:** four classrooms, cafeteria, custodian's office, mechanical room, and restrooms (boys' and girls', or single stalls).
+- **The day** has 8 periods: every student has 7 classes and a lunch in period 4, 5 or 6. The player sets one **master schedule** for the year, then presses Assign Students, and can change a single student's schedule.
+- **Building:** drag a floor, then walls, then zone each room from its own tab. Spaces without a use are hallways. Undo and redo.
+- **Rooms you need to open:** four classrooms, cafeteria, kitchen, the principal's office, mechanical room, restrooms (boys' and girls', or single stalls) and one for the staff. And two outside doors, well apart (fire exits). Other offices (assistant principal, main office, security, conference room...) are optional and help a bigger school.
+- **Trash** is real: it lies where students drop it, trash cans fill up, and custodians must get to it.
+- **Trouble** starts where no adult can see. Issues sit on real students and go with them. Right-click a student to greet them or address their issue.
 - **Wings** are optional: paint a part of the school for a grade or a subject, and classes that fit prefer rooms there.
+- **Sick and suspended students** wait in an office until a parent takes them home. **Detention** is after school, in a classroom with a teacher.
+- **Families move,** all year: students come and go, and it's always announced first.
+- **Staff** eat, use the restroom, start the morning after you hire them, and get sick. Substitutes come by themselves (a switch in the Budget). Custodians clean in summer too.
 - **Students** are individuals: grades per course, personality traits, background, mood, records. All of it is in **PlusSchool**, the school's (simulated) office software.
 - **Money:** two accounts, running and construction. Each year you ask the town for an amount for each. If a vote fails, you get the amount last approved.
 - **Construction** has depth. New space is expensive; **renovating is always much cheaper** (at most a quarter of the price of building new).
-- After opening day, visible crews build. During the school year, the work must be closed off with **temporary walls**.
+- After opening day, visible crews build. During the school year, the work must be closed off: **fences outside, temporary walls inside**.
 - The sections of the building age, projects can go in phases, classes move to spare rooms or portables, and old, badly kept walls hide surprises.
 - **Losing:** if approval stays low, the board warns you; a year later you're fired.
 
@@ -35,7 +41,7 @@ You are the principal of a public high school, seen from above. Every school yea
 - Modern day, top-down 2D, on a grid of square tiles. One floor only.
 - JavaScript and Phaser 3, no build tools: double-click `index.html` to play, also without internet.
 - Desktop browser, mouse and keyboard. The game fills the window at any size, always sharp.
-- Bottom tabs: Construction (build, plans, condition), Wings, PlusSchool (students, staff, schedule), Approval, Budget. Dev tools: the ` key.
+- Bottom tabs: Construction (build, plans, condition), Wings, PlusSchool (students, staff, schedule), Approval, Budget. Overlays (top left): room names, trouble, trash, noise, condition, wings. Dev tools: the ` key.
 
 ## Later ideas (ask the user first)
 

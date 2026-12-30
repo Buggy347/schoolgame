@@ -4,7 +4,7 @@
 //  scene.)
 //
 //  A student is plain data:
-//    id, first, last, gender ('boy' or 'girl'), grade (9 to 12), group ('9A'), since (year), look,
+//    id, first, last, gender ('boy' or 'girl'), grade (9 to 12), schedule and picks (see schedule.js), since (year), look,
 //    traits, backgrounds (keys), talents ({ Math: -4 }),
 //    courses: { Math: { grade, target, causes, lessons, late, missed } }  this year
 //    past: [{ year, grade, average, courses }], mood, moodCauses,
@@ -44,7 +44,8 @@ Object.assign(SchoolScene.prototype, {
       gender: gender,
       last: pick(LAST_NAMES),
       grade: grade,
-      group: '',
+      schedule: null,
+      picks: null,
       since: this.year,
       traits: traits,
       backgrounds: backgrounds,
@@ -62,11 +63,13 @@ Object.assign(SchoolScene.prototype, {
     };
     this.makeWalker(student, 'school', WALK_SPEED.student * (0.92 + Math.random() * 0.16), this.randomLook(pick(SHIRT_COLORS), false));
     this.students.push(student);
+    this.assignOld = true;
+    this.scheduleOld = true;
     return student;
   },
 
   personById(id) {
-    return this.students.find((s) => s.id === id) || this.staff.find((s) => s.id === id) || null;
+    return this.students.find((s) => s.id === id) || this.workers().find((s) => s.id === id) || (this.visitors || []).find((v) => v.id === id) || null;
   },
   nameOf(person) {
     return person ? person.first + ' ' + person.last : 'Nobody';

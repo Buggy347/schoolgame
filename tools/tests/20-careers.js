@@ -13,6 +13,7 @@ module.exports = {
     const last = r.years[r.years.length - 1];
     check(r.years.length === 10 && last.phase !== 'over', 'not fired in ten years');
     check(last.students > 100, 'more than 100 students: ' + last.students);
+    check(last.running > -300, 'no hopeless debt: ' + last.running);
   },
   'career: only autorespond': async (page, check) => {
     const r = await page.run(() => T.career('auto', 6));

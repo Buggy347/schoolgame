@@ -20,9 +20,6 @@ PANELS.project = {
     };
     if (!school.draft) {
       put('No plan yet. Pick Build and draw what should change, or click a room to change its use. Nothing costs money until you start the work.', THEME.color.dim);
-      if (school.draftUndo.length > 0) {
-        y = page.buttons(10, y, width, [{ label: 'Undo', action: () => school.undoDraft() }]);
-      }
     } else {
       y = drawDraft(page, args, school, y, put, width);
     }
@@ -76,7 +73,7 @@ function drawDraft(page, args, school, y, put, width) {
   }
   if (price.systems > 0) line(phase.systems.map((s) => 'New ' + SYSTEMS[s.key].label.toLowerCase() + ', ' + (school.wings[s.wing] || {}).name).join('\n') + ': ' + moneyText(price.systems));
   if (price.surprises > 0) line('Dealing with what the survey found: ' + moneyText(price.surprises), '#f9c22b');
-  if (price.temps > 0) line('Temporary walls: ' + moneyText(price.temps));
+  if (price.temps > 0) line('Fences and temporary walls: ' + moneyText(price.temps));
   if (price.work > 0) line('Takes about ' + (phase.when === 'summer' || school.phase === 'summer' ? daysText(about.days.summer) + ' of summer' : daysText(about.days.school)) +
     (school.phase === 'school' && phase.when === 'now' ? ' (summer: ' + daysText(about.days.summer) + ')' : ''));
   if (!about.heavy && price.work > 0) line('Light work: after school, nothing closes.', THEME.color.dim);
@@ -92,14 +89,14 @@ function drawDraft(page, args, school, y, put, width) {
     const homeless = e.moves.filter((m) => !m.to);
     if (e.moves.length > homeless.length) line(counted(e.moves.length - homeless.length, 'class moves', 'classes move') + ' to spare rooms', '#91db69');
     if (homeless.length > 0) {
-      line(counted(homeless.length, 'class has', 'classes have') + ' no spare room: ' + homeless.slice(0, 3).map((m) => m.lesson.group + ' ' + m.lesson.subject).join(', ') +
+      line(counted(homeless.length, 'class has', 'classes have') + ' no spare room: ' + homeless.slice(0, 3).map((m) => courseName(m.lesson)).join(', ') +
         (homeless.length > 3 ? '...' : '') + '. A portable classroom, or waiting for summer, helps.', '#fca790');
     }
   }
   if (about.gaps.length > 0) line('Students can walk in at ' + counted(about.gaps.length, 'red tile') + '.', '#fca790');
 
   const list = [{ label: phase.when === 'summer' ? 'When: next summer' : 'When: right away', action: () => { phase.when = phase.when === 'now' ? 'summer' : 'now'; school.draftChanged(); }, opts: { picked: phase.when === 'summer' } }];
-  if (facts.gaps > 0) list.unshift({ label: 'Add temporary walls', action: () => school.addTempWalls(), opts: { paint: 'picked' } });
+  if (facts.gaps > 0) list.unshift({ label: 'Close off the work', action: () => school.addTempWalls(), opts: { paint: 'picked' } });
   if (draft.phases.length > 1) list.push({ label: 'Remove phase', action: () => school.removePhase(n) });
   y = page.buttons(10, y + 2, width, list);
   y = page.buttons(10, y, width, [
@@ -112,7 +109,6 @@ function drawDraft(page, args, school, y, put, width) {
   if (why) line(why, '#fca790');
   return page.buttons(10, y, width, [
     { label: 'Start work', action: () => { if (school.startProject()) page.ui.closePanel('bottom'); }, opts: { size: 'normal', locked: !!why, paint: 'picked' } },
-    { label: 'Undo', action: () => school.undoDraft(), opts: { locked: school.draftUndo.length === 0, size: 'normal' } },
     { label: 'Drop', action: () => school.dropDraft(), opts: { size: 'normal' } },
   ]);
 }

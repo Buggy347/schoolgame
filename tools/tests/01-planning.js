@@ -1,5 +1,50 @@
 // Planning: building within the fund, undoing for free, opening.
 module.exports = {
+  'planning: undo and redo give back exactly the same school': async (page, check) => {
+    const r = await page.run(() => {
+      const s = T.s;
+      const now = () => { const d = s.snapshot().data; return JSON.stringify([d.money, d.floors, d.buildings, d.covers, d.wings, d.zoneAt, Object.values(s.rooms).map((x) => [x.id, x.use, x.number, x.works, x.tiles.length])]); };
+      const states = [now()];
+      const did = (f) => { f(); states.push(now()); };
+      did(() => T.use('vinyl', 20, 20, 33, 32));
+      did(() => T.use('wall', 20, 20, 33, 20)); did(() => T.use('wall', 20, 32, 33, 32));
+      did(() => T.use('wall', 20, 20, 20, 32)); did(() => T.use('wall', 33, 20, 33, 32));
+      did(() => T.use('wall', 26, 20, 26, 32)); did(() => T.use('door', 26, 25)); did(() => T.use('door', 30, 32));
+      did(() => T.use('room-classroom', 28, 25)); did(() => T.use('furnish', 28, 25));
+      did(() => T.use('room-library', 22, 22, 24, 30)); did(() => T.use('furnish', 22, 25));
+      did(() => T.use('carpet', 21, 21, 23, 23)); did(() => T.use('fence', 10, 10, 16, 10));
+      did(() => T.use('remove', 26, 20, 26, 32)); did(() => T.use('remove', 20, 20, 33, 32)); did(() => T.use('remove', 20, 20, 33, 32));
+      did(() => T.s.buildExample());
+      const wrong = [];
+      const last = states.length - 1;
+      for (let k = last - 1; k >= 0; k--) { s.undo(); if (now() !== states[k]) wrong.push('undo ' + k); }
+      const empty = !s.canUndo();
+      for (let k = 1; k <= last; k++) { s.redo(); if (now() !== states[k]) wrong.push('redo ' + k); }
+      return { wrong, empty, end: !s.canRedo(), last };
+    });
+    check(r.wrong.length === 0 && r.empty && r.end, JSON.stringify(r));
+  },
+  'planning: every kind of room from its own tab': async (page, check) => {
+    const r = await page.run(() => {
+      const s = T.s;
+      const out = [];
+      s.money.construction = 5000000;
+      T.use('wing', 20, 5, 33, 15);
+      T.use('door', 26, 15);
+      for (const use of Object.keys(ROOM_TYPES)) {
+        T.use('room-' + use, 25, 9);
+        if (!s.roomAt(25, 9).works) T.use('furnish', 25, 9);
+        const room = s.roomAt(25, 9);
+        const tab = BUILD_TABS.filter((g) => g.rooms && g.rooms.includes(use)).length;
+        const lacks = Object.keys(room.needs || ROOM_TYPES[use].needs).filter((k) => !roomItems(use).some((t) => t === k || (t === 'lunchtable' && ['bench', 'cafetable'].includes(k))));
+        if (!room.works || tab !== 1 || lacks.length) out.push(use + ' works ' + room.works + ' tabs ' + tab + ' lacks ' + lacks + ' missing ' + room.missing);
+        T.use('room-hall', 25, 9);
+        if (s.roomName(s.roomAt(25, 9)) !== 'Hallway') out.push('no hallway after ' + use);
+      }
+      return out;
+    });
+    check(r.length === 0, r.join('; '));
+  },
   'planning: floors, cafeteria tables and restrooms': async (page, check) => {
     const r = await page.run(() => {
       const s = T.s;
@@ -85,19 +130,47 @@ module.exports = {
     check(opened, 'opens');
   },
   'planning: with the mouse': async (page, check) => {
-    await page.run(() => T.look(39, 30, 1));
+    await page.run(() => { T.look(42, 31, 1); T.s.hintsSeen = HINTS.map((h) => h.key); });   // (no hint over the map)
     await page.wait(100);
     await page.key('b', 'KeyB', 66);
-    const at = await page.run(() => T.clickables('bottom').find((b) => b.label === 'New building'));
-    await page.click(at.x, at.y);
-    check(await page.run('T.s.tool') === 'wing', 'the New building tool is picked');
-    await page.drag(250, 150, 450, 330);
-    await page.wait(200);
-    check(await page.run('Object.values(T.s.rooms).length') === 1, 'a wing was drawn');
-    await page.click(500, 150, 'right');
+    const press = async (label) => {
+      const at = await page.run((l) => T.clickables('bottom').find((b) => b.label.toLowerCase() === l), label.toLowerCase());
+      if (!at) throw new Error('No button ' + label);
+      await page.click(at.x, at.y);
+      await page.wait(120);
+    };
+    // Floor, walls around it, a door, and a use.
+    const tile = async (x, y) => page.run((x, y) => { const c = T.s.cameras.main; return [(x * 32 + 16 - c.worldView.x) * T.s.viewZoom(), (y * 32 + 16 - c.worldView.y) * T.s.viewZoom()]; }, x, y);
+    const drag = async (x0, y0, x1, y1) => { await page.drag(...await tile(x0, y0), ...await tile(x1, y1)); await page.wait(200); };
+    const click = async (x, y) => { await page.click(...await tile(x, y)); await page.wait(200); };
+    await press('Floors');
+    await press('Vinyl floor');
+    await drag(34, 24, 43, 31);
+    check(await page.run('T.s.floors.filter((f) => f).length') === 80, 'a floor was drawn: ' + await page.run('T.s.floors.filter((f) => f).length'));
+    await press('Construction');
+    await press('Wall');
+    await drag(34, 24, 43, 24); await drag(34, 31, 43, 31); await drag(34, 24, 34, 31); await drag(43, 24, 43, 31);
+    await press('Door');
+    await click(40, 31);   // (clear of the hint on the left)
+    const closed = await page.run('Object.values(T.s.rooms).map((r) => T.s.roomName(r) + r.tiles.length).join()');
+    check(closed === 'Hallway48', 'closed in: a hallway: ' + closed + await page.run(() => T.s.boxTiles(33, 23, 44, 32).map((i, n) => (n % 12 ? '' : ' / ') + ((T.s.buildings[i] || '.')[0])).join('')));
+    const money = await page.run('T.s.money.construction');
+    await press('Teaching');
+    await press('Classroom');
+    await page.picture('build-tabs');
+    await press('Make it: Classroom');
+    await click(40, 28);
+    await press('Auto Furnish');
+    await click(40, 28);
+    check(await page.run('Object.values(T.s.rooms).map((r) => r.use + r.works).join()') === 'classroomtrue', 'a classroom that works');
+    await press('Undo'); await press('Undo');
+    check(await page.run('Object.values(T.s.rooms).map((r) => r.use).join()') === '' && await page.run('T.s.money.construction') === money, 'undone');
+    await page.key('y', 'KeyY', 89, 2);
+    check(await page.run('Object.values(T.s.rooms).map((r) => r.use).join()') === 'classroom', 'Ctrl+Y does it again');
+    check(await page.run('T.s.tool') === 'furnish', 'the tool is still picked');
+    await page.click(400, 100, 'right');
     check(await page.run('T.s.tool') === null, 'right-click puts the tool away');
-    await page.click(350, 240);
-    await page.wait(150);
+    await click(40, 28);
     check(await page.run('T.ui.panels.side && T.ui.panels.side.name') === 'room', 'a click opens the room');
     await page.picture('room-panel');
     await page.key('Escape', 'Escape', 27);   // (the build panel, the room panel, then the menu)

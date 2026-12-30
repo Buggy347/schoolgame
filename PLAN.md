@@ -18,11 +18,15 @@ The short version is DESIGN.md. This file has the decisions, how every system wo
 ## More decisions
 
 - **One floor only.** Stairs and upper floors would complicate every system.
-- **Five long periods a day: four classes and a lunch.** Walking takes a lot of game time, so 7-8 short periods would be mostly hallway. Lunch is in period 2, 3 or 4, so not everybody eats at once.
-- **You build in sections.** With "New Building" you drag out a shell (slab, roof, outside walls), then divide the inside with cheap walls. Shells are expensive and insides are cheap, which is what makes renovation cheaper. Each shell is a section ("Section A") that wears out on its own.
+- **Eight periods a day: seven classes and a lunch.** The user's choice (it was five long ones before). A day takes about 5 minutes at normal speed, and everyone walks faster, so there's still time to get to class. Lunch is in period 4, 5 or 6, so not everybody eats at once.
+- **One master schedule for the whole year.** No semesters. The player sets it up, then presses Assign Students.
+- **Floor first, then walls.** Dragging a floor on the grass makes a shell (slab, roof, outside walls), then you divide the inside with cheap walls. There's no "New Building" button. Shells are expensive and insides are cheap, which is what makes renovation cheaper. Each shell is a section ("Section A") that wears out on its own.
+- **Every closed-in space without a use is a hallway,** whatever its shape. Every kind of room has its own tab, with a zoning tool and Auto Furnish.
+- **Fences outside, temporary walls inside.** Both close off construction. A fence can also be put up by hand, before there is a plan.
 - **Wings are something else, and optional.** In the Wings tab you paint rooms for a grade or a subject. It's free, and only a wish for the schedule.
 - **Leftover money:** running money goes back to the town at year's end; construction money carries over, but voters notice a big unspent pile.
 - **No old building on the lot.** There was one for sale (with asbestos); it was taken out. Surprises now hide only in the player's own old, badly kept walls.
+- **Like a real school,** the user's choices: failing the year (an average under 60) means repeating the grade; substitutes come by themselves, with a switch in the Budget; detention is after school in a classroom; families come and go at any time, but always with a warning; new staff start the next morning; the staff needs a restroom of their own; a library without a librarian gives half; the kitchen is a separate room.
 - **Backgrounds are treated with respect.** They are circumstances, never linked to a student's looks, and each can be helped.
 
 ---
@@ -49,25 +53,34 @@ The short version is DESIGN.md. This file has the decisions, how every system wo
 
 | Time | |
 |---|---|
-| 7:10 | Students start to arrive |
-| 7:50-9:00 | Period 1 |
-| 9:20-10:30, 10:50-12:00, 12:20-1:30 | Periods 2, 3 and 4: every class has lunch in one of them |
-| 1:50-3:00 | Period 5 |
+| before 7:45 | Students arrive |
+| 7:45-2:59 | Eight periods of 42 minutes, with 14 minutes in between |
+| Periods 4, 5 and 6 | Every student has lunch in one of them |
 | 3:00-5:00 | Going home, cleaning, noisy construction |
 
-- 20 minutes between classes is 8 seconds at normal speed, about 32 tiles of walking. So **layout matters**: a room too far away makes students late.
-- Each student takes 8 courses a year, 4 per semester: English, Math, Science, Social Studies, PE, Art and two electives. Half the grades take one set first and the other half the other set, so teachers stay busy all year.
+- 14 minutes between classes is 7 seconds at normal speed, about 34 tiles of walking. So **layout matters**: a room too far away makes students late.
+- **A class** is a grade and a subject (Freshman English, Junior Art): 44 courses. Each student takes 7: English, Math, Science, Social Studies, PE and two electives.
+- **The master schedule** has a row for each teacher and a column for each period. The player fills it by hand, or with Suggest a Master Schedule. A teacher has about 5 classes, 6 at the most.
+- **Assign Students** gives everyone 7 classes and a lunch, and says what's missing. On a student's page you can pick another class for one period; those choices stay when you assign again.
+- In summer the master schedule stays. If the player forgets to assign, the game does it when the year begins.
 - A lunch table is one piece with benches: 12 seats, 6 on each side. Students eat in turns, so a table feeds more than 12 in a period.
 - Teachers walk around their room during class. Everyone turns the way they walk.
+
+**Who isn't in class** (`js/absences.js`): a student who's sick or suspended waits at the nurse's (or in the main office, or yours) until a parent walks in, 20 to 45 minutes later. With a nurse, half of the sick feel better after a rest and go back to class. **Detention** is on the same day until 4:00 (or the next day, if it's too late), in a classroom with a teacher.
+
+**Trash** (`js/trash.js`): students drop real pieces, most of all at lunch, and shoes leave dirt. A trash can within 7 tiles in the same room catches about 85%, until it's full (18 pieces). Custodians walk to every piece and can, and stay out of rooms with a class. What's left in the evening is there the next morning, full cans too. In summer custodians go on cleaning; without one, the trash waits for the first day of school. A room's dirt is simply what lies on its floor.
 
 ## A3. The principal
 
 - You right-click to move. Problems show a big bubble on the map and a line in a list. **Clicking either one sends the principal there.** Hovering over the bubble says what it is and how much time is left; a ring fills while it's being handled.
-- **Where the principal stands, there's much less trouble:** the chance of misbehaviour in that room drops by 80%.
+- **Trouble starts where no adult can see** (`js/supervision.js`). Every tile has a chance: higher in a crowd and in restrooms, lower around adults, as far as the walls. The principal and a guard calm the most, teachers by their classroom management, cooks and custodians a little. The Trouble overlay shows it, and it really decides which issues start.
+- **Issues sit on real students.** In a fight, an argument, when sick or with a jammed locker they stay in place. In the others they go on with their day and the bubble goes with them; they wait when the principal comes close. Parents and reporters walk in, and wait in an office.
+- **Right-click a student** for a small menu: Greet (once a day each, a little better mood) or Address Issue. Right-click anywhere else moves the principal.
 - Each problem has a **patience timer**. Too slow, and it gets worse (an argument becomes a fight).
 - **Small:** stand there a few seconds. **Big:** the game pauses and offers 2-3 choices, showing what each is likely to do.
 - **Autorespond (a button and a key):** the principal goes to the most urgent problem alone and picks the safe choice. It gives average results, so playing yourself is better but never required. Your own right-click always goes first.
-- Staff take work off you: a custodian handles spills, a nurse handles illness, a counselor helps upset students.
+- Staff take work off you: a custodian handles spills, a nurse handles illness, a counselor and a guard handle arguments and students who skip class.
+- **An assistant principal** takes issues that were left alone for a quarter of their time, while you're not on the way.
 
 | Problem | Where | Example choices |
 |---|---|---|
@@ -92,13 +105,15 @@ Each student is a saved individual:
 - **Talent per subject**, which stays the same, and a **current grade per course**, which moves.
 - **Mood**, attendance, behaviour record, and notes from problems you handled.
 
-**How grades move.** Every class pulls the grade a little (15% of the way) toward a target:
+**How grades move.** Every class pulls the grade a little (10% of the way) toward a target:
 
 `70 + talent (±15) + teacher (±8) + room (±6) + mood (±6) - crowding - noise - lateness`
 
 A missed class pulls it down. PlusSchool lists these reasons, so a poor grade can always be explained. State test scores come from the core-course grades, with a little luck.
 
-**Each year** seniors graduate, everyone else moves up, and new freshmen arrive. Their number depends on the town and on your name. A public school can't turn students away, so growth forces you to build or renovate.
+**Each year** seniors graduate, everyone else moves up, and new freshmen arrive. A yearly average under 60 means repeating the grade, seniors too; report cards say how many it would be. Their number depends on the town and on your name. A public school can't turn students away, so growth forces you to build or renovate.
+
+**Families move** (`js/moving.js`), all year but the last 3 days: about 1 in 20 students leaves in a year, and about as many come. Leaving is announced 2 days ahead, a new student the day before. The family of a very unhappy student first says it's *thinking* about it: get their mood up within 3 days, and they stay.
 
 ## A5. PlusSchool
 
@@ -110,14 +125,16 @@ A window that looks like school office software. It shows only what's truly happ
 | Students | Searchable, sortable table with filters (failing, often late, by grade level) |
 | A student | Profile, grades with reasons, schedule, attendance, behaviour, **Find on map** |
 | Staff | Subjects, skill, mood, salary; **vacant jobs** at the top, each with its applicants |
-| Schedule | Who, what and where for each period, and editing it |
+| Schedule | The master schedule, and Assign Students |
 | Test scores | By subject and year, against the town's goal |
 
 ## A6. Staff
 
-- Teachers have a main and a second subject, a skill, a personality, a mood and a salary.
-- Others: custodian, cook, nurse, counselor, maintenance worker, and an assistant principal who handles problems too (for bigger schools).
-- Hiring happens mostly in summer, from a short list of applicants. For a vacant job there's always at least one who fits. Unhappy staff may leave at year's end.
+- Teachers have a main and a second subject, a skill, classroom management, a personality, a mood and a salary.
+- Others: custodian, cook, maintenance worker. With a room of their own: nurse, counselor, librarian, assistant principal, secretary (main office: visitors wait longer, being late costs less) and security guard (security office: walks the hallways).
+- Hiring happens mostly in summer, from a short list of applicants. For a vacant job there's always at least one who fits. Unhappy staff may leave at year's end. Someone new starts the next morning.
+- **Sick days:** about 1 in 40 each. A substitute comes for a teacher or a cook who's away ($1,000 a day; a switch in the Budget). They know less and keep less order. An empty job gets none.
+- **Breaks:** everyone eats once a day and uses the staff restroom, between classes or in a free period. The suggested schedule tries to keep a lunch period free for every teacher.
 
 ## A7. Approval
 
@@ -145,11 +162,11 @@ Two separate accounts:
 1. **Prepare.** Set sliders for salaries, supplies, repairs and construction projects. The game shows what next year needs at the least.
 2. **Poll.** You see a range, such as "48-56% yes", and the reasons behind it.
 3. **Vote on day 17.** Yes: you get the amount in summer. No: you get the **last approved amount**, which won't cover new students or raises.
-4. **After a no,** you choose what to cut.
+4. **After a no,** you choose what to cut. A debt makes staff and town angry, more so when it's big; voters do understand unpaid bills, and that last year's "no" left the school short.
 
 The formula (`VOTE` in `js/votes.js`):
 
-`yes % = 50.5 + (town approval - 50) / 2 - size of increase + need shown (0 to 10) ± 4 luck`
+`yes % = 50.5 + (town approval - 50) / 2 - size of increase + need shown (0 to 13) ± 4 luck`
 
 For the running vote, the first 3% of increase is free, then each 1% costs 0.8 points. For construction, each 1% of the total budget costs 0.3 points, so a wing is possible for a trusted principal.
 
@@ -194,12 +211,19 @@ A room is an area closed in by walls and doors. You choose its use, and the game
 |---|---|
 | Classroom | Student desks, teacher's desk, board |
 | Restrooms | Water, stalls, sinks. Boys' and girls', or single stalls for everyone (one for every 20 students) |
-| Cafeteria and kitchen | Lunch tables with benches, counter, water |
-| Custodian's office | Supply shelf, mop sink, desk. Without it, cleaning is much slower |
+| Cafeteria | Lunch tables with benches, counter |
+| Kitchen | Stove, fridge, counter, water. No kitchen, no lunch |
+| Staff restroom | Water, stall, sink. Or a single-stall one, for everybody |
+| Custodian's office | Supply shelf, mop sink, desk. Optional: without it, cleaning is much slower |
 | Mechanical room | Boiler, electric panel. Without it, faster wear and colder rooms |
-| Principal's office | Desk, chairs |
+| Principal's office | Desk, chair. Needed to open |
+| Main office, security office, assistant principal's office | Desk and more: each needs its own person |
+| Conference room | Tables, board. Talks with parents and upset staff go better there |
 | Staff room | Table, sofa |
-| Science lab, art room, gym, library, computer room, workshop, nurse | Their own furniture; each improves its subject or solves a problem |
+| Library | Shelves, tables. Without a librarian it gives half |
+| Science lab, art room, gym, computer room, workshop, nurse | Their own furniture; each improves its subject or solves a problem |
+
+**Fire exits:** every building needs two outside doors, at least 8 tiles apart. A portable or a very small building needs one. After opening day you only get a warning.
 
 ---
 
@@ -223,6 +247,8 @@ A room is an area closed in by walls and doors. You choose its use, and the game
 15. The schedule editor
 16. Hints, sounds, balance, tests for the whole interface
 17. After the first playthrough: full-screen and sharp, bottom tabs, dev tools, floors, Wings tab, new rooms and restrooms, 5 periods, clearer incidents, vacancies
+18. After the second playthrough: floor first, room tabs, undo and redo, fences, overlays, 8 periods with a master schedule, trash, the trouble map, issues on students, the student menu, visitors, more offices and jobs
+19. More like a real school: kitchen, staff restroom, fire exits, substitutes, breaks, detention, repeating a grade, families who move
 
 Which file owns what: `CODE-MAP.md`.
 
@@ -238,4 +264,3 @@ Which file owns what: `CODE-MAP.md`.
 - **Saves** use keys that start with `schoolgame-` and carry a version number.
 - **Pure rules** (votes, grades, schedule, prices) are functions that don't need Phaser, so Node can test them thousands of times.
 - **Reuse the look:** `uiText`, `uiButton`, `uiWindow` and `uiModal` from `js/ui-kit.js` for every window.
-- `reference/` is never edited or loaded.

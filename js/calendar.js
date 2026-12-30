@@ -3,10 +3,9 @@
 //  year, at the end of the year and in summer. (Methods of the school scene.)
 
 // The methods to run each school morning and evening, in order. Each file
-// adds its own. (SUMMER_...: the same on summer days.)
-const MORNING = ['studentsMorning'];
+// adds its own.
+const MORNING = ['assignMorning', 'studentsMorning'];
 const EVENING = [];
-const SUMMER_EVENING = [];
 // At the end of a school year (before the seniors leave), at the start of the
 // summer (the new students are known), and at the start of a year.
 const YEAR_END = [];
@@ -49,9 +48,26 @@ Object.assign(SchoolScene.prototype, {
       this.enrolFirstStudents();
     }
     this.runAll(YEAR_START);
-    this.autoSchedule();
+    this.scheduleReady();
     this.startDay();
     this.addNews(this.schoolName + ' opens with ' + this.students.length + ' students.', 'good');
+  },
+
+  // The first day of a year: whatever the player didn't plan, the game does.
+  scheduleReady() {
+    if (this.assignOld || this.fullSchedules() < this.students.length || this.lessons.some((l) => !l.teacher || !this.roomFits(this.rooms[l.room], l.subject))) {
+      this.autoSchedule();
+      const problems = this.missingClasses().map(missingText);
+      if (problems.length > 0) {
+        this.addNews('The schedule has gaps: ' + problems.slice(0, 2).join(', ') + (problems.length > 2 ? '...' : '') + '.', 'bad');
+      }
+    }
+  },
+  // Every morning: classes that changed yesterday have their students back.
+  assignMorning() {
+    if (this.assignOld) {
+      this.assignStudentsNow();
+    }
   },
 
   runAll(methods) {
@@ -106,7 +122,6 @@ Object.assign(SchoolScene.prototype, {
         return;
       }
     } else if (this.phase === 'summer') {
-      this.runAll(SUMMER_EVENING);
       this.day++;
       if (this.day > YEAR.summer) {
         this.startYear();
@@ -128,31 +143,50 @@ Object.assign(SchoolScene.prototype, {
       transfers: Math.round(this.students.length * ENROLMENT.transfers * Math.random() * 1.5),
     };
   },
+  // Failing: the same grade again. Otherwise the next one (13: graduated).
+  gradeNextYear(s) {
+    const avg = this.averageOf(s);
+    return avg !== null && avg < GRADES.pass ? s.grade : s.grade + 1;
+  },
   // How many students there will be next year.
   studentsNextYear() {
-    const staying = this.students.filter((s) => s.grade < 12).length;
+    if (this.phase === 'summer') {
+      return this.students.length;   // (they're all here already)
+    }
+    const staying = this.students.filter((s) => this.gradeNextYear(s) <= 12).length;
     return staying + (this.forecast ? this.forecast.freshmen + this.forecast.transfers : Math.round(this.townKids));
   },
 
-  // The last day is over: seniors graduate, everyone moves up, summer begins.
+  // The last day is over: seniors graduate, everyone who passed moves up,
+  // summer begins.
   endYear() {
     this.runAll(YEAR_END);
     if (this.phase === 'over') {
       return;
     }
+    this.yearResults = { up: 0, repeats: 0, graduated: 0 };
     for (const s of this.students.slice()) {
       const avg = this.averageOf(s);
+      const next = this.gradeNextYear(s);
       s.past.push({
         year: this.year, grade: s.grade, average: avg,
         courses: Object.fromEntries(Object.entries(s.courses).map(([k, c]) => [k, Math.round(c.grade)])),
-        days: s.days, trouble: s.trouble,
+        days: s.days, trouble: s.trouble, repeats: next === s.grade,
       });
-      if (s.grade === 12) {
-        this.graduates += avg !== null && avg >= GRADES.pass ? 1 : 0;
+      if (next > 12) {
+        this.graduates++;
+        this.yearResults.graduated++;
         this.removeStudent(s);
         continue;
       }
-      s.grade++;
+      if (next === s.grade) {
+        this.yearResults.repeats++;
+        this.addRecord(s, 'Repeats the ' + GRADE_NAMES[s.grade].one.toLowerCase() + ' year');
+        this.remember(s, 'Has to repeat the year', -6, 8);
+      } else {
+        this.yearResults.up++;
+      }
+      s.grade = next;
       s.courses = {};
       s.days = { present: 0, late: 0, absent: 0 };
       s.trouble = 0;
@@ -170,8 +204,9 @@ Object.assign(SchoolScene.prototype, {
     this.day = 1;
     this.minute = TIME.dayStart;
     this.taken = {};
-    this.groups.forEach((g) => { if (!g.keepElectives) g.electives = []; });
-    this.autoSchedule();
+    // The master schedule stays. Everyone needs new classes.
+    this.students.forEach((s) => { s.schedule = null; s.picks = null; });
+    this.masterChanged();
     this.runAll(SUMMER_START);
     this.startDay();
   },
@@ -180,6 +215,7 @@ Object.assign(SchoolScene.prototype, {
     this.leaveSeat(s);
     this.dropPicture(s);
     this.students = this.students.filter((o) => o !== s);
+    this.scheduleChanged();
   },
 
   // Summer is over.
@@ -189,7 +225,7 @@ Object.assign(SchoolScene.prototype, {
     this.day = 1;
     this.forecast = null;
     this.runAll(YEAR_START);
-    this.autoSchedule();   // (with the rooms and teachers there are now)
+    this.scheduleReady();
     this.startDay();
     this.addNews('Year ' + this.year + ' begins with ' + this.students.length + ' students.', 'good');
   },
@@ -204,7 +240,7 @@ Object.assign(SchoolScene.prototype, {
 });
 
 NEW_GAME_STEPS.push('startCalendar');
-SAVED.push('townKids', 'forecast', 'history', 'mealsToday', 'attendance');
+SAVED.push('townKids', 'forecast', 'history', 'mealsToday', 'attendance', 'yearResults');
 [6, 11, 16].forEach((day) => YEAR_DAYS.push({ day: day, text: 'New applicants', run: (school) => school.newApplicants(8) }));
 YEAR_DAYS.push({ day: 6, text: 'Next year\'s new students are known; budget requests can be prepared', run: (school) => {
   school.makeForecast();

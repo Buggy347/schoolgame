@@ -69,8 +69,8 @@ Object.assign(UIScene.prototype, {
     this.bottomTabs = [];
     for (const def of BOTTOM_BUTTONS.slice().sort((a, b) => (a.order || 9) - (b.order || 9))) {
       // (No keys while typing in a box, or in the menu.)
-      this.input.keyboard.addKey(def.key, false).on('down', () => {
-        if (!this.menuOpen && !this.typing && (!def.show || def.show(this))) {
+      this.input.keyboard.addKey(def.key, false).on('down', (key, event) => {
+        if (!(event && (event.ctrlKey || event.metaKey)) && !this.menuOpen && !this.typing && (!def.show || def.show(this))) {
           def.action(this);
         }
       });

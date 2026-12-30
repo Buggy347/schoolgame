@@ -1,6 +1,6 @@
 // pathfinding.js - part of the school game (index.html lists every file).
-//  Finding a way around walls and furniture. Copied from Historia and made
-//  simpler. (Methods of the school scene.)
+//  Finding a way around walls and furniture. (Methods of the school
+//  scene.)
 //
 //  WHO is walking matters ("who" below):
 //    'school'     students and staff: not into places closed for construction
@@ -195,7 +195,7 @@ Object.assign(SchoolScene.prototype, {
   stepExtra(i, who) {
     if (who === 'crew') {
       const building = this.buildings[i];
-      return building && !BUILDINGS[building].walk && building !== 'tempwall' ? 150 : 0;
+      return building && !BUILDINGS[building].walk && building !== 'tempwall' && building !== 'fence' ? 150 : 0;
     }
     return this.useAt[i] ? 15 : 0;
   },

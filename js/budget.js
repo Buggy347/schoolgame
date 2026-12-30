@@ -3,7 +3,7 @@
 //  yearly request to the town. The vote itself: votes.js. (Methods of the
 //  school scene.)
 
-const FIRST_BUDGET = { running: 440000, construction: 100000 };   // approved together with the new school
+const FIRST_BUDGET = { running: 455000, construction: 100000 };   // approved together with the new school
 const UNSPENT = { free: 350000, perPoint: 40000 };   // construction money the town doesn't mind; then each point of anger
 const TAXES = { construction: 200000, perStudent: 12500 };   // what the town finds normal
 const COSTS = {
@@ -26,13 +26,12 @@ Object.assign(SchoolScene.prototype, {
 
   startBudget() {
     this.approved = Object.assign({}, FIRST_BUDGET);   // the amounts last approved by the town
-    this.policy = { salary: 0, supplies: 'basic', autoRepair: true };
+    this.policy = { salary: 0, supplies: 'basic', autoRepair: true, subs: true };
     this.request = { running: null, construction: null };   // null: not touched, see requestNow
     this.votesDone = 0;       // the year of the last vote
     this.lastAsked = 0;
     this.extraJobs = [];      // jobs the player wants to add next year (keys of ROLES)
     this.voteResults = [];    // the newest first: { year, kind, asked, got, yes, passed }
-    this.spentThisYear = {};
   },
 
   // Opening day: the first year's money.
@@ -80,21 +79,21 @@ Object.assign(SchoolScene.prototype, {
     this.toldBroke = this.money.running < 0;
   },
 
-  // How many classes there are: now, or next year. (Every grade is split on
-  // its own: 25 freshmen are two classes.)
+  // In how many parts all grades are split: now, or next year. (25 freshmen:
+  // two parts, each with its own seven classes. See scheduleTeams.)
   classesNeeded(next) {
-    const sizes = [9, 10, 11, 12].map((grade) => this.students.filter((s) => s.grade === grade).length);
-    if (next) {
+    const later = next && this.phase !== 'summer';   // (in summer they've moved up already)
+    const sizes = GRADE_LEVELS.map((grade) => this.students.filter((s) => (later ? this.gradeNextYear(s) : s.grade) === grade).length);
+    if (later) {
       const coming = this.forecast || { freshmen: Math.round(this.townKids), transfers: 0 };
-      sizes.pop();
-      sizes.unshift(coming.freshmen);
+      sizes[0] += coming.freshmen;
       sizes.forEach((n, i) => { sizes[i] += coming.transfers / 4; });
     }
     return sizes.reduce((sum, n) => sum + Math.ceil(Math.round(n) / this.classSize), 0);
   },
   // How many teachers next year needs.
   teachersNeeded() {
-    return Math.ceil(this.classesNeeded(true) * 4 / SCHEDULE_RULES.goodLoad);
+    return Math.ceil(this.classesNeeded(true) * CLASSES_EACH / SCHEDULE_RULES.goodLoad);
   },
 
   // What next year will cost at the least: [{ text, amount }].
@@ -126,10 +125,11 @@ Object.assign(SchoolScene.prototype, {
     return costs;
   },
 
-  // Money for what nobody can plan: breakdowns, plumbers, days off.
+  // Money for what nobody can plan: breakdowns, plumbers, substitutes.
   yearlyReserve() {
     const r = COSTS.reserve;
-    return Math.round(this.ownWings().reduce((sum, w) => sum + this.wingTiles(w.id).length * (Math.min(...Object.values(w.systems)) < 60 ? r.wornTile : r.tile), r.base) / 1000) * 1000;
+    const subs = this.policy.subs === false ? 0 : this.staff.filter((p) => SUBS.roles.includes(p.role)).length * STAFF_SICK * YEAR.days * SUBS.pay;
+    return Math.round((subs + this.ownWings().reduce((sum, w) => sum + this.wingTiles(w.id).length * (Math.min(...Object.values(w.systems)) < 60 ? r.wornTile : r.tile), r.base)) / 1000) * 1000;
   },
   // What's left (or lacking) when this school year is over.
   runningAtYearEnd() {
@@ -161,7 +161,14 @@ Object.assign(SchoolScene.prototype, {
     const growth = (next / Math.max(1, this.students.length) - 1) * 100;
     if (kind === 'running') {
       if (growth > 0) {
-        needs.push({ text: 'More students next year (' + next + ')', amount: growth * 0.55 });
+        needs.push({ text: 'More students next year (' + next + ')', amount: growth * VOTE.growth });
+      }
+      if (this.money.running < 0) {
+        needs.push({ text: 'Bills the school can\'t pay', amount: this.brokeAmount('vote'), onTop: true });
+      }
+      const before = this.voteResults.find((v) => v.kind === 'running' && v.year === this.year - 1);
+      if (before && !before.passed) {
+        needs.push({ text: 'Last year\'s "no" left the school short', amount: VOTE.again, onTop: true });
       }
     } else {
       const lacking = this.classroomsLacking(true);

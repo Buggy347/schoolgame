@@ -60,14 +60,9 @@ function shortMessage(text) {
 }
 
 // Make a Phaser text show whatever it's given in title case, now and at
-// every setText. label.setPlain(text) shows a text exactly as it is, and
-// label.rawText is what setText was last given (label.text is what shows).
+// every setText. label.rawText is what setText was last given (label.text is what shows).
 function titled(label) {
   const setText = label.setText;
-  label.setPlain = (text) => {
-    label.rawText = null;
-    return setText.call(label, text);
-  };
   label.setText = (text) => {
     // (Many texts are set every frame: only work when it changes.)
     if (text !== label.rawText) {

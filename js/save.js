@@ -1,9 +1,9 @@
 // save.js - part of the school game (index.html lists every file).
 //  Saving and loading. A save is plain text: every field named in SAVED (each
 //  file adds its own names), as JSON. People's pictures and everything that
-//  can be worked out again stay out. The idea of the slots comes from Historia.
+//  can be worked out again stay out.
 
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 4;
 
 // Old save version -> a function that brings a save to the next version.
 // When what's saved changes: raise SAVE_VERSION, and add a step here.
@@ -56,6 +56,33 @@ const SAVE_UPGRADES = {
     data.problems = [];
     data.questions = (data.questions || []).filter((q) => !['problem', 'oldBuilding', 'surprise'].includes(q.kind));
     data.lessons = [];
+  },
+  // 3: eight periods and a master schedule, trash that lies on the floor,
+  // issues that go with students, classroom management.
+  2(data) {
+    data.lessons = [];
+    data.problems = [];
+    data.questions = (data.questions || []).filter((q) => q.kind !== 'problem');
+    delete data.groups;
+    for (const s of data.students) {
+      delete s.group;
+      s.schedule = null;
+      s.picks = null;
+    }
+    for (const t of (data.staff || []).concat(data.applicants || []).filter((p) => p.role === 'teacher')) {
+      t.management = Math.round(clamp(bell(t.skill, 12), 15, 97));
+    }
+    // What closes off the grass is a fence now.
+    data.buildings = data.buildings.map((b, i) => (b === 'tempwall' && !data.floors[i] ? 'fence' : b));
+    // (A room's dirt becomes trash in finishUpgrade: this is how much.)
+    data.oldDirt = Object.values(data.rooms).map((r) => [r.id, r.dirt || 0]);
+  },
+  // 4: a kitchen, substitutes, families who move. An open school has until the
+  // next year (or the one after, if it's summer) to build a kitchen.
+  3(data) {
+    data.kitchenFrom = data.phase === 'planning' ? 1 : data.year + (data.phase === 'summer' ? 2 : 1);
+    data.subs = [];
+    data.moves = [];
   },
 };
 
@@ -120,7 +147,7 @@ Object.assign(SchoolScene.prototype, {
     // Of the rooms, only what can't be worked out from the map.
     data.rooms = {};
     for (const [id, r] of Object.entries(this.rooms)) {
-      data.rooms[id] = { id: r.id, use: r.use, number: r.number, numberedFor: r.numberedFor, dirt: r.dirt };
+      data.rooms[id] = { id: r.id, use: r.use, number: r.number, numberedFor: r.numberedFor };
     }
     return {
       version: SAVE_VERSION,
@@ -150,6 +177,7 @@ Object.assign(SchoolScene.prototype, {
     this.speed = 0;            // loaded: paused, so the player can look around
     this.mapVersion = 1;
     this.distanceMaps = new Map();
+    this.exitList = null;
     this.findRooms();
     // People again: hide the pictures from saves, and who sits where.
     this.taken = {};
@@ -160,21 +188,28 @@ Object.assign(SchoolScene.prototype, {
       }
     }
     this.roomsCheckedAt = this.mapVersion;
-    if (save.version < 2) {
-      this.finishUpgrade();
+    if (save.version < 3) {
+      this.finishUpgrade(save.version, data);
+    }
+    if (save.version < 4 && this.phase !== 'planning' && this.phase !== 'over') {
+      this.addNews('New: lunch needs a kitchen from year ' + this.kitchenFrom + ' on, and the staff wants a restroom of their own. Both are under Construction, Shared.', 'bad');
     }
   },
 
-  // The rest of the step to version 2: new cafeteria tables, a new schedule,
-  // and the morning starts again.
-  finishUpgrade() {
-    for (const room of Object.values(this.rooms).filter((r) => r.use === 'cafeteria')) {
+  // The rest of the steps from an old version: new cafeteria tables, a new
+  // schedule, trash, and the morning starts again.
+  finishUpgrade(version, data) {
+    for (const room of Object.values(this.rooms).filter((r) => version < 2 && r.use === 'cafeteria')) {
       for (const [i, change] of this.furnishChanges(room, 'cafeteria')) {
         this.buildings[i] = change.building;
       }
     }
     this.findRooms();
     this.autoSchedule();
+    for (const [id, dirt] of data.oldDirt || []) {
+      this.addDirt(this.rooms[id], this.rooms[id] ? dirt * Math.sqrt(this.rooms[id].tiles.length / 40) : 0);
+    }
+    this.principal.going = null;
     for (const p of this.staff.concat(this.students)) {
       p.path = [];
       p.busy = null;
@@ -184,12 +219,16 @@ Object.assign(SchoolScene.prototype, {
       this.minute = TIME.dayStart;
       this.studentsMorning();
     }
-    const lacks = ['custodian', 'mechanical'].filter((use) => this.roomsFor(use).length === 0).map((use) => ROOM_TYPES[use].label.toLowerCase());
+    const lacks = ['office', 'custodian', 'mechanical'].filter((use) => this.roomsFor(use).length === 0).map((use) => ROOM_TYPES[use].label.toLowerCase());
     if (this.phase !== 'planning' && lacks.length > 0) {
-      this.addNews('New: a school needs a ' + lacks.join(' and a ') + '. Until you build them, ' + (lacks.length > 1 ? 'cleaning is slower, rooms are colder and the building wears out faster.' : 'some things work less well.'), 'bad');
+      this.addNews('New: your school could use a ' + lacks.join(', and a ') + '. Without them, some things work less well.', 'bad');
     }
     if (this.phase !== 'planning' && this.roomsFor('single').length > 0 && this.roomsFor('boys').length === 0) {
       this.addNews('Your restroom is a single-stall one now. A boys\' and a girls\' restroom keep the lines short.', 'bad');
+    }
+    if (this.phase !== 'planning') {
+      const vacant = this.hiringNeeds().filter((n) => n.role === 'teacher').length;
+      this.addNews('New: the day has eight periods now, and every student has a schedule of their own (PlusSchool, Schedule).' + (vacant > 0 ? ' It takes more teachers: see the vacant jobs.' : ''), vacant > 0 ? 'bad' : 'plain');
     }
   },
 

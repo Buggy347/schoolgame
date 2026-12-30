@@ -2,8 +2,6 @@
 //  The UI kit: one theme (fonts, text sizes, colours, paddings) and small
 //  makers every screen uses (texts, buttons, windows), so the look is changed
 //  in one place. Loaded after settings.js and title-case.js.
-//  (Historia's kit has more: tabs, icons, a text box, scrolling lists. Copy
-//  them from reference/js/ui-kit.js when they're needed.)
 
 const THEME = {
   // Fonts by role: body (panels, buttons) and title. The fonts themselves are
@@ -13,7 +11,7 @@ const THEME = {
     title: 'Alegreya, Georgia, serif',
   },
   // Text sizes, in view pixels (few on purpose: a new text picks one of these).
-  size: { small: 12, body: 14, heading: 16, title: 24 },
+  size: { small: 13, body: 15, heading: 17, title: 26 },
   lineSpacing: 3,   // extra room between the lines of a text, in pixels
   // Colours: '#...' for text, numbers (0x...) for shapes.
   color: {
@@ -32,7 +30,7 @@ const THEME = {
   },
   // Button sizes (see uiButton): text kind, padding, bold.
   button: {
-    small:  { size: 'small', pad: { x: 6, y: 2 }, bold: false },
+    small:  { size: 'small', pad: { x: 6, y: 1 }, bold: false },
     normal: { size: 'body', pad: { x: 10, y: 4 }, bold: true },
     big:    { size: 'body', pad: { x: 10, y: 6 }, bold: true },
     large:  { size: 'heading', pad: { x: 14, y: 7 }, bold: true },   // menu buttons

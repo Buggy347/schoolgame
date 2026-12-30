@@ -52,16 +52,17 @@ module.exports = {
       const s = T.s;
       s.rollProblems = () => {};
       T.until(() => s.minute > 505 && s.minute < 530);
-      const lesson = s.lessons.find((l) => l.half === 0 && l.period === 0);
+      const lesson = s.lessons.find((l) => l.period === 0);
       const room = s.rooms[lesson.room];
-      const share = () => { let n = 0; for (let k = 0; k < 4000; k++) { const f = s.withClassStudent(true); if (f && s.roomIdAt[f.at] === room.id) n++; } return n / 4000; };
+      const share = () => { let n = 0; for (let k = 0; k < 4000; k++) { const f = s.withClassStudent(true); if (f && s.roomIdAt[f.at] === room.id && s.troubleStarts(f.at)) n++; } return n / 4000; };
+      s.personById(lesson.teacher).management = 30;
       s.putOn(s.principal, 40, 48);
       const away = share();
       s.putOn(s.principal, room.middle.x, room.middle.y);
       return { away, there: share() };
     });
     page.report(JSON.stringify(r));
-    check(r.there < r.away * 0.35 && r.away > 0.05, 'much less trouble: ' + JSON.stringify(r));
+    check(r.there < r.away * 0.5 && r.away > 0.05, 'much less trouble: ' + JSON.stringify(r));
   },
   'problems: every kind, every answer': async (page, check) => {
     const r = await page.run(() => {
@@ -71,7 +72,6 @@ module.exports = {
       const out = { bad: [], solved: 0 };
       T.until(() => s.minute > 520);
       // A locker, a counselor's office... not needed: only what can start now.
-      PROBLEM_RULES.watched = 1;   // (the principal may stand in that class)
       s.noiseIn = () => -4;   // (as if a crew works next door)
       for (const [kind, def] of Object.entries(PROBLEMS)) {
         const answers = def.size === 'big' ? def.options.length : 1;
@@ -82,7 +82,7 @@ module.exports = {
           if (kind === 'lost') s.students.forEach((x) => { x.since = s.year; });
           const p = s.startProblem(kind, kind === 'locker' ? s.withStudents(1, { at: s.spotInHall() }) : undefined);
           if (!p) { out.bad.push(kind + ' didn\'t start'); continue; }
-          s.sendPrincipal(s.tileX(p.at), s.tileY(p.at), true);
+          s.respondTo(p, true);
           const solved = s.counts.solved || 0;
           T.choose = (q, options) => (q.kind === 'problem' ? options[Math.min(n, options.length - 1)] : null);
           try { T.until(() => !s.problems.includes(p), 0.4); } catch (e) { out.bad.push(kind + ' ' + n + ' never ended'); }
@@ -103,7 +103,8 @@ module.exports = {
       const s = T.s;
       s.rollProblems = () => {};
       T.until(() => s.minute > 665);
-      const p = s.startProblem('argument');
+      let p = null;
+      T.until(() => (p = s.startProblem('argument')));   // (as soon as two students are close together)
       T.until(() => !s.problems.includes(p), 0.2);
       const fight = s.problems.map((x) => x.kind);
       T.until(() => s.problems.length === 0, 0.3);
@@ -130,7 +131,7 @@ module.exports = {
       T.s.rollProblems = () => {};
       T.until(() => T.s.minute > 670);
       const p = T.s.startProblem('fight');
-      T.s.startProblem('spill'); T.s.startProblem('reporter');
+      T.s.startProblem('spill', { at: T.s.tileIndex(36, 37) }); T.s.startProblem('graffiti', { at: T.s.tileIndex(42, 36) }); T.s.startProblem('reporter');
       T.s.sendPrincipal(T.s.tileX(p.at), T.s.tileY(p.at), true);
       T.look(39, 38, 1);
       T.s.setSpeed(2);

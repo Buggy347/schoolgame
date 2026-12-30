@@ -53,6 +53,19 @@ const BUILDING_ART = {
       artBox(g, k % 2 ? 0x2e222f : 0xf79617, x + 1, y + 1 + k * 8, 30, 6);
     }
   },
+  // Wire between posts, with an orange stripe: outside, around a building site.
+  fence(g, x, y, near) {
+    const joins = (dx, dy) => near(dx, dy) === 'fence';
+    const upright = (joins(0, -1) || joins(0, 1)) && !(joins(-1, 0) || joins(1, 0));
+    const box = (color, a, b, w, h) => (upright ? artBox(g, color, x + b, y + a, h, w) : artBox(g, color, x + a, y + b, w, h));
+    box(0x9babb2, 0, 11, 32, 2);
+    box(0xf79617, 0, 14, 32, 5);
+    box(0xffffff, 6, 14, 6, 5);
+    box(0xffffff, 20, 14, 6, 5);
+    box(0x9babb2, 0, 20, 32, 2);
+    box(0x3e3546, 0, 9, 3, 15);
+    box(0x3e3546, 29, 9, 3, 15);
+  },
   desk(g, x, y) {
     artChair(g, x, y);
     artBox(g, 0x9e4539, x + 3, y + 3, 26, 13);
@@ -112,6 +125,21 @@ const BUILDING_ART = {
     artBox(g, 0x165a4c, x + left, y + 1, 32 - left - right, 30);
     artBox(g, 0x239063, x + left, y + 1, 32 - left - right, 27);
     artBox(g, 0x91db69, x + left, y + 14, 32 - left - right, 1);
+  },
+  stove(g, x, y) {
+    artBox(g, 0x625565, x + 1, y + 1, 30, 28);
+    artBox(g, 0xc7dcd0, x + 1, y + 1, 30, 23);
+    [[9, 7], [23, 7], [9, 18], [23, 18]].forEach(([a, b], n) => {
+      g.fillStyle(0x2e222f).fillCircle(x + a, y + b, 5);
+      g.fillStyle(n === 1 ? 0xe83b3b : 0x625565).fillCircle(x + a, y + b, 3);
+    });
+  },
+  fridge(g, x, y) {
+    artBox(g, 0x7f708a, x + 2, y + 1, 28, 29);
+    artBox(g, 0xffffff, x + 2, y + 1, 28, 25);
+    artBox(g, 0x9babb2, x + 15, y + 1, 2, 25);       // two doors
+    artBox(g, 0x625565, x + 11, y + 20, 2, 5);
+    artBox(g, 0x625565, x + 19, y + 20, 2, 5);
   },
   teacherdesk(g, x, y) {
     artBox(g, 0x45293f, x + 9, y + 18, 14, 12);
@@ -191,6 +219,12 @@ const BUILDING_ART = {
     g.fillStyle(0xf9c22b).fillTriangle(x + 18, y + 5, x + 11, y + 14, x + 16, y + 14);
     g.fillStyle(0xf9c22b).fillTriangle(x + 14, y + 21, x + 21, y + 12, x + 16, y + 12);
   },
+  // Three screens on a wall.
+  monitor(g, x, y) {
+    artBox(g, 0x2e222f, x + 1, y + 2, 30, 18);
+    [0x8fd3ff, 0x91db69, 0x4d9be6].forEach((c, k) => artBox(g, c, x + 3 + k * 9, y + 5, 8, 8));
+    artBox(g, 0x625565, x + 3, y + 15, 26, 3);
+  },
   bookshelf(g, x, y) {
     artBox(g, 0x6e2727, x + 1, y + 2, 30, 20);
     [0xe83b3b, 0x4d9be6, 0xf9c22b, 0x1ebc73, 0xa884f3, 0xf79617].forEach((c, k) => artBox(g, c, x + 3 + k * 4.4, y + 5, 3.6, 13));
@@ -207,8 +241,10 @@ const BUILDING_ART = {
     });
   },
   bin(g, x, y) {
-    g.fillStyle(0x3e3546).fillCircle(x + 16, y + 16, 9);
-    g.fillStyle(0x7f708a).fillCircle(x + 16, y + 16, 6);
+    g.fillStyle(0x2e222f, 0.35).fillRect(x + 6, y + 9, 23, 17);
+    artBox(g, 0x165a4c, x + 5, y + 7, 22, 17);
+    artBox(g, 0x239063, x + 5, y + 7, 22, 14);   // the rim, and a bit of the front below it
+    artBox(g, 0x2e222f, x + 8, y + 10, 16, 8);   // (what's in it: see trash.js)
   },
   plant(g, x, y) {
     g.fillStyle(0x9e4539).fillCircle(x + 16, y + 18, 8);

@@ -1,6 +1,6 @@
 // fonts.js - part of the school game (index.html lists every file).
 //  The game's own fonts, bundled so it works offline: the files are packed
-//  into data/font-files.js (FONT_FILES, copied from Historia) and
+//  into data/font-files.js (FONT_FILES) and
 //  added to the page here before the game starts (main.js), so every text
 //  is measured with the right font. Which font each kind of text uses is
 //  THEME.fonts (ui-kit.js). Loaded after data/font-files.js, before ui-kit.js.

@@ -8,11 +8,14 @@ module.exports = {
       const out = [];
       const r2 = {};
       while (out.length < 10 && s.phase !== 'over') {
-        const seniors = s.students.filter((x) => x.grade === 12).map((x) => x.id);
-        const juniors = s.students.filter((x) => x.grade === 11).map((x) => x.id);
+        const seniors = s.students.filter((x) => x.grade === 12);
+        const juniors = s.students.filter((x) => x.grade === 11);
         const r = T.year(() => {
-          r2.left = seniors.every((id) => !s.students.some((x) => x.id === id));
-          r2.up = juniors.every((id) => s.students.find((x) => x.id === id).grade === 12);
+          // (Who failed repeats the grade, and some juniors moved away.)
+          const repeats = (x) => x.record.some((r) => /^Repeats/.test(r.text) && r.day.startsWith('Y' + s.year + ' '));
+          r2.left = seniors.every((x) => repeats(x) || !s.students.includes(x));
+          r2.up = juniors.every((x) => repeats(x) || !s.students.includes(x) || x.grade === 12);
+          r2.repeat = s.students.filter(repeats).length;
           s.hireSuggested();
         });
         out.push(Object.assign(r, r2, { fresh: s.students.filter((x) => x.grade === 9).length, next: s.year }));

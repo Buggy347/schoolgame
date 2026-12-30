@@ -141,7 +141,7 @@ Object.assign(SchoolScene.prototype, {
 
   // Everyone who could be on the map.
   everyone() {
-    return [this.principal, ...(this.students || []), ...(this.staff || []), ...(this.crew || [])];
+    return [this.principal, ...(this.students || []), ...(this.staff || []), ...(this.subs || []), ...(this.visitors || []), ...(this.crew || [])];
   },
   peopleHere() {
     return this.everyone().filter((p) => p.here);
