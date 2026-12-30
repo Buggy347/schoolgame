@@ -9,6 +9,7 @@ const CONTROLS = [
   ['Left-click', 'Look at a room or a person'],
   ['Left-drag', 'Build with the picked tool'],
   ['Right-click / Esc', 'Put the tool away'],
+  ['R with a tool', 'Turn the furniture'],
   ['Space', 'Pause or carry on'],
   ['1 / 2 / 3 / 4', 'Game speed'],
   ['B Z P V M', 'The tabs at the bottom'],

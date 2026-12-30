@@ -232,7 +232,9 @@ Object.assign(SchoolScene.prototype, {
       const room = this.rooms[this.roomIdAt[job.i]];
       there[job.kind]--;
       if (room) {
-        room.dirt = Math.max(0, room.dirt - this.dirtOf(job.kind, room));
+        // (Counted again: a very dirty room stays at 100 until less than that is left.)
+        room.dirt = Math.min(100, room.tiles.reduce((sum, i) => sum + (this.litter[i]
+          ? Object.keys(LITTER).reduce((s, kind) => s + this.litter[i][kind] * this.dirtOf(kind, room), 0) : 0), 0));
       }
       if (this.piecesAt(job.i) === 0) {
         delete this.litter[job.i];

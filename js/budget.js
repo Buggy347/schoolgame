@@ -3,9 +3,11 @@
 //  yearly request to the town. The vote itself: votes.js. (Methods of the
 //  school scene.)
 
-const FIRST_BUDGET = { running: 455000, construction: 100000 };   // approved together with the new school
+// Approved together with the new school. running: the Operating Budget. It pays for the
+// staff of a first school, with a nurse and a secretary.
+const FIRST_BUDGET = { running: 555000, construction: 100000 };
 const UNSPENT = { free: 350000, perPoint: 40000 };   // construction money the town doesn't mind; then each point of anger
-const TAXES = { construction: 200000, perStudent: 12500 };   // what the town finds normal
+const TAXES = { construction: 200000, perStudent: 15000 };   // what the town finds normal
 const COSTS = {
   power: 26,             // heating, light and water for one floor tile, a year
   food: 280,             // lunch for one student, a year
@@ -31,15 +33,21 @@ Object.assign(SchoolScene.prototype, {
     this.votesDone = 0;       // the year of the last vote
     this.lastAsked = 0;
     this.extraJobs = [];      // jobs the player wants to add next year (keys of ROLES)
+    this.yearBudget = 0;      // the operating money this year began with
     this.voteResults = [];    // the newest first: { year, kind, asked, got, yes, passed }
   },
 
   // Opening day: the first year's money.
   firstBudget() {
     if (this.year === 1) {
-      this.money.running = this.approved.running;
+      this.money.running = this.yearBudget = this.approved.running;
       this.money.construction += this.approved.construction;
     }
+  },
+
+  // What has been spent from the Operating Budget this year.
+  spentThisYear() {
+    return Math.max(0, this.yearBudget - this.money.running);
   },
 
   suppliesEffect() {
@@ -74,7 +82,7 @@ Object.assign(SchoolScene.prototype, {
     this.spend('running', sumCauses(this.runningCosts()) / YEAR.days);
     if (this.money.running < 0 && !this.toldBroke) {
       this.toldBroke = true;
-      this.addNews('The running money is gone. Staff are paid late, and the town is angry.', 'bad');
+      this.addNews('The Operating Budget is used up. Staff are paid late. The town is angry.', 'bad');
     }
     this.toldBroke = this.money.running < 0;
   },
@@ -215,7 +223,7 @@ Object.assign(SchoolScene.prototype, {
       this.lastAsked += asked;
       this.voteResults.unshift({ year: this.year, kind: kind, asked: asked, got: this.voted[kind], last: last, yes: vote.yes, passed: vote.passed, causes: causes });
       if (!vote.passed) {
-        this.rememberTown('A lost vote on the ' + kind + ' budget', -3, 8);
+        this.rememberTown('A lost vote on the ' + (kind === 'running' ? 'operating' : 'construction') + ' budget', -3, 8);
       } else if (asked < last * 0.97) {
         this.rememberTown('Lower school taxes', 4, YEAR.days);
       } else if (asked > last * 1.15 && kind === 'running') {
@@ -232,13 +240,13 @@ Object.assign(SchoolScene.prototype, {
   newBudgetYear() {
     const left = this.money.running;
     if (left > 0) {
-      this.addNews(moneyText(left) + ' of running money went back to the town.', 'plain');
+      this.addNews(moneyText(left) + ' left in the Operating Budget went back to the town.', 'plain');
       this.rememberTown('Money given back', Math.min(3, left / 40000), 10);
     }
     this.extraJobs = [];
     this.approved = Object.assign({}, this.voted || this.approved);
     this.voted = null;
-    this.money.running = this.approved.running + Math.min(0, left);   // debts stay
+    this.money.running = this.yearBudget = this.approved.running + Math.min(0, left);   // debts stay
     this.money.construction += this.approved.construction;
     for (const p of this.staff) {
       p.salary = Math.round(p.salary * (1 + COSTS.raise) / 100) * 100;
@@ -272,7 +280,7 @@ QUESTIONS.vote = {
     ['running', 'construction'].forEach((kind, n) => {
       const r = school.voteResults.find((v) => v.kind === kind);
       const x = 16 + n * (half + 12);
-      page.text(x, y, kind === 'running' ? 'Running the school' : 'Construction', 'panelTitle');
+      page.text(x, y, kind === 'running' ? 'Operating Budget' : 'New Construction Budget', 'panelTitle');
       page.plain(x, y + 19, (r.passed ? 'Passed' : 'Lost') + ' with ' + r.yes + '% yes', 'body', { color: r.passed ? '#91db69' : '#fca790' });
       page.bar(x, y + 40, half, r.yes, r.passed ? 0x1ebc73 : 0xe83b3b);
       page.plain(x, y + 54, 'Asked ' + moneyText(r.asked) + '\nYou get ' + moneyText(r.got), 'small');
@@ -287,4 +295,4 @@ QUESTIONS.vote = {
   },
 };
 
-SAVED.push('extraJobs', 'approved', 'policy', 'request', 'votesDone', 'lastAsked', 'voteResults', 'voted', 'votedFor', 'requestFinal', 'toldBroke');
+SAVED.push('yearBudget', 'extraJobs', 'approved', 'policy', 'request', 'votesDone', 'lastAsked', 'voteResults', 'voted', 'votedFor', 'requestFinal', 'toldBroke');

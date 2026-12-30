@@ -10,7 +10,7 @@ You are the principal of a public high school, seen from above. Every school yea
 
 **You plan, they act.** Students and teachers follow the schedule on their own. The player changes the building, the staff, the schedule and the budget. When something goes wrong, the game must show why, so the player can fix the plan.
 
-**The exception is the principal.** The player walks the principal through the school to respond to problems. With **autorespond** on, the principal does it alone, with average results.
+**The exception is the principal.** The player walks the principal through the school to respond to problems; several can wait in line, and any can be ignored. With **autorespond** on, the principal does it alone, with average results.
 
 ## A game
 
@@ -20,17 +20,18 @@ You are the principal of a public high school, seen from above. Every school yea
 
 ## The main parts
 
-- **The day** has 8 periods: every student has 7 classes and a lunch in period 4, 5 or 6. The player sets one **master schedule** for the year, then presses Assign Students, and can change a single student's schedule.
-- **Building:** drag a floor, then walls, then zone each room from its own tab. Spaces without a use are hallways. Undo and redo.
-- **Rooms you need to open:** four classrooms, cafeteria, kitchen, the principal's office, mechanical room, restrooms (boys' and girls', or single stalls) and one for the staff. And two outside doors, well apart (fire exits). Other offices (assistant principal, main office, security, conference room...) are optional and help a bigger school.
+- **The day** has 8 periods: every student has 7 classes and a lunch in period 4, 5 or 6. The player sets one **master schedule** for the year (one button does all of it), and can change a single student's schedule.
+- **Building:** drag a floor, then walls, then zone each room from its own tab. Spaces without a use are hallways. Undo and redo. Furniture shows before you place it, stands with its back to a wall, and R turns it.
+- **Rooms you need to open:** four classrooms, cafeteria, kitchen, the principal's office, mechanical room, restrooms (boys' and girls', or single stalls) and one for the staff. And two outside doors, well apart (fire exits). Other offices (assistant principal, main office, security, conference room...) are optional and help a bigger school. A room can be small, but then it's **cramped**, and people like it less.
 - **Trash** is real: it lies where students drop it, trash cans fill up, and custodians must get to it.
 - **Trouble** starts where no adult can see. Issues sit on real students and go with them. Right-click a student to greet them or address their issue.
+- **Parents never roam the hallways.** From an optional **Secure Entrance** (two doors, one to the outside) they may walk alone into the offices joined to it. Anywhere else, a guard, someone from an office or the principal walks with them.
 - **Wings** are optional: paint a part of the school for a grade or a subject, and classes that fit prefer rooms there.
 - **Sick and suspended students** wait in an office until a parent takes them home. **Detention** is after school, in a classroom with a teacher.
 - **Families move,** all year: students come and go, and it's always announced first.
 - **Staff** eat, use the restroom, start the morning after you hire them, and get sick. Substitutes come by themselves (a switch in the Budget). Custodians clean in summer too.
 - **Students** are individuals: grades per course, personality traits, background, mood, records. All of it is in **PlusSchool**, the school's (simulated) office software.
-- **Money:** two accounts, running and construction. Each year you ask the town for an amount for each. If a vote fails, you get the amount last approved.
+- **Money:** two accounts, operating and new construction. Each year you ask the town for an amount for each. If a vote fails, you get the amount last approved.
 - **Construction** has depth. New space is expensive; **renovating is always much cheaper** (at most a quarter of the price of building new).
 - After opening day, visible crews build. During the school year, the work must be closed off: **fences outside, temporary walls inside**.
 - The sections of the building age, projects can go in phases, classes move to spare rooms or portables, and old, badly kept walls hide surprises.
@@ -41,7 +42,7 @@ You are the principal of a public high school, seen from above. Every school yea
 - Modern day, top-down 2D, on a grid of square tiles. One floor only.
 - JavaScript and Phaser 3, no build tools: double-click `index.html` to play, also without internet.
 - Desktop browser, mouse and keyboard. The game fills the window at any size, always sharp.
-- Bottom tabs: Construction (build, plans, condition), Wings, PlusSchool (students, staff, schedule), Approval, Budget. Overlays (top left): room names, trouble, trash, noise, condition, wings. Dev tools: the ` key.
+- Bottom tabs: Construction (build, plans, condition), Wings, PlusSchool (students, staff, schedule), Approval, Budget. Overlays (top left): room names, supervision, trash, noise, condition, wings. Dev tools: the ` key.
 
 ## Later ideas (ask the user first)
 

@@ -37,9 +37,8 @@ module.exports['first minutes: with the mouse only'] = async (page, check) => {
   check(await page.run('T.ui.window.args.list') === 'team', 'back to the team');
   // The year's classes: a master schedule, then the students.
   await press('Schedule');
-  await press('Suggest a');
+  await press('Auto Populate');
   await page.picture('first-master');
-  await press('Assign Students');
   check(await page.run('T.s.fullSchedules()') === 40, 'everyone has a full day');
   await press('✕');
   await page.wait(700);

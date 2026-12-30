@@ -21,9 +21,7 @@ Object.assign(SchoolScene.prototype, {
         this.leaveStaff(p);
       } else {
         p.skill = Math.min(98, Math.round(p.skill + Math.random() * LEAVING.learn * 2 * (1 - p.skill / 110)));
-        if (p.role === 'teacher') {
-          p.management = Math.min(98, Math.round(p.management + Math.random() * LEAVING.learn * 2 * (1 - p.management / 110)));
-        }
+        p.management = Math.min(98, Math.round(p.management + Math.random() * LEAVING.learn * 2 * (1 - p.management / 110)));
       }
     }
     this.leftStaff.forEach((text) => this.addNews(text + ', and leaves.', 'bad'));
@@ -48,7 +46,7 @@ Object.assign(SchoolScene.prototype, {
     }
     const after = this.money.running - sumCauses(this.runningCosts());
     if (after < 0) {
-      tasks.push({ text: 'Running costs are ' + moneyText(-after) + ' too high for next year', open: (ui) => ui.openWindow('budget', { tab: 'now' }) });
+      tasks.push({ text: 'Operating costs are ' + moneyText(-after) + ' too high for next year', open: (ui) => ui.openWindow('budget', { tab: 'now' }) });
     }
     return tasks;
   },
@@ -67,7 +65,7 @@ QUESTIONS.summer = {
     school.students.length + ' in all next year.\nWithout students in the building, crews work twice as fast and need no temporary walls.',
   draw(page, args, y) {
     const school = page.school;
-    page.plain(16, y, 'Running money: ' + moneyText(school.money.running) + '     Construction: ' + moneyText(school.money.construction), 'small', { color: THEME.color.title });
+    page.plain(16, y, 'Operating Budget: ' + moneyText(school.money.running) + '     New Construction: ' + moneyText(school.money.construction), 'small', { color: THEME.color.title });
     y += 20;
     for (const text of school.leftStaff || []) {
       y += page.words(16, y, page.width - 32, '•  ' + text, 'small', { color: '#fca790' }).height + 3;

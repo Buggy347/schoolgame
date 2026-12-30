@@ -146,7 +146,7 @@ Object.assign(UIScene.prototype, {
     const tool = this.school.tool;
     this.toolHint.setVisible(tool !== null);
     if (tool) {
-      this.toolHint.setText(TOOLS[tool].hint + ' Right-click to stop.');
+      this.toolHint.setText(TOOLS[tool].hint + (this.school.canTurnTool() ? ' R turns it.' : '') + ' Right-click to stop.');
       this.toolHint.setY(this.bottomTop - 6 - this.bottomPanelHeight());
     }
   },

@@ -1,6 +1,7 @@
 // student-menu.js - part of the school game (index.html lists every file).
 //  Right-click a student: a small menu next to them, with what the principal
-//  can do. A new action is one more entry in STUDENT_ACTIONS.
+//  can do. A new action is one more entry in STUDENT_ACTIONS. An issue that
+//  isn't about a student has a menu of its own (ISSUE_ACTIONS).
 
 const GREET = { mood: 2.5, days: 3, reach: 1.8, stop: 4.5 };   // stop: they wait when the principal is this close (tiles)
 
@@ -10,6 +11,19 @@ const STUDENT_ACTIONS = [
     run: (school, s) => school.respondTo(school.problemOf(s), true) },
   { label: (school, s) => (s.greeted === school.day ? 'Greeted today' : 'Greet'), can: (school, s) => s.greeted !== school.day,
     run: (school, s) => school.greetStudent(s) },
+  // Takes the mark away: of the issue, and of the red "!".
+  { label: () => 'Ignore', show: (school, s) => school.canIgnore(s),
+    run: (school, s) => {
+      const p = school.problemOf(s);
+      if (p && !p.dismissed) {
+        school.dismissProblem(p);
+      }
+      s.signOff = school.dayNumber();
+    } },
+];
+const ISSUE_ACTIONS = [
+  { label: () => 'Address Issue', run: (school, p) => school.respondTo(p, true) },
+  { label: () => 'Ignore', can: (school, p) => p.chosen === null, run: (school, p) => school.dismissProblem(p) },
 ];
 
 Object.assign(SchoolScene.prototype, {
@@ -20,11 +34,21 @@ Object.assign(SchoolScene.prototype, {
     return p && !p.role && !p.visitor ? p : null;
   },
 
+  // Is there a mark over them that can be taken away?
+  canIgnore(s) {
+    const p = this.problemOf(s);
+    return (!!p && !p.dismissed && p.chosen === null) || (!!this.troubleOf(s) && s.signOff !== this.dayNumber());
+  },
+
   // ----- SAYING HELLO -----
 
   greetStudent(s) {
     const me = this.principal;
+    if (this.problems.some((p) => p.id === me.going)) {
+      me.queue = [me.going].concat(me.queue || []);   // (that one comes right after)
+    }
     me.going = null;
+    me.leads = null;
     me.greeting = s.id;
     me.path = [];
     me.lookAgain = 0;
@@ -81,21 +105,35 @@ Object.assign(SchoolScene.prototype, {
 
 Object.assign(UIScene.prototype, {
 
+  // Right-click on the mark of an issue: the menu of its student, or its own.
+  openIssueMenu(p) {
+    const on = this.school.carrierOf(p);
+    if (on && !on.role && !on.visitor) {
+      this.openStudentMenu(on);
+      return;
+    }
+    // (What the menu stays next to.)
+    const place = { problem: p, get x() { return on && on.here ? on.x : TILE_SIZE * (p.at % MAP_WIDTH + 0.5); }, get y() { return on && on.here ? on.y : TILE_SIZE * (Math.floor(p.at / MAP_WIDTH) + 0.5); } };
+    this.openStudentMenu(place);
+  },
+
   openStudentMenu(s) {
     this.closeStudentMenu();
     const school = this.school;
+    const p = s.problem && s.problem.kind ? s.problem : null;   // (the menu of an issue)
+    const target = p || s;
     const width = 210;
     const menu = this.add.container(0, 0).setDepth(170);
     const back = this.add.rectangle(0, 0, width, 10, THEME.color.panel, 0.96).setOrigin(0, 0).setStrokeStyle(1, THEME.color.windowEdge).setInteractive();
-    menu.add([back, fitPlain(uiText(this, 9, 6, '', 'panelTitle', { plain: true, color: '#ffffff' }), school.nameOf(s), width - 18),
-      uiText(this, 9, 25, GRADE_NAMES[s.grade].one + ' · mood ' + Math.round(s.mood), 'small', { color: THEME.color.dim })]);
+    menu.add([back, fitPlain(uiText(this, 9, 6, '', 'panelTitle', { plain: true, color: '#ffffff' }), p ? PROBLEMS[p.kind].label : school.nameOf(s), width - 18),
+      uiText(this, 9, 25, p ? school.roomName(school.rooms[school.roomIdAt[p.at]] || null).replace('nowhere', 'Outside') : GRADE_NAMES[s.grade].one + ' · mood ' + Math.round(s.mood), 'small', { color: THEME.color.dim })]);
     let y = 45;
-    for (const action of STUDENT_ACTIONS.filter((a) => !a.show || a.show(school, s))) {
-      const can = !action.can || action.can(school, s);
-      const button = uiButton(this, 8, y, action.label(school, s), () => {
+    for (const action of (p ? ISSUE_ACTIONS : STUDENT_ACTIONS).filter((a) => !a.show || a.show(school, target))) {
+      const can = !action.can || action.can(school, target);
+      const button = uiButton(this, 8, y, action.label(school, target), () => {
         if (can) {
           this.closeStudentMenu();
-          action.run(school, s);
+          action.run(school, target);
         }
       }, { size: 'normal', width: width - 16, align: 'left', pad: { x: 8, y: 3 }, paint: can ? 'normal' : 'locked' });
       menu.add(button);
@@ -104,7 +142,7 @@ Object.assign(UIScene.prototype, {
     y += 4;
     back.setSize(width, y);
     back.input.hitArea.setSize(width, y);
-    this.studentMenu = Object.assign(menu, { student: s, wide: width, tall: y, issue: school.problemOf(s) });
+    this.studentMenu = Object.assign(menu, { student: s, wide: width, tall: y, about: p, issue: p ? null : school.problemOf(s) });
     this.updateStudentMenu();
   },
   // Returns true if there was one.
@@ -123,11 +161,11 @@ Object.assign(UIScene.prototype, {
       return;
     }
     const s = menu.student;
-    if (!s.here || this.window || this.menuOpen) {
+    if ((menu.about ? !this.school.problems.includes(menu.about) : !s.here) || this.window || this.menuOpen) {
       this.closeStudentMenu();
       return;
     }
-    if (menu.issue !== this.school.problemOf(s)) {
+    if (!menu.about && menu.issue !== this.school.problemOf(s)) {
       this.openStudentMenu(s);   // an issue began or ended
       return;
     }
@@ -141,4 +179,4 @@ Object.assign(UIScene.prototype, {
 });
 
 TIME_STEPS.push('updateGreeting');
-CONTROLS.splice(5, 0, ['Right-click a student', 'Greet them, or address their issue']);
+CONTROLS.splice(5, 0, ['Right-click a student', 'Greet them, address or ignore their issue']);

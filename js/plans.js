@@ -81,7 +81,7 @@ Object.assign(SchoolScene.prototype, {
         wholePortables.add(old.floor);
         continue;
       }
-      const merged = this.trimChange(i, Object.assign({}, old, change));
+      const merged = this.trimChange(i, Object.assign({}, old, 'building' in change ? { turn: 0 } : {}, change));
       draft.phases.forEach((p) => { delete p.changes[i]; });
       if (merged) {
         phase.changes[i] = merged;
@@ -115,7 +115,11 @@ Object.assign(SchoolScene.prototype, {
       delete c.pipes;
       delete c.use;
     }
-    if ('building' in c && c.building === this.buildings[i]) delete c.building;
+    if (!c.building) delete c.turn;
+    if ('building' in c && c.building === this.buildings[i] && (c.turn || 0) === (c.building ? this.turns[i] : 0)) {
+      delete c.building;
+      delete c.turn;
+    }
     if ('floor' in c && c.floor === this.floors[i]) delete c.floor;
     if ('cover' in c && c.cover === (this.covers[i] || 'vinyl')) delete c.cover;
     if ('pipes' in c && c.pipes === this.pipes[i]) delete c.pipes;
@@ -411,7 +415,7 @@ Object.assign(SchoolScene.prototype, {
     }
     // (A single-stall restroom can stand in for the boys' and the girls'.)
     const covered = (use) => left.some((r) => r.use === use || (ROOM_TYPES[use].restroom && r.use === 'single'));
-    const only = [...RESTROOMS, 'cafeteria', 'kitchen', 'staffroom', 'office', 'assistantoffice', 'mainoffice', 'security', 'custodian', 'mechanical'].filter((use) => this.roomsFor(use).length > 0 && !covered(use) &&
+    const only = [...RESTROOMS, 'cafeteria', 'kitchen', 'staffroom', 'office', 'assistantoffice', 'mainoffice', 'secure', 'security', 'custodian', 'mechanical'].filter((use) => this.roomsFor(use).length > 0 && !covered(use) &&
       !(use === 'single' && left.some((r) => r.use === 'boys') && left.some((r) => r.use === 'girls')));
     return { rooms: [...closed].map((id) => this.rooms[id]), moves: moves, cutOff: cutOff, only: only };
   },
@@ -495,10 +499,10 @@ Object.assign(SchoolScene.prototype, {
       if ('building' in c) {
         if (c.building) {
           art.fillStyle(color, 0.5).fillRect(px, py, TILE_SIZE, TILE_SIZE);
-          BUILDING_ART[c.building](art, px, py, (dx, dy) => {
+          drawBuilding(art, c.building, px, py, (dx, dy) => {
             const n = this.tileIndex(this.tileX(i) + dx, this.tileY(i) + dy);
             return this.isOnMap(this.tileX(i) + dx, this.tileY(i) + dy) ? this.seenBuilding(n) : null;
-          });
+          }, c.turn);
         } else {
           g.lineStyle(3, 0xe83b3b, 0.9).lineBetween(px + 7, py + 7, px + 25, py + 25).lineBetween(px + 25, py + 7, px + 7, py + 25);
         }

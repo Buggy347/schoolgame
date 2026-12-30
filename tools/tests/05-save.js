@@ -30,7 +30,7 @@ module.exports = {
     }
     check(first.length > 10000, 'there is something in it: ' + first.length);
     page.report('save size: ' + Math.round(first.length / 1024) + ' KB');
-    const after = await page.run(() => { T.days(2); return { day: T.s.day, here: T.s.students.length, late: T.s.attendance.lateClasses, problems: T.s.studentTrouble() }; });
+    const after = await page.run(() => { T.days(2); T.until(() => T.s.minute > PERIODS[4].start + 15);   /* (everyone sits by then) */ return { day: T.s.day, here: T.s.students.length, late: T.s.attendance.lateClasses, problems: T.s.studentTrouble() }; });
     check(after.day === 6 && after.problems.length === 0, 'it goes on: ' + JSON.stringify(after));
     await page.key('Escape', 'Escape', 27);
     await page.wait(200);

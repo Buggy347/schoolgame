@@ -25,8 +25,12 @@ Object.assign(SchoolScene.prototype, {
       const tile = this.tileUnderPointer(pointer);
       const ui = this.scene.get('UI');
       const closed = ui.closeStudentMenu();   // (a click next to it)
-      // A click on an incident, with either button: send the principal.
+      // A click on an issue: send the principal. With the right button: a menu.
       const problem = this.problemUnder(pointer);
+      if (problem && pointer.button === 2) {
+        ui.openIssueMenu(problem);
+        return;
+      }
       if (problem) {
         this.respondTo(problem, true);
         return;
@@ -45,6 +49,7 @@ Object.assign(SchoolScene.prototype, {
           } else if (near) {
             this.respondTo(near, true);
           } else {
+            this.principal.queue = [];   // (walking somewhere else: nothing waits in line any more)
             this.sendPrincipal(tile.x, tile.y, true);
           }
         }

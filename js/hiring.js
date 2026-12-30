@@ -126,11 +126,12 @@ Object.assign(SchoolScene.prototype, {
     return person.role === need.role && (!need.subject || person.main === need.subject || person.second === need.subject);
   },
 
-  // Hire what's lacking, from the best applicants, and plan the year. (For the dev tools and the tests.)
-  hireSuggested(most = 30) {
+  // Hire what's lacking, from the best applicants, and plan the year. optional: also for the
+  // offices that wait for someone (nurse, secretary...). (For the dev tools and the tests.)
+  hireSuggested(most = 30, optional = false) {
     let hired = 0;
     for (; hired < most; hired++) {
-      const need = this.hiringNeeds().find((n) => !n.optional);
+      const need = this.hiringNeeds().find((n) => optional || !n.optional);
       if (!need) {
         break;
       }
@@ -152,15 +153,15 @@ OPENING_CHECKS.push(
   (school) => {
     const teachers = school.staff.filter((p) => p.role === 'teacher').length;
     const lacking = teachers > 0 ? school.hiringNeeds().filter((n) => n.role === 'teacher').map((n) => n.subject) : [];
-    return { text: teachers === 0 ? 'Teachers (open PlusSchool to see the vacant jobs)' : 'A teacher for every class' + (lacking.length ? ' (lacking: ' + lacking.join(', ') + ')' : ''),
-      ok: teachers > 0 && lacking.length === 0 };
+    return { text: teachers === 0 ? 'Teachers (PlusSchool shows the vacant jobs)' : 'A teacher for every class' + (lacking.length ? ' (lacking: ' + lacking.join(', ') + ')' : ''),
+      ok: teachers > 0 && lacking.length === 0, open: (ui) => ui.openWindow('plus', { tab: 'staff' }) };
   },
   (school) => {
     const full = school.fullSchedules();
     const all = Math.max(START_STUDENTS, school.students.length);
-    return { text: 'Students with a full schedule: ' + full + ' of ' + all + (full < all ? ' (PlusSchool, Schedule: ' + (school.lessons.length === 0 ? 'make a master schedule' : 'assign students') + ')' : ''), ok: full >= all };
+    return { text: 'Students with a full schedule: ' + full + ' of ' + all + (full < all ? ' (PlusSchool, Schedule: ' + (school.lessons.length === 0 ? 'auto populate a master schedule' : 'assign students') + ')' : ''), ok: full >= all, open: (ui) => ui.openWindow('plus', { tab: 'schedule' }) };
   },
-  (school) => ({ text: 'A cook for the cafeteria', ok: school.staff.some((p) => p.role === 'cook') }),
+  (school) => ({ text: 'A cook for the cafeteria', ok: school.staff.some((p) => p.role === 'cook'), open: (ui) => ui.openWindow('plus', { tab: 'staff' }) }),
 );
 
 SAVED.push('applicants', 'scheduleOld');

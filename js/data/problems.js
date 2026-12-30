@@ -13,6 +13,7 @@
 //             with their day, and the issue goes with them. roams: they skip
 //             class and hang around
 //   visitor:  a kind of VISITORS who walks in with it;  talk: true: goes better in a conference room
+//   question: true: a student asks something: a yellow box with a "?" instead of a bubble
 //   mark:     what's drawn on the floor or the wall: 'tray', 'flood' or 'paint'
 //   weight(school): how likely it is now, compared to the others
 //   make(school):   who and where: { at (a tile number), students, teacher }, or null
@@ -21,7 +22,7 @@
 //
 //  EFFECTS: students (mood of those involved), teacher (mood of the teacher
 //  involved), everyone (mood of all students), staff (mood of all staff), town
-//  (opinion), cost (running money), grade (on the current course), record (a
+//  (opinion), cost (operating money), grade (on the current course), record (a
 //  line on the student's record), suspend (days), again (the chance it happens
 //  again soon), sendHome ('sick' or 'suspended': a parent picks them up),
 //  detention ('all', or 'first': only the first student), dirt (in the room), off (the teacher's days off), closeRoom
@@ -51,7 +52,7 @@ const PROBLEMS = {
     ignored: { students: -4 },
   },
   lost: {
-    label: 'Lost student', icon: '?', size: 'small', minutes: 3, patience: 25, helpers: ['counselor', 'guard', 'secretary'], holds: true,
+    label: 'Lost student', icon: '?', question: true, size: 'small', minutes: 3, patience: 25, helpers: ['counselor', 'guard', 'secretary'], holds: true,
     weight: (school) => (school.day <= 4 ? 4 : 0),
     make: (school) => school.withStudents(1, { at: school.spotInHall(), test: (s) => s.since === school.year }),
     text: (school, p) => school.namesIn(p) + ' is new, and can\'t find the way.',
@@ -85,7 +86,7 @@ const PROBLEMS = {
     weight: (school) => (school.lunchOn() ? 0.4 : school.inClassTime() ? 0 : 0.8) * school.crowding(),
     make: (school) => school.withFreeStudents(2),
     text: (school, p) => school.namesIn(p) + ' are fighting.',
-    cause: () => 'Crowds without an adult and unhappy students bring more fights. A counselor helps. The Trouble overlay (O) shows where they start.',
+    cause: () => 'Crowds without an adult and unhappy students bring more fights. A counselor helps. The Supervision overlay (O) shows where no adult is near.',
     ignored: { students: -8, everyone: -1.5, town: -2.5, staff: -1.5, record: 'In a fight that nobody stopped' },
     options: [
       { label: 'Talk it out', minutes: 14, effects: { students: 3, again: 0.35, record: 'A fight, talked out' } },
@@ -133,7 +134,7 @@ const PROBLEMS = {
     weight: (school) => 0.8 + Math.max(0, 55 - school.approval.town) / 20,
     make: (school) => school.withUnhappyParent(),
     text: (school, p) => 'A parent of ' + school.namesIn(p) + ' is here. "' + pick(['My child is learning nothing', 'Nobody ever calls me back', 'These grades can\'t be right']) + '!" They blame ' + school.nameOf(school.personById(p.teacher)) + '.',
-    cause: () => 'With a secretary in a main office, parents wait longer. In a conference room, talks go better.',
+    cause: () => 'With a secretary in a main office, parents wait longer. In a conference room, talks go better. With a Secure Entrance next to those rooms, nobody has to walk with them.',
     ignored: { town: -2.5 },
     options: [
       { label: 'Listen patiently', minutes: 20, safe: true, effects: { town: 1.2, teacher: -2 } },
@@ -180,7 +181,7 @@ const PROBLEMS = {
     ],
   },
   council: {
-    label: 'Student council', icon: '✋', size: 'big', patience: 120,
+    label: 'Student council', icon: '?', question: true, size: 'big', patience: 120,
     weight: () => 0.6,
     make: (school) => school.withStudents(1, { who: 'leader' }),
     text: (school, p) => school.namesIn(p) + ' speaks for the student council. ' + pick(['They want music in the hallways at lunch.', 'They want a costume day.', 'They want the cafeteria to try new food.', 'They want a longer break, just this once.']),

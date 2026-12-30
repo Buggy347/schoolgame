@@ -108,19 +108,20 @@ const PLUS_TABS = {
     draw(page, args, school) {
       page.text(16, 50, 'State tests', 'panelTitle');
       if (school.scores.length === 0) {
-        page.plain(110, 54, 'The first state tests are on day ' + TESTS.day + ', the results on day ' + TESTS.results + '.', 'small');
+        page.plain(110, 54, 'The first state tests are on day ' + TESTS.day + '. The results come on day ' + TESTS.results + '.', 'small');
       }
       const years = school.scores.slice().reverse();
       page.chart(44, 76, 420, 170, CORE_SUBJECTS.map((s) => ({ label: s === 'Social Studies' ? 'Social St.' : s, color: SUBJECTS[s].color, values: years.map((y) => y[s]) })), 50, 100);
       const goals = school.demands.filter((d) => d.kind === 'scores' || d.kind === 'subject');
-      page.text(500, 50, 'The town\'s goals', 'panelTitle');
+      page.text(500, 50, 'The town\'s goals for this year', 'panelTitle');
       let y = 72;
       goals.forEach((d) => { y += page.words(500, y, 260, demandText(d) + '. ' + school.demandState(d).text, 'small').height + 6; });
       if (goals.length === 0) {
         page.plain(500, y, 'None about tests this year.', 'small', { color: THEME.color.dim });
       }
-      page.text(16, 290, 'Every year', 'panelTitle');
-      page.table(16, 310, 750, 240, [
+      page.text(16, 284, 'Results of past school years', 'panelTitle');
+      page.plain(16, 303, 'One row for each year you finished. Compare them to see if your school gets better.', 'small', { color: THEME.color.dim });
+      page.table(16, 324, 750, 226, [
         { label: 'Year', width: 50, value: (h) => h.year },
         { label: 'Students', width: 74, value: (h) => h.students },
         { label: 'Grades', width: 70, value: (h) => h.grade.toFixed(1) },
@@ -303,6 +304,10 @@ Object.assign(SchoolScene.prototype, {
       const p = this.problems.find((o) => o.id === best.problem);
       if (p) {
         this.respondTo(p, true);
+      } else if (best.leaving && best.state === 'wait' && best.escort !== 'principal') {
+        this.principal.going = null;
+        this.startEscort(best, this.principal);
+        this.note('The principal walks the visitor back to the entrance');
       }
     } else if (best) {
       this.scene.get('UI').openWindow('plus', { tab: best.role ? 'staff' : 'students', person: best.subFor || best.id });

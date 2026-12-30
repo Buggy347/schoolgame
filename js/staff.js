@@ -3,9 +3,14 @@
 //  hiring.js. (Methods of the school scene.)
 //
 //  Someone on the staff is plain data: id, role (a key of ROLES), first, last,
-//  main and second (subjects, for teachers), skill (0 to 100), management (of a
-//  class, 0 to 100, for teachers), trait, salary, off, sick, rest (see absences.js),
+//  main and second (subjects, for teachers), skill (0 to 100), management (0 to
+//  100: a teacher's Classroom Management, or how well anyone else supervises), trait, salary, off, sick, rest (see absences.js),
 //  since (year), mood, moodCauses, memories, place (what they're doing now).
+
+// How well someone new keeps order. (Outside the classroom people differ more.)
+function randomManagement(role) {
+  return Math.round(clamp(role === 'teacher' ? bell(55, 16) : bell(55, 21), 8, 97));
+}
 
 Object.assign(SchoolScene.prototype, {
 
@@ -38,9 +43,9 @@ Object.assign(SchoolScene.prototype, {
     if (role === 'teacher') {
       person.main = subject || pick(Object.keys(SUBJECTS));
       person.second = pick(SECOND_SUBJECTS[person.main]);
-      person.management = Math.round(clamp(bell(55, 16), 15, 97));
-      person.salary = Math.round(base * (0.8 + (skill * 0.8 + person.management * 0.2) / 275) / 500) * 500;
     }
+    person.management = randomManagement(role);
+    person.salary = Math.round(base * (0.8 + (skill * 0.8 + person.management * 0.2) / 275) / 500) * 500;
     return this.makeWalker(person, 'school', WALK_SPEED.staff, this.randomLook(STAFF_COLORS[role], true));
   },
 
@@ -82,8 +87,10 @@ Object.assign(SchoolScene.prototype, {
         }
         continue;
       }
-      if (p.busy) {   // dealing with a problem (see problems.js)
-        this.walk(p, ms);
+      if (p.busy) {   // dealing with a problem (see problems.js), or walking with a visitor
+        if (!this.waitsForOther(p)) {
+          this.walk(p, ms);
+        }
         continue;
       }
       if (this.heldByProblem(p)) {   // someone wants to talk with them

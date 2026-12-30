@@ -161,8 +161,8 @@ module.exports = {
       const uses = ['conference', 'security', 'assistantoffice'];
       uses.forEach((u, n) => T.room(61 + n * 6, 31, u));
       const lacks = uses.filter((u) => s.roomsFor(u).length === 0);
-      const wanted = s.hiringNeeds().filter((n) => n.optional).map((n) => n.role).sort().join();
-      ['secretary', 'guard', 'assistant'].forEach((role) => s.hire(s.applicants.find((a) => a.role === role)));
+      const wanted = s.hiringNeeds().filter((n) => n.optional).map((n) => n.role).concat(s.staff.map((p) => p.role)).join();   // (the secretary is there already)
+      ['guard', 'assistant'].forEach((role) => s.hire(s.applicants.find((a) => a.role === role)));
       if (!s.openSchool()) throw new Error('closed');
       s.rollProblems = () => {};
       const out = { lacks, wanted, atWork: ['secretary', 'guard', 'assistant'].filter((x) => s.hasRole(x)).length };

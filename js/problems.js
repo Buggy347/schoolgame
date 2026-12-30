@@ -9,7 +9,10 @@
 //    until (the minute it's too late), total (minutes it had),
 //    room (the conference room they talk in, or nothing),
 //    chosen (the number of the option picked), work (minutes still to do),
-//    helper (a staff id or null), text }]
+//    helper (a staff id or null), text, dismissed (true: the player ignores
+//    it: no mark, and the principal skips it) }]
+//  this.principal.queue: the ids of the issues the player clicked while the
+//    principal was busy, the next one first
 
 Object.assign(SchoolScene.prototype, {
 
@@ -26,6 +29,7 @@ Object.assign(SchoolScene.prototype, {
     this.problems = [];
     this.brokenRooms = {};
     this.students.forEach((s) => { s.inProblem = null; });
+    this.principal.queue = [];
   },
 
   // ----- STARTING -----
@@ -378,6 +382,20 @@ Object.assign(SchoolScene.prototype, {
   // click on the icon, on the line in the list, and autorespond.
   respondTo(p, byPlayer) {
     const me = this.principal;
+    p.dismissed = false;
+    me.queue = me.queue || [];
+    // Busy with another one? Then it goes in line. (In line already: to the front.)
+    const guest = me.leads && this.visitors.find((v) => v.id === me.leads);
+    if (guest && guest.problem === p.id && !guest.leaving) {
+      return true;   // (they're walking with them right now)
+    }
+    if (byPlayer && (guest || (me.going !== p.id && this.problems.some((o) => o.id === me.going)))) {
+      const waiting = me.queue.includes(p.id);
+      me.queue = waiting ? [p.id].concat(me.queue.filter((id) => id !== p.id)) : me.queue.concat(p.id);
+      this.note(waiting ? 'This one comes next' : 'In line: number ' + (me.queue.length + 1));
+      return true;
+    }
+    me.queue = me.queue.filter((id) => id !== p.id);
     me.greeting = null;
     if (this.isAtProblem(me, p)) {
       me.going = p.id;
@@ -396,6 +414,42 @@ Object.assign(SchoolScene.prototype, {
     }
     return !!path;
   },
+  // The place of an issue in the principal's line: 1 is what they're doing now. (0: not
+  // in it, or there is no line.)
+  placeInLine(p) {
+    const me = this.principal;
+    const queue = me.queue || [];
+    return queue.length === 0 ? 0 : me.going === p.id ? 1 : queue.includes(p.id) ? queue.indexOf(p.id) + 2 : 0;
+  },
+  // The principal has nothing to do: a visitor who has to be walked out, or the next one in line.
+  nextInLine() {
+    const me = this.principal;
+    me.queue = (me.queue || []).filter((id) => this.problems.some((p) => p.id === id && !p.dismissed));
+    if (me.leads || me.greeting || me.ordered || !this.hasArrived(me) || this.problems.some((p) => p.id === me.going)) {
+      return;
+    }
+    const guest = this.visitors.find((v) => v.leaving && v.state === 'wait' && !v.escort && v.asked !== null);
+    if (guest) {
+      this.startEscort(guest, me);
+      this.note('The principal walks the visitor back to the entrance');
+    } else if (me.queue.length > 0) {
+      const id = me.queue.shift();
+      this.respondTo(this.problems.find((p) => p.id === id), true);
+    }
+  },
+  // The player ignores it. The staff can still solve it.
+  dismissProblem(p) {
+    const me = this.principal;
+    p.dismissed = true;
+    me.queue = (me.queue || []).filter((id) => id !== p.id);
+    if (me.going === p.id) {
+      me.going = null;
+      me.leads = null;
+      me.path = [];
+      me.ordered = false;
+    }
+    this.note('Ignored. Your staff can still solve it');
+  },
   isOnTheWay(p) {
     return this.principal.going === p.id && !this.isAtProblem(this.principal, p);
   },
@@ -406,6 +460,7 @@ Object.assign(SchoolScene.prototype, {
     }
     this.rollProblems(ms);
     const minutes = ms / TIME.msPerMinute;
+    this.nextInLine();
     this.autorespond();
     for (const p of this.problems.slice()) {
       const def = PROBLEMS[p.kind];
@@ -416,14 +471,23 @@ Object.assign(SchoolScene.prototype, {
       }
       p.at = this.placeOf(p);
       const helper = p.helper ? this.personById(p.helper) : null;
-      if (this.principal.going === p.id) {
+      // A visitor who isn't where they'll talk yet: someone walks with them. The
+      // principal does it too.
+      const guest = def.visitor ? carrier : null;
+      const coming = this.isBroughtIn(guest);
+      if (guest && guest.state === 'wait' && !guest.fetched && guest.escort !== 'principal' && !p.dismissed && (this.principal.going === p.id || this.auto) &&
+          !this.principal.leads && this.hasArrived(guest) && this.isAtProblem(this.principal, p)) {
+        this.principal.going = p.id;
+        this.startEscort(guest, this.principal);
+      }
+      if (this.principal.going === p.id && !this.principal.leads) {
         this.keepUp(this.principal, p.at);
       }
       if (helper) {
         this.keepUp(helper, p.at);
       }
-      const principalThere = this.isAtProblem(this.principal, p);
-      const helperThere = !!helper && this.isAtProblem(helper, p, PROBLEM_RULES.reach + 0.5);
+      const principalThere = !coming && !p.dismissed && this.isAtProblem(this.principal, p);
+      const helperThere = !!helper && !(guest && guest.escort) && this.isAtProblem(helper, p, PROBLEM_RULES.reach + 0.5);
       if (principalThere && (p.chosen !== null || def.size === 'small')) {
         // Dealing with it.
         p.work = p.work === null ? def.minutes : p.work;
@@ -449,7 +513,7 @@ Object.assign(SchoolScene.prototype, {
       } else if (p.lookedAt !== Math.floor(this.minute)) {
         p.lookedAt = null;
       }
-      if (this.problems.includes(p) && this.minute >= p.until && p.chosen === null && !(principalThere || helperThere)) {
+      if (this.problems.includes(p) && this.minute >= p.until && p.chosen === null && !(principalThere || helperThere) && !(guest && guest.escort)) {
         this.ignoreProblem(p);
       }
     }
@@ -463,10 +527,10 @@ Object.assign(SchoolScene.prototype, {
       me.manual = true;    // the player's own order goes first
       return;
     }
-    if (!this.auto || !this.hasArrived(me)) {
+    if (!this.auto || me.leads || !this.hasArrived(me)) {
       return;
     }
-    const mine = this.problems.filter((p) => !p.helper);
+    const mine = this.problems.filter((p) => !p.helper && !p.dismissed && !((this.carrierOf(p) || {}).escort));
     me.manual = false;
     if (mine.some((p) => this.isAtProblem(me, p))) {
       return;   // busy with one
@@ -574,6 +638,7 @@ Object.assign(SchoolScene.prototype, {
     if (this.principal.going === p.id) {
       this.principal.going = null;
     }
+    this.principal.queue = (this.principal.queue || []).filter((id) => id !== p.id);
     const helper = p.helper ? this.personById(p.helper) : null;
     if (helper) {
       helper.busy = null;
@@ -732,13 +797,17 @@ QUESTIONS.problem = {
 
 // ----- WHAT THE PLAYER SEES -----
 
-SIDE_SOURCES.unshift((school) => school.problems.slice().sort((a, b) => a.until - b.until).slice(0, 8).map((p) => {
+SIDE_SOURCES.unshift((school) => school.problems.filter((p) => !p.dismissed).sort((a, b) => a.until - b.until).slice(0, 8).map((p) => {
   const left = Math.max(0, Math.round((p.until - school.minute) / 5) * 5);
   const helper = p.helper ? school.personById(p.helper) : null;
-  const state = p.chosen !== null || (p.work !== null && p.work > 0) ? 'you\'re on it' : school.isOnTheWay(p) ? 'you\'re on the way' : helper ? helper.last + ' is on it' : left + ' min left';
+  const guest = PROBLEMS[p.kind].visitor && school.carrierOf(p);
+  const escort = guest && guest.escort && guest.escort !== 'principal' ? school.escortOf(guest) : null;
+  const place = school.placeInLine(p);
+  const state = p.chosen !== null || (p.work !== null && p.work > 0) ? 'you\'re on it' : guest && guest.escort === 'principal' ? 'you walk with them' : school.isOnTheWay(p) ? 'you\'re on the way'
+    : helper ? helper.last + ' is on it' : escort ? escort.last + ' walks with them' : left + ' min left' + (guest && guest.state === 'wait' ? ', needs someone to walk with' : '');
   const room = school.rooms[school.roomIdAt[p.at]];
   return {
-    text: PROBLEMS[p.kind].icon + ' ' + PROBLEMS[p.kind].label + ' · ' + (room ? school.roomName(room) : 'outside') + ' · ' + state,
+    text: (place ? place + '. ' : '') + PROBLEMS[p.kind].icon + ' ' + PROBLEMS[p.kind].label + ' · ' + (room ? school.roomName(room) : 'outside') + ' · ' + state,
     color: helper || p.chosen !== null ? '#c7dcd0' : (p.until - school.minute) / p.total < 0.35 ? '#fca790' : '#f9c22b',
     // A click: look there, and send the principal.
     action: () => {
@@ -756,20 +825,24 @@ Object.assign(SchoolScene.prototype, {
     this.drawMarks();
     this.problemPictures = this.problemPictures || new Map();
     for (const [id, picture] of this.problemPictures) {
-      if (!this.problems.some((p) => p.id === id)) {
+      if (!this.problems.some((p) => p.id === id && !p.dismissed)) {
         picture.destroy();
         this.problemPictures.delete(id);
       }
     }
     const pointer = this.input.activePointer;
     const over = this.problems.length > 0 && this.scene.get('UI').isOverPanel(pointer) ? null : this.problemUnder(pointer);
-    for (const p of this.problems) {
+    for (const p of this.problems.filter((o) => !o.dismissed)) {
       const def = PROBLEMS[p.kind];
       let c = this.problemPictures.get(p.id);
       if (!c) {
         c = this.add.container(0, 0).setDepth(7);
         c.ring = this.add.graphics();
-        c.add([c.ring, this.add.text(0, 0, def.icon, uiStyle('title', { color: '#2e222f' })).setOrigin(0.5)]);
+        // (A question: a yellow box, like the red "!".)
+        c.add([c.ring, def.question ? this.add.text(0, 0, '?', uiStyle('title', { color: '#2e222f', backgroundColor: '#f9c22b', padding: { x: 9, y: 0 } })).setOrigin(0.5)
+          : this.add.text(0, 0, def.icon, uiStyle('title', { color: '#2e222f' })).setOrigin(0.5)]);
+        c.number = this.add.text(BUBBLE.size - 1, -BUBBLE.size + 1, '', uiStyle('small', { color: '#ffffff', backgroundColor: '#2e222f', padding: { x: 4, y: 0 } })).setOrigin(0.5);
+        c.add(c.number);
         this.problemPictures.set(p.id, c);
       }
       const at = this.bubbleAt(p);
@@ -782,7 +855,15 @@ Object.assign(SchoolScene.prototype, {
       // (It beats when it's urgent.)
       c.setPosition(at.x, at.y).setScale((p === over ? 1.15 : 1) * (urgent ? 1 + 0.1 * Math.sin(this.time.now / 130) : 1) / this.viewZoom());
       const ring = (color, part) => c.ring.lineStyle(5, color).beginPath().arc(0, 0, BUBBLE.size, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * part).strokePath();
+      const place = this.placeInLine(p);   // 1, 2, 3: in this order
+      c.number.setText(place ? '' + place : '').setVisible(place > 0);
       c.ring.clear();
+      if (def.question) {
+        // Under the box: a small bar with the time that's left.
+        c.ring.fillStyle(0x2e222f).fillRect(-14, 14, 28, 6);
+        c.ring.fillStyle(taken ? 0x91db69 : urgent ? 0xe83b3b : 0xf9c22b).fillRect(-13, 15, 26 * (taken ? done : share), 4);
+        continue;
+      }
       c.ring.fillStyle(0xffffff).fillTriangle(-7, BUBBLE.size - 3, 7, BUBBLE.size - 3, 0, BUBBLE.size + 9);   // points at the place
       c.ring.fillStyle(0xffffff).fillCircle(0, 0, BUBBLE.size);
       c.ring.lineStyle(5, taken ? 0x165a4c : 0x625565).strokeCircle(0, 0, BUBBLE.size);
@@ -828,7 +909,7 @@ Object.assign(SchoolScene.prototype, {
   problemUnder(pointer) {
     const at = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
     const near = (p) => { const b = this.bubbleAt(p); return Math.hypot(b.x - at.x, b.y - at.y) * this.viewZoom(); };
-    return this.problems.filter((p) => near(p) <= BUBBLE.size + 4).sort((a, b) => near(a) - near(b))[0] || null;
+    return this.problems.filter((p) => !p.dismissed && near(p) <= BUBBLE.size + 4).sort((a, b) => near(a) - near(b))[0] || null;
   },
 
   // The mouse is on a bubble: say what it is, and what a click does.
@@ -846,7 +927,9 @@ Object.assign(SchoolScene.prototype, {
       return;
     }
     const helper = p.helper ? this.personById(p.helper) : null;
+    const place = this.placeInLine(p);
     const state = p.chosen !== null || p.work !== null ? 'You\'re dealing with it' : this.isOnTheWay(p) ? 'You\'re on the way'
+      : place > 1 ? 'Number ' + place + ' in line. Click to do it next'
       : helper ? this.nameOf(helper) + ' takes care of it' : Math.max(1, Math.round(p.until - this.minute)) + ' minutes left. Click to send the principal';
     const at = this.bubbleAt(p);
     this.problemTip.setText(PROBLEMS[p.kind].label + '\n' + state).setScale(1 / this.viewZoom()).setPosition(at.x, at.y - (BUBBLE.size + 8) / this.viewZoom());
@@ -854,5 +937,7 @@ Object.assign(SchoolScene.prototype, {
 });
 const BUBBLE = { size: 17 };   // half its width, in view pixels
 
-BOTTOM_BUTTONS.push({ label: 'Auto respond', key: 'R', keyOnly: true, action: (ui) => ui.school.setAuto(!ui.school.auto), show: (ui) => ui.school.phase !== 'planning' });
-CONTROLS.splice(4, 0, ['Click an incident', 'Send the principal to deal with it']);
+BOTTOM_BUTTONS.push({ label: 'Auto respond', key: 'R', keyOnly: true, action: (ui) => ui.school.setAuto(!ui.school.auto), show: (ui) => ui.school.phase !== 'planning' && !ui.school.tool });
+// (With a tool in your hand, the same key turns it: see build.js.)
+BOTTOM_BUTTONS.push({ label: 'Turn', key: 'R', keyOnly: true, action: (ui) => ui.school.turnTool(), show: (ui) => ui.school.canTurnTool() });
+CONTROLS.splice(4, 0, ['Click an issue', 'Send the principal. Several go in line'], ['Right-click an issue', 'Address or ignore it']);

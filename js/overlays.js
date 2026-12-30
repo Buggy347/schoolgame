@@ -229,4 +229,4 @@ Object.assign(UIScene.prototype, {
 
 NEW_GAME_STEPS.push('startOverlays');
 BOTTOM_BUTTONS.push({ label: 'Overlays', key: 'O', keyOnly: true, action: (ui) => !ui.window && ui.showOverlayMenu(!ui.overlayMenuOpen) });
-CONTROLS.splice(7, 0, ['O', 'Overlays: room names, trouble, trash...']);
+CONTROLS.splice(7, 0, ['O', 'Overlays: room names, supervision...']);

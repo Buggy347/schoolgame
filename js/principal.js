@@ -8,6 +8,7 @@ Object.assign(SchoolScene.prototype, {
     this.principal = this.makeWalker({ isPrincipal: true }, 'principal', WALK_SPEED.principal,
       { shirt: 0x3e3546, skin: 0xfdcbb0, hair: 0x9babb2, big: true });
     this.putOn(this.principal, PRINCIPAL_START.x, PRINCIPAL_START.y);
+    this.principal.queue = [];        // issues that wait for the principal (ids), the next one first
     this.principal.ordered = false;   // walking where the player said (autorespond waits)
   },
 
@@ -39,6 +40,7 @@ Object.assign(SchoolScene.prototype, {
       p.ordered = !!byPlayer;
       p.going = null;   // (the problem they're going to: see respondTo)
       p.greeting = null;   // (the student they're going to greet: see student-menu.js)
+      p.leads = null;      // (the visitor they're walking with: see escorts.js)
     } else if (byPlayer) {
       this.note('The principal can\'t get there');
     }
@@ -50,11 +52,13 @@ Object.assign(SchoolScene.prototype, {
     const goal = p.path[p.path.length - 1];
     if (goal && !this.isWalkable(goal.x, goal.y)) {
       p.path = [];
-      const going = p.going;
+      const { going, leads } = p;
       this.sendPrincipal(goal.x, goal.y, p.ordered);   // something was built there: stop next to it
-      p.going = going;
+      Object.assign(p, { going: going, leads: leads });
     }
-    this.walk(p, ms);
+    if (!this.waitsForOther(p)) {
+      this.walk(p, ms);
+    }
     if (p.stuck) {
       p.stuck = false;
       this.note('The principal\'s way is blocked');

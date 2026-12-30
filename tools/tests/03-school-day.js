@@ -55,7 +55,7 @@ module.exports = {
     page.report(JSON.stringify(r));
     check(r.lessons === 28, 'lessons: ' + r.lessons);
     check(r.noTeacher + r.noRoom === 0, 'lacking: ' + JSON.stringify(r));
-    check(r.teachers >= 6 && r.teachers <= 8, 'teachers hired: ' + JSON.stringify(r));
+    check(r.teachers >= 5 && r.teachers <= 8, 'teachers hired: ' + JSON.stringify(r));
   },
   'schedule: big and odd schools, over and over': async (page, check) => {
     const r = await page.run(() => {

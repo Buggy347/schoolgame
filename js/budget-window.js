@@ -18,8 +18,8 @@ WINDOWS.budget = {
 
 const BUDGET_TABS = {
   now(page, school) {
-    page.text(16, 54, 'Running account', 'panelTitle');
-    page.plain(16, 72, moneyText(school.money.running), 'heading', { color: school.money.running < 0 ? '#fca790' : '#ffffff' });
+    page.text(16, 54, 'Operating Budget', 'panelTitle');
+    page.plain(16, 72, moneyText(school.money.running) + ' left of ' + moneyText(school.yearBudget), 'heading', { color: school.money.running < 0 ? '#fca790' : '#ffffff' });
     const costs = school.runningCosts();
     const total = sumCauses(costs);
     const after = school.runningAtYearEnd();
@@ -33,10 +33,11 @@ const BUDGET_TABS = {
       y += 16;
     }
     y += 8;
-    page.plain(16, y, 'Approved by the town: ' + moneyText(school.approved.running), 'small', { color: THEME.color.dim });
+    page.plain(16, y, 'Current Year Expenditures: ' + moneyText(school.spentThisYear()), 'small', { color: school.money.running < 0 ? '#fca790' : '#ffffff' });
+    page.plain(16, y + 16, 'Approved by the town: ' + moneyText(school.approved.running), 'small', { color: THEME.color.dim });
 
     const x = 370;
-    page.text(x, 54, 'Construction account', 'panelTitle');
+    page.text(x, 54, 'New Construction Budget', 'panelTitle');
     page.plain(x, 72, moneyText(school.money.construction), 'heading');
     page.words(x, 94, 310, 'It stays from year to year, but over ' + moneyText(UNSPENT.free) + ' unspent annoys the town. Approved last: ' + moneyText(school.approved.construction) + '.', 'small', { color: THEME.color.dim });
     page.text(x, 146, 'Pay, compared to other schools', 'small', { color: THEME.color.title });
@@ -61,7 +62,7 @@ const BUDGET_TABS = {
     const known = school.forecast !== null;
     const students = school.studentsNextYear();
     page.words(16, 52, 660, school.votesDone === school.year && school.year > 0 && !school.voted ? 'The next vote is on day 17 of the coming year.'
-      : school.voted ? 'The town has voted. This summer you get ' + moneyText(school.voted.running) + ' to run the school and ' + moneyText(school.voted.construction) + ' for construction.'
+      : school.voted ? 'The town has voted. This summer you get ' + moneyText(school.voted.running) + ' for the Operating Budget and ' + moneyText(school.voted.construction) + ' for New Construction.'
         : final ? 'The requests are final. The town votes on the evening of day 17.'
           : 'You can change these until the evening of day 12. Next year: ' + (known ? '' : 'probably ') + 'about ' + students + ' students.', 'small');
     if (school.voted || school.phase !== 'school') {
@@ -71,7 +72,7 @@ const BUDGET_TABS = {
       const x = 16 + n * 345;
       const width = 320;
       const now = school.requestNow(kind);
-      page.text(x, 84, kind === 'running' ? 'Running the school' : 'Construction', 'panelTitle');
+      page.text(x, 84, kind === 'running' ? 'Operating Budget' : 'New Construction Budget', 'panelTitle');
       page.plain(x, 102, moneyText(now), 'title');
       page.plain(x + 170, 112, 'last: ' + moneyText(school.approved[kind]), 'small', { color: THEME.color.dim });
       const step = (amount, label) => ({ label: label, action: () => school.changeRequest(kind, now + amount), opts: { locked: final } });
@@ -112,7 +113,7 @@ const BUDGET_TABS = {
   votes(page, school) {
     page.table(16, 54, 668, 420, [
       { label: 'Year', width: 60, value: (r) => r.year, sort: (r) => r.year },
-      { label: 'For', width: 130, value: (r) => (r.kind === 'running' ? 'Running' : 'Construction') },
+      { label: 'For', width: 130, value: (r) => (r.kind === 'running' ? 'Operating' : 'New Construction') },
       { label: 'Asked', width: 120, value: (r) => moneyText(r.asked) },
       { label: 'Yes', width: 80, value: (r) => r.yes + '%' },
       { label: 'Result', width: 100, value: (r) => (r.passed ? 'Passed' : 'Lost'), color: (r) => (r.passed ? '#91db69' : '#fca790') },

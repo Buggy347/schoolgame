@@ -4,6 +4,7 @@
 //
 //  WHO is walking matters ("who" below):
 //    'school'     students and staff: not into places closed for construction
+//    'visitor'    alone only outside and in some rooms (see escorts.js)
 //    'principal'  everywhere there's a way
 //    'crew'       everywhere, also through temporary walls. Through real walls
 //                 only when there's no other way (they never get locked in)
@@ -214,7 +215,10 @@ Object.assign(SchoolScene.prototype, {
     if (!(isLast ? this.canStopAt(x1, y1, who) : this.isWalkableFor(x1, y1, who))) {
       return false;
     }
-    if (who === 'school') {
+    if (who === 'visitor' && !this.visitorArea()[this.tileIndex(x1, y1)]) {
+      return false;
+    }
+    if (who === 'school' || who === 'visitor') {
       // Closed for construction: only out of it, never in.
       const next = this.tileIndex(x1, y1);
       if (this.closedAt[next] && !this.closedAt[this.tileIndex(x0, y0)]) {

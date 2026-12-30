@@ -30,7 +30,7 @@ module.exports = {
       const out = [];
       s.money.construction = 5000000;
       T.use('wing', 20, 5, 33, 15);
-      T.use('door', 26, 15);
+      T.use('door', 26, 15); T.use('door', 33, 9);
       for (const use of Object.keys(ROOM_TYPES)) {
         T.use('room-' + use, 25, 9);
         if (!s.roomAt(25, 9).works) T.use('furnish', 25, 9);
@@ -131,8 +131,7 @@ module.exports = {
   },
   'planning: with the mouse': async (page, check) => {
     await page.run(() => { T.look(42, 31, 1); T.s.hintsSeen = HINTS.map((h) => h.key); });   // (no hint over the map)
-    await page.wait(100);
-    await page.key('b', 'KeyB', 66);
+    await page.wait(100);   // (the Construction tab is open from the start)
     const press = async (label) => {
       const at = await page.run((l) => T.clickables('bottom').find((b) => b.label.toLowerCase() === l), label.toLowerCase());
       if (!at) throw new Error('No button ' + label);

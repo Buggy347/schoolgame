@@ -50,7 +50,7 @@ WINDOWS.dev = {
     const needs = school.hiringNeeds().length;
     row('Staff', [
       { label: 'Hire everyone needed', action: () => {
-        const n = school.hireSuggested();
+        const n = school.hireSuggested(30, true);
         page.ui.showNote(counted(n, 'person', 'people') + ' hired');
       }, opts: { locked: needs === 0, paint: 'picked' } },
     ]);
@@ -63,7 +63,7 @@ WINDOWS.dev = {
     row('Money', [
       // (While planning, the fund is worked out from what's built.)
       { label: '+$100k construction', action: () => { school.money.construction += 100000; }, opts: { locked: planning } },
-      { label: '+$100k running', action: () => { school.money.running += 100000; }, opts: { locked: planning } },
+      { label: '+$100k operating', action: () => { school.money.running += 100000; school.yearBudget += 100000; }, opts: { locked: planning } },
     ]);
     row('Moods', [
       { label: 'Everyone happier', action: () => school.cheerUp(10) },

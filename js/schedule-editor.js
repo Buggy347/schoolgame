@@ -151,21 +151,28 @@ Object.assign(SchoolScene.prototype, {
 
 // ----- THE TAB -----
 
-const MASTER = { names: 122, row: 31, top: 94, bottom: 366 };
+const MASTER = { names: 122, row: 31, guide: 76, top: 178, bottom: 398 };
 
 function drawScheduleTab(page, args, school) {
   const running = school.phase === 'school';
   const canResize = !running || school.day === 1;
-  page.buttons(16, 48, 440, [
-    { label: 'Suggest a master schedule', action: () => { school.suggestMaster(); args.lesson = args.spot = null; args.problem = ''; }, opts: { paint: school.lessons.length === 0 ? 'picked' : 'normal' } },
-    { label: 'Assign students', action: () => { school.assignStudentsNow(); args.lesson = args.spot = null; }, opts: { locked: school.lessons.length === 0, paint: school.assignOld ? 'picked' : 'normal' } },
-    { label: 'Clear it', action: () => { school.clearMaster(); args.lesson = args.spot = null; }, opts: { locked: running || school.lessons.length === 0 } },
+  const none = school.lessons.length === 0;
+  const forget = () => { args.lesson = args.spot = null; args.problem = ''; args.clearing = false; };
+  page.buttons(16, 48, 500, args.clearing && !none ? [
+    { label: 'Yes, clear the whole schedule', action: () => { school.clearMaster(); forget(); }, opts: { paint: 'picked' } },
+    { label: 'No, keep it', action: () => { args.clearing = false; } },
+  ] : [
+    { label: 'Auto Populate New Master Schedule', action: () => { school.autoSchedule(); forget(); }, opts: { paint: none ? 'picked' : 'normal' } },
+    { label: 'Assign students', action: () => { school.assignStudentsNow(); forget(); }, opts: { locked: none, paint: school.assignOld ? 'picked' : 'normal' } },
+    { label: 'Clear schedule', action: () => { args.clearing = true; }, opts: { locked: none, paint: 'danger' } },
   ]);
   const sizes = SCHEDULE_RULES.classSizes;
   page.plain(page.width - 24 - sizes.length * 32, 50, 'At most in a class:', 'small').setOrigin(1, 0);
   page.buttons(page.width - 18 - sizes.length * 32, 48, sizes.length * 34, sizes.map((n) => ({
     label: String(n), action: () => { school.classSize = n; school.masterChanged(); }, opts: { picked: school.classSize === n, locked: !canResize, pad: { x: 5, y: 1 } },
   })));
+
+  drawScheduleGuide(page, args, school, running);
 
   // The grid: a row for each teacher, and rows for classes nobody teaches.
   const wide = Math.floor((page.width - MASTER.names - 26) / PERIODS.length);
@@ -179,11 +186,11 @@ function drawScheduleTab(page, args, school) {
   args.firstRow = clamp(args.firstRow || 0, 0, Math.max(0, rows.length - shown));
   if (rows.length > shown) {
     page.onWheel = (d) => { args.firstRow = clamp(args.firstRow + d, 0, rows.length - shown); page.ui.pageOld = true; };
-    page.plain(16, 76, 'Mouse wheel: more', 'small', { color: THEME.color.dim });
+    page.plain(16, MASTER.top - 18, 'Mouse wheel: more', 'small', { color: THEME.color.dim });
   }
-  ALL_PERIODS.forEach((p) => page.plain(16 + MASTER.names + p * wide, 76, (p + 1) + '.  ' + clockText(PERIODS[p].start).replace(/ .m$/, ''), 'small', { color: THEME.color.title }));
+  ALL_PERIODS.forEach((p) => page.plain(16 + MASTER.names + p * wide, MASTER.top - 18, (p + 1) + '.  ' + clockText(PERIODS[p].start).replace(/ .m$/, ''), 'small', { color: THEME.color.title }));
   if (rows.length === 0) {
-    page.words(16, 110, 500, 'Nobody teaches here yet. Hire teachers first (the Staff tab), or press "Suggest a Master Schedule" to see what\'s needed.', 'small');
+    page.words(16, MASTER.top + 14, 600, 'Nobody teaches here yet. Hire teachers first, on the Staff tab.', 'small');
   }
   const picked = school.lessons.find((l) => l.id === args.lesson) || null;
   rows.slice(args.firstRow, args.firstRow + shown).forEach((row, n) => {
@@ -236,19 +243,47 @@ function drawScheduleTab(page, args, school) {
   }
 }
 
-// Nothing is picked: what to do, and what's missing.
+// At the top: how a schedule works, for someone who has never made one.
+function drawScheduleGuide(page, args, school, running) {
+  const steps = [
+    'Every student needs ' + CLASSES_EACH + ' different classes and one lunch each day. Lunch is in period 4, 5 or 6.',
+    'Every class needs a teacher who knows the subject and a room with enough seats.',
+    'The easy way: press "Auto Populate New Master Schedule". It plans every class and gives each student a schedule.',
+    'The hands-on way: click a + to add a class. Click a class to change it. Then press "Assign Students".',
+  ];
+  page.add(page.ui.add.rectangle(12, MASTER.guide - 2, page.width - 24, 80, 0x3e3546, 0.7).setOrigin(0, 0));
+  steps.forEach((text, n) => {
+    page.plain(20, MASTER.guide + 2 + n * 18, (n + 1) + '.', 'small', { color: THEME.color.title });
+    page.plain(38, MASTER.guide + 2 + n * 18, text, 'small', { color: '#ffffff' });
+  });
+}
+
+// Nothing is picked: how it's going, and what's wrong.
 function drawScheduleState(page, args, school, top) {
   page.text(16, top, 'Students', 'panelTitle');
   const full = school.fullSchedules();
   const all = school.students.length;
   page.plain(16, top + 20, full + ' of ' + all + ' have a full day: ' + CLASSES_EACH + ' classes and a lunch', 'small', { color: full === all ? '#91db69' : '#f9c22b' });
-  page.words(16, top + 42, 330, (school.lessons.length === 0 ? 'Press "Suggest a Master Schedule", or click an empty spot to place a class yourself.'
-    : school.assignOld ? 'Something changed. Press "Assign Students" to give everyone their classes.'
-      : 'Click a class to change it, or an empty spot to add one. What you place yourself stays when you ask for a suggestion.') +
-    '\n\nFr, So, Jr, Sr: freshman to senior. Under each class: its room and how many students it has.', 'small', { color: THEME.color.dim });
-  page.text(400, top, 'What\'s missing', 'panelTitle');
+  page.words(16, top + 42, 320, (school.assignOld && school.lessons.length > 0 ? 'Something changed. Press "Assign Students" to give everyone their classes.\n' : '') +
+    'Fr, So, Jr and Sr mean freshman, sophomore, junior and senior. Under each class you see its room and its number of students.', 'small', { color: THEME.color.dim });
+  // The issues, in a box that stands out: red, or green when there are none.
   const problems = school.scheduleProblems();
-  page.words(400, top + 20, page.width - 416, problems.length ? problems.join('\n') : 'Nothing: every class has a teacher, a room and enough seats, and every student has a full day.', 'small', { color: problems.length ? '#fca790' : '#91db69' });
+  const bad = problems.length > 0;
+  const x = 352;
+  const width = page.width - x - 14;
+  const height = page.height - top - 10;
+  page.add(page.ui.add.rectangle(x, top - 2, width, height, bad ? 0x5a2430 : 0x165a4c, 0.55).setOrigin(0, 0).setStrokeStyle(2, bad ? 0xe83b3b : 0x1ebc73));
+  page.plain(x + 10, top + 2, 'Current Scheduling Issues:', 'heading', { color: '#ffffff' });
+  if (!bad) {
+    page.words(x + 10, top + 27, width - 20, 'None! Every class has a teacher, a room and enough seats. Every student has a full day.', 'small', { color: '#91db69' });
+    return;
+  }
+  // (Two columns when there are many.)
+  const rows = Math.floor((height - 30) / 16);
+  const half = problems.length > rows ? (width - 20) / 2 : width - 20;
+  problems.slice(0, rows * 2).forEach((text, n) => {
+    fitPlain(page.plain(x + 10 + Math.floor(n / rows) * half, top + 27 + (n % rows) * 16, '', 'small', { color: '#ffffff' }), '• ' + text, half - 6);
+  });
 }
 
 // An empty spot: which course?

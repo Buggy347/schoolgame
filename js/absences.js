@@ -107,9 +107,28 @@ Object.assign(SchoolScene.prototype, {
     return (own.length > 0 ? own : this.roomsFor('single')).filter((r) => this.canReachRoom(r));
   },
   // How long someone walks to a room, in minutes (null: no way).
-  minutesTo(p, room) {
-    const path = this.followMap(p.tileX, p.tileY, this.distanceMap('room-' + room.id, () => room.tiles));
+  minutesTo(p, room, from = this.tileIndex(p.tileX, p.tileY)) {
+    const path = this.followMap(this.tileX(from), this.tileY(from), this.distanceMap('room-' + room.id, () => room.tiles));
     return path ? path.length / p.speed / (TIME.msPerMinute / 1000) * 1.2 : null;
+  },
+  // How long a break in this room takes, with the walk there and on to the next class
+  // (or back, for everyone else). Null: no way.
+  breakTakes(p, room, minutes) {
+    const walk = room ? this.minutesTo(p, room) : 0;   // (no room: they eat where they are)
+    const next = this.nextClassRoom(p);
+    const on = walk !== null && next ? this.minutesTo(p, next, room ? room.tiles[0] : undefined) : walk;
+    return walk === null || on === null ? null : walk + minutes + on;
+  },
+  // The room of the class a teacher has now or next today.
+  nextClassRoom(p) {
+    const now = p.role === 'teacher' ? this.periodNow() : -1;
+    for (let n = now; now >= 0 && n < PERIODS.length; n++) {
+      const lesson = this.lessonOfTeacher(p.id, n);
+      if (lesson) {
+        return this.rooms[lesson.room] || null;
+      }
+    }
+    return null;
   },
   // Until when is someone free now? (Before the class of a teacher; a cook
   // serves lunch first.)
@@ -169,10 +188,10 @@ Object.assign(SchoolScene.prototype, {
     if (toilet) {
       const rooms = this.staffRestrooms();
       const room = rooms.find((r) => r.tiles.some((i) => this.buildings[i] === 'stall' && !this.taken[i]));
-      const walk = room && this.minutesTo(p, room);
+      const takes = room ? this.breakTakes(p, room, BREAKS.toilet.minutes + BREAKS.toilet.spare) : null;
       if (rooms.length === 0) {
         p.wcAt.shift();
-      } else if (room && walk !== null && 2 * walk + BREAKS.toilet.minutes + BREAKS.toilet.spare <= left) {
+      } else if (takes !== null && takes <= left) {
         p.wcAt.shift();
         p.rest = { kind: 'toilet', room: room.id, until: null };
         return 'break-' + room.id;
@@ -182,8 +201,8 @@ Object.assign(SchoolScene.prototype, {
       // The staff room, a cafeteria with places to spare, or where they are.
       const seats = (r) => r.tiles.filter((i) => ['table', 'sofa', 'bench'].includes(this.buildings[i]) && !this.taken[i]).length;
       const room = this.roomsFor('staffroom').find((r) => seats(r) > 0) || this.roomsFor('cafeteria').find((r) => seats(r) >= 6 && !this.lunchOn()) || null;
-      const walk = room ? this.minutesTo(p, room) : 0;
-      if (walk !== null && 2 * walk + BREAKS.lunch.minutes + BREAKS.lunch.spare <= left) {
+      const takes = this.breakTakes(p, room, BREAKS.lunch.minutes + BREAKS.lunch.spare);
+      if (takes !== null && takes <= left) {
         p.rest = { kind: 'lunch', room: room ? room.id : 0, until: null };
         return 'break-' + p.rest.room;
       }
@@ -246,7 +265,15 @@ Object.assign(SchoolScene.prototype, {
         }
       } else {
         const parent = this.personById(h.parent);
-        if (!parent || !parent.here || this.hasArrived(parent)) {
+        const there = parent && parent.here;
+        if (there && !this.hasArrived(parent)) {
+          continue;
+        }
+        if (there && !h.meet && !this.isClose(s, parent)) {
+          h.meet = true;   // to the parent, who waits at the entrance
+          this.leaveSeat(s);
+          s.path = this.findPathToAny(s.tileX, s.tileY, this.spotsBy(this.tileIndex(parent.tileX, parent.tileY))) || [];
+        } else if (!there || this.isClose(s, parent) || this.hasArrived(s)) {
           h.done = true;   // together to the gate
           s.wentHome = h.why;
         }

@@ -5,10 +5,11 @@ function skillWord(skill) {
   return skill >= 80 ? 'excellent' : skill >= 65 ? 'good' : skill >= 45 ? 'fine' : skill >= 30 ? 'weak' : 'poor';
 }
 
-// Only teachers have it: how well they keep a class in order (see supervision.js).
+// How well a teacher keeps a class in order, and anyone else the space around
+// them (see supervision.js).
 const MANAGEMENT_COLUMN = (school) => ({
-  label: 'Control', width: 78, value: (p) => (p.role === 'teacher' ? school.managementOf(p) + ' ' + skillWord(school.managementOf(p)) : ''),
-  sort: (p) => (p.role === 'teacher' ? school.managementOf(p) : -1), color: (p) => barText(school.managementOf(p) + 10),
+  label: 'Classroom Management\nor Supervision', width: 134, value: (p) => school.managementOf(p) + ' ' + skillWord(school.managementOf(p)),
+  sort: (p) => school.managementOf(p), color: (p) => barText(school.managementOf(p) + 10),
 });
 
 function staffJob(p) {
@@ -56,8 +57,8 @@ function drawStaffTab(page, args, school) {
       }
     }
     page.table(16, y, 750, page.height - y - 10, [
-      { label: 'Name', width: 140, value: (p) => p.last + ', ' + p.first, sort: (p) => p.last, color: () => '#ffffff' },
-      { label: 'Job', width: 180, value: (p) => staffJob(p), sort: (p) => p.role + p.main },
+      { label: 'Name', width: 124, value: (p) => p.last + ', ' + p.first, sort: (p) => p.last, color: () => '#ffffff' },
+      { label: 'Job', width: 156, value: (p) => staffJob(p), sort: (p) => p.role + p.main },
       { label: 'Skill', width: 80, value: (p) => p.skill + ' ' + skillWord(p.skill), sort: (p) => p.skill, color: (p) => barText(p.skill + 10) },
       MANAGEMENT_COLUMN(school),
       { label: 'Mood', width: 50, value: (p) => Math.round(p.mood), sort: (p) => p.mood, color: (p) => barText(p.mood) },
@@ -79,8 +80,8 @@ function drawStaffTab(page, args, school) {
     y += 20;
   }
   page.table(16, y, 750, page.height - y - 10, [
-    { label: 'Name', width: 140, value: (p) => p.last + ', ' + p.first, sort: (p) => p.last, color: () => '#ffffff' },
-    { label: 'Job', width: 190, value: (p) => staffJob(p), sort: (p) => p.role + p.main },
+    { label: 'Name', width: 126, value: (p) => p.last + ', ' + p.first, sort: (p) => p.last, color: () => '#ffffff' },
+    { label: 'Job', width: 162, value: (p) => staffJob(p), sort: (p) => p.role + p.main },
     { label: 'Skill', width: 80, value: (p) => p.skill + ' ' + skillWord(p.skill), sort: (p) => p.skill, color: (p) => barText(p.skill + 10) },
     MANAGEMENT_COLUMN(school),
     { label: 'Personality', width: 100, value: (p) => STAFF_TRAITS[p.trait].name, sort: (p) => p.trait },
@@ -110,15 +111,17 @@ function drawStaffPerson(page, args, school, p) {
   }
   let y = 140;
   const line = (label, value, color) => {
-    page.text(16, y, label, 'small', { color: THEME.color.title });
+    const name = page.text(16, y, label, 'small', { color: THEME.color.title });
     const text = page.words(130, y, 230, value, 'small', { color: color || '#ffffff' });
-    y += Math.max(18, text.height + 4);
+    y += Math.max(18, name.height + 4, text.height + 4);
   };
   line('Job', ROLES[p.role].text);
   line('Skill', p.skill + ', ' + skillWord(p.skill));
+  const m = school.managementOf(p);
   if (p.role === 'teacher') {
-    const m = school.managementOf(p);
-    line('Class control', m + ', ' + skillWord(m) + ' classroom management: ' + (m >= 60 ? 'less' : m >= 40 ? 'some' : 'more') + ' trouble in class', barText(m + 10));
+    line('Classroom\nManagement', m + ', ' + skillWord(m) + ': ' + (m >= 60 ? 'less' : m >= 40 ? 'some' : 'more') + ' trouble in class', barText(m + 10));
+  } else {
+    line('Supervision', m + ', ' + skillWord(m) + ': students near them get into ' + (m >= 60 ? 'much less' : m >= 40 ? 'less' : 'a little less') + ' trouble', barText(m + 10));
   }
   line('Personality', STAFF_TRAITS[p.trait].name + ': ' + STAFF_TRAITS[p.trait].text);
   line('Salary', moneyText(school.salaryOf(p)) + ' a year');

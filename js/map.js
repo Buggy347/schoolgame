@@ -85,7 +85,7 @@ Object.assign(SchoolScene.prototype, {
     if (!kind) {
       return;
     }
-    BUILDING_ART[kind](g, px, py, (dx, dy) => this.buildingAt(x + dx, y + dy));
+    drawBuilding(g, kind, px, py, (dx, dy) => this.buildingAt(x + dx, y + dy), this.turns[i]);
   },
 
   // The overlay: what is planned but not built yet, and what is closed.

@@ -91,12 +91,23 @@ module.exports['screens: the keys'] = async (page, check) => {
   const esc = () => key('Escape', 'Escape', 27);
   const state = () => page.run(() => ({ window: T.ui.window && T.ui.window.name, side: T.ui.panels.side && T.ui.panels.side.name, bottom: T.ui.panels.bottom && T.ui.panels.bottom.name,
     menu: T.ui.menuOpen, speed: T.s.speed, auto: T.s.auto, phase: T.s.phase }));
+  // Is this window open (null: none)? A busy computer gets a second to draw it.
+  const shows = async (name) => {
+    for (let n = 0; n < 10 && ((await state()).window || null) !== name; n++) {
+      await page.wait(100);
+    }
+    return ((await state()).window || null) === name;
+  };
   await key('p');
   check((await state()).window === 'plus' && await page.run('T.ui.window.args.tab') === 'staff', 'PlusSchool opens at the staff while planning');
   await key('p');
   await key('`', 'Backquote', 192);
   check((await state()).window === 'dev', 'the dev tools open while planning');
   await key('`', 'Backquote', 192);
+  await page.wait(100);
+  check((await state()).bottom === 'build', 'the build panel is open from the start');
+  await key('b');
+  check(!(await state()).bottom, 'B closes it');
   await key('b');
   check((await state()).bottom === 'build', 'B opens the build panel');
   await esc();
@@ -105,12 +116,13 @@ module.exports['screens: the keys'] = async (page, check) => {
   await page.wait(100);
   for (const [k, name, code, n] of [['p', 'plus'], ['h', 'plus'], ['m', 'budget'], ['v', 'approval'], ['g', 'building'], ['`', 'dev', 'Backquote', 192]]) {
     await key(k, code, n);
-    check((await state()).window === name, k + ' opens ' + name);
+    check(await shows(name), k + ' opens ' + name);
     await key(k, code, n);
-    check(!(await state()).window, k + ' closes it again');
+    check(await shows(null), k + ' closes it again');
     await key(k, code, n);
+    check(await shows(name), k + ' opens ' + name + ' once more');
     await esc();
-    check(!(await state()).window, 'Esc closes ' + name);
+    check(await shows(null), 'Esc closes ' + name);
   }
   for (const [k, name, code, n] of [['j', 'project']]) {
     await key(k, code, n);

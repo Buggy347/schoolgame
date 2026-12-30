@@ -1,12 +1,18 @@
 // top-bar.js - part of the school game (index.html lists every file).
 //  The bar at the top: the Menu button, the speed buttons, the date and time,
-//  the money, and how happy everyone is. Under it: short notes. (Methods of
-//  the UI scene.)
+//  and how happy everyone is. The second row: the money. Under it: short
+//  notes. (Methods of the UI scene.)
 
-// noteTime: how long a note shows, in ms;  bars: where the approval bars start,
-// from the right;  money: where the money ends (well apart from the bars)
-const TOP_BAR = { height: 36, noteTime: 3500, bars: 174, money: 200 };
+// row: the height of the first row;  height: both rows;  noteTime: how long a note
+// shows, in ms;  bars: how far each approval bar is from the next
+const TOP_BAR = { row: 36, height: 63, noteTime: 3500, bars: 100 };
 const MONEY_COLORS = { good: '#91db69', bad: '#fca790' };
+// The money boxes, from the left. planning: true: also before opening day.
+const MONEY_BOXES = [
+  { label: 'Operating Budget', amount: (school) => school.yearBudget, bad: (school) => school.yearBudget < 0 },
+  { label: 'Current Year Expenditures', amount: (school) => school.spentThisYear(), bad: (school) => school.money.running < 0 },
+  { label: 'New Construction Budget', amount: (school) => school.money.construction, bad: (school) => school.money.construction < 0, planning: true },
+];
 
 Object.assign(UIScene.prototype, {
 
@@ -26,21 +32,28 @@ Object.assign(UIScene.prototype, {
       return { button: button, speed: choice.speed };
     });
 
-    const middle = TOP_BAR.height / 2;
+    const middle = TOP_BAR.row / 2;
     this.clockLabel = uiText(this, x + 8, middle, '', 'panelTitle', { color: THEME.color.text }).setOrigin(0, 0.5);
 
-    // The money: building and running the school. A click opens the budget.
-    this.moneyLabel = uiText(this, VIEW_WIDTH - TOP_BAR.money, middle, '', 'panelTitle', { plain: true, color: MONEY_COLORS.good }).setOrigin(1, 0.5)
-      .setInteractive({ useHandCursor: true });
-    this.moneyLabel.on('pointerdown', () => WINDOWS.budget && this.toggleWindow('budget'));
+    // The money: a box for each amount, next to each other. A click opens the budget.
+    const wide = this.moneyWide = Math.min(280, (VIEW_WIDTH - 12 - 2 * 6) / 3);
+    const tall = TOP_BAR.height - TOP_BAR.row - 4;
+    this.moneyBoxes = MONEY_BOXES.map((def) => {
+      const back = this.add.rectangle(0, 0, wide, tall, 0x3e3546).setOrigin(0, 0).setStrokeStyle(1, 0x625565).setInteractive({ useHandCursor: true });
+      back.name = def.label;
+      back.on('pointerdown', () => WINDOWS.budget && this.school.phase !== 'planning' && this.toggleWindow('budget'));
+      const name = uiText(this, 8, tall / 2, def.label, 'small').setOrigin(0, 0.5);
+      const amount = uiText(this, wide - 8, tall / 2, '', 'panelTitle', { plain: true }).setOrigin(1, 0.5);
+      return { def: def, amount: amount, box: this.add.container(0, TOP_BAR.row, [back, name, amount]) };
+    });
 
-    // The three groups: a letter and a bar each. A click tells why.
-    this.approvalBars = [['students', 'Students'], ['staff', 'Staff'], ['town', 'Town']].map(([key, label], n) => {
-      const left = VIEW_WIDTH - TOP_BAR.bars + n * 58;
+    // The three groups: a name and a bar each. A click tells why.
+    this.approvalBars = [['students', 'Student Approval'], ['staff', 'Staff Approval'], ['town', 'Town Approval']].map(([key, label], n) => {
+      const left = VIEW_WIDTH - (3 - n) * TOP_BAR.bars;
       const name = uiText(this, left, 3, label, 'small');
-      const back = this.add.rectangle(left, 21, 50, 8, 0x3e3546).setOrigin(0, 0);
-      const bar = this.add.rectangle(left, 21, 50, 8, 0x1ebc73).setOrigin(0, 0);
-      const spot = this.add.rectangle(left, 0, 54, TOP_BAR.height, 0xffffff, 0.001).setOrigin(0, 0).setInteractive({ useHandCursor: true });
+      const back = this.add.rectangle(left, 21, 92, 8, 0x3e3546).setOrigin(0, 0);
+      const bar = this.add.rectangle(left, 21, 92, 8, 0x1ebc73).setOrigin(0, 0);
+      const spot = this.add.rectangle(left, 0, 96, TOP_BAR.row, 0xffffff, 0.001).setOrigin(0, 0).setInteractive({ useHandCursor: true });
       spot.on('pointerdown', () => WINDOWS.approval && this.toggleWindow('approval', { group: key }));
       return { key: key, parts: [name, back, bar, spot], bar: bar };
     });
@@ -62,12 +75,19 @@ Object.assign(UIScene.prototype, {
       paintButton(b.button, b.speed === school.speed ? 'picked' : 'normal');
     }
     const planning = school.phase === 'planning';
-    this.clockLabel.setText(planning ? 'Planning' : school.dateText() + ' · ' + clockText(school.minute));
-    this.moneyLabel.setText(planning ? 'Construction fund ' + moneyText(school.money.construction)
-      : 'Building ' + shortMoney(school.money.construction) + '  Running ' + shortMoney(school.money.running));
-    this.moneyLabel.setColor(school.money.construction < 0 || school.money.running < 0 ? MONEY_COLORS.bad : MONEY_COLORS.good);
+    this.clockLabel.setText(planning ? 'Planning Stage' : school.dateText() + ' · ' + clockText(school.minute));
+    // (Before opening day there's only money to build with.)
+    let x = 6;
+    for (const m of this.moneyBoxes) {
+      const there = !planning || !!m.def.planning;
+      m.box.setVisible(there);
+      if (there) {
+        m.box.setX(x);
+        x += this.moneyWide + 6;
+        m.amount.setText(moneyText(m.def.amount(school))).setColor(m.def.bad(school) ? MONEY_COLORS.bad : MONEY_COLORS.good);
+      }
+    }
     const shown = !planning && !!school.approval;
-    this.moneyLabel.setX(shown ? VIEW_WIDTH - TOP_BAR.money : VIEW_WIDTH - 10);
     this.autoButton.setVisible(this.hasAutoButton());
     this.autoButton.setText('Auto Respond to Incidents: ' + (school.auto ? 'On' : 'Off'));
     paintButton(this.autoButton, school.auto ? 'picked' : 'normal');
@@ -75,7 +95,7 @@ Object.assign(UIScene.prototype, {
       a.parts.forEach((p) => p.setVisible(shown));
       if (shown) {
         const value = school.approval[a.key];
-        a.bar.setSize(Math.max(1, value / 2), 8).setFillStyle(barColor(value));
+        a.bar.setSize(Math.max(1, value * 0.92), 8).setFillStyle(barColor(value));
       }
     }
   },

@@ -426,6 +426,7 @@ Object.assign(SchoolScene.prototype, {
     this.roomsCheckedAt = -1;
     this.scheduleChanged();
   },
+  // (During the year too: everyone has an empty day until there's a new one.)
   clearMaster() {
     this.lessons = [];
     this.students.forEach((s) => { s.schedule = null; s.picks = null; });

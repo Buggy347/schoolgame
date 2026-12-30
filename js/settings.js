@@ -62,7 +62,7 @@ const SCHOOL_PATH = { left: 39, right: 40, top: 47, color: 0xab947a };
 const PRINCIPAL_START = { x: 40, y: 48 };   // the tile the principal starts on
 
 // ----- THE START -----
-const START_MONEY = 1360000;    // the construction fund for the first school
+const START_MONEY = 1650000;    // the construction fund for the first school
 const START_STUDENTS = 40;      // on the first day, in all four grades
 const MIN_WING = 4;             // the smallest new building, in tiles each way
 

@@ -11,7 +11,9 @@ Object.assign(SchoolScene.prototype, {
   setupBuilding() {
     this.tool = null;   // the picked tool: a key of TOOLS, or null
     this.drag = null;   // the tile a drag started on: { x, y }, or null
+    this.toolTurn = null;   // how the player turned it (0 to 3), or null: by itself
     this.buildPreview = this.add.graphics().setDepth(7);
+    this.buildGhost = this.add.graphics().setDepth(7.1).setAlpha(0.75);   // the furniture as it will stand
     this.priceTag = uiText(this, 0, 0, '', 'panelTitle', { backgroundColor: '#2e222fe6', padding: { x: 6, y: 3 } })
       .setDepth(8).setOrigin(0, 1).setVisible(false);
   },
@@ -24,6 +26,66 @@ Object.assign(SchoolScene.prototype, {
       this.scene.get('UI').pageOld = true;   // (the picked one stands out)
     }
     this.drag = null;
+    this.toolTurn = null;
+  },
+
+  // ----- TURNING (the R key) -----
+
+  // Can the picked tool be turned?
+  canTurnTool() {
+    const tool = TOOLS[this.tool];
+    return !!tool && (tool.act === 'lunchtable' || (!!tool.build && !BUILDINGS[tool.build].fixed));
+  },
+  turnTool() {
+    const now = this.toolTurn !== null ? this.toolTurn : this.shownTurn || 0;
+    this.toolTurn = (now + 1) % 4;
+    playSound(this, 'click');
+  },
+  // Which way this furniture goes on these tiles: how the player turned it,
+  // or with its back to the wall that most of them stand at.
+  turnFor(tiles, kind) {
+    if (BUILDINGS[kind].fixed) {
+      return 0;
+    }
+    if (this.toolTurn !== null) {
+      return this.toolTurn;
+    }
+    if (!BUILDINGS[kind].back) {
+      return 0;
+    }
+    const walls = [0, 3, 1, 2].map((turn) => ({ turn: turn, count: tiles.filter((i) => this.isWallAt(this.tileBehind(i, turn))).length }));
+    return walls.reduce((best, w) => (w.count > best.count ? w : best)).turn;
+  },
+  // A wall to hang or put something against? (Not a door.)
+  isWallAt(i) {
+    const kind = i >= 0 ? this.seenBuilding(i) : null;
+    return this.isWallKind(kind) && kind !== 'door';
+  },
+  // The two tiles for a whiteboard at tile i, on a wall: { turn, tiles }, or null.
+  boardSpot(i) {
+    for (const turn of this.toolTurn !== null ? [this.toolTurn] : [0, 3, 1, 2]) {
+      const right = this.turnStep(1, 0, turn);
+      for (const side of [0, -1]) {   // (the mouse is on its left half, or on its right one)
+        const tiles = [side, side + 1].map((n) => ({ x: this.tileX(i) + right.dx * n, y: this.tileY(i) + right.dy * n }))
+          .filter((t) => this.isOnMap(t.x, t.y)).map((t) => this.tileIndex(t.x, t.y));
+        if (tiles.length === 2 && tiles.every((t) => this.isWallAt(this.tileBehind(t, turn)) && this.placeChange(t, 'board'))) {
+          return { turn: turn, tiles: tiles };
+        }
+      }
+    }
+    return null;
+  },
+  // The other half of the whiteboard on tile i, or -1.
+  boardHalf(i) {
+    const kind = this.seenBuilding(i);
+    if (kind !== 'board' && kind !== 'boardend') {
+      return -1;
+    }
+    const step = this.turnStep(kind === 'board' ? 1 : -1, 0, this.seenTurn(i));
+    const x = this.tileX(i) + step.dx;
+    const y = this.tileY(i) + step.dy;
+    const n = this.isOnMap(x, y) ? this.tileIndex(x, y) : -1;
+    return n >= 0 && this.seenBuilding(n) === (kind === 'board' ? 'boardend' : 'board') && this.seenTurn(n) === this.seenTurn(i) ? n : -1;
   },
 
   // ----- WHAT THE PLAYER SEES -----
@@ -36,11 +98,16 @@ Object.assign(SchoolScene.prototype, {
   seenBuilding(i) {
     return this.seen(i, 'building');
   },
+  seenTurn(i) {
+    const planned = this.plannedChange(i);
+    return planned && 'building' in planned ? planned.turn || 0 : this.turns[i];
+  },
 
   // Every frame, with a tool picked: show what it would do, and do it once
   // the mouse button is let go (wherever the mouse is by then).
   updateBuilding() {
     this.buildPreview.clear();
+    this.buildGhost.clear();
     this.priceTag.setVisible(false);
     if (!this.tool) {
       return;
@@ -53,6 +120,7 @@ Object.assign(SchoolScene.prototype, {
       return;
     }
     const result = this.toolChanges(this.tool, tiles);
+    this.shownTurn = result.turn;
     if (this.drag && !pointer.leftButtonDown()) {
       this.drag = null;
       this.useTool(result);
@@ -69,6 +137,7 @@ Object.assign(SchoolScene.prototype, {
       this.buildPreview.fillStyle(fine && !result.removes ? PREVIEW_COLORS.good : PREVIEW_COLORS.bad, good.has(i) ? 0.45 : 0.15)
         .fillRect(this.tileX(i) * TILE_SIZE + 1, this.tileY(i) * TILE_SIZE + 1, TILE_SIZE - 2, TILE_SIZE - 2);
     }
+    this.drawGhost(result, tiles);
     const why = result.why || (tooMuch ? 'Too expensive: ' + moneyText(price) : '');
     if (why || result.changes.length > 0) {
       this.priceTag.setText(why || (refund ? 'Money back' : moneyText(price)))
@@ -79,12 +148,43 @@ Object.assign(SchoolScene.prototype, {
     }
   },
 
+  // The furniture itself, see-through, where it would go. (Also where it can't: with a red box.)
+  drawGhost(result, tiles) {
+    const kinds = new Map();
+    result.changes.forEach(([i, c]) => c.building && kinds.set(i, { kind: c.building, turn: c.turn || 0 }));
+    const tool = TOOLS[this.tool];
+    if (result.changes.length === 0 && tool.act === 'lunchtable') {
+      tiles.forEach((i, n) => kinds.set(i, { kind: this.lunchTableKind(n), turn: (this.toolTurn || 0) % 2 }));
+    } else if (result.changes.length === 0 && tool.build && tiles.length === 1) {
+      kinds.set(tiles[0], { kind: tool.build, turn: this.turnFor(tiles, tool.build) });
+    }
+    for (const [i, { kind, turn }] of kinds) {
+      const x = this.tileX(i);
+      const y = this.tileY(i);
+      drawBuilding(this.buildGhost, kind, x * TILE_SIZE, y * TILE_SIZE, (dx, dy) => {
+        if (!this.isOnMap(x + dx, y + dy)) {
+          return null;
+        }
+        const n = this.tileIndex(x + dx, y + dy);
+        return kinds.has(n) ? kinds.get(n).kind : this.seenBuilding(n);
+      }, turn);
+    }
+  },
+
   // The tiles the tool covers, from where the drag started to "end" (only
   // "end" while nothing is dragged), as tile numbers.
   toolTiles(end) {
     const start = this.drag || end;
-    const { shape, size } = TOOLS[this.tool];
+    const { shape, act } = TOOLS[this.tool];
+    if (shape === 'board') {
+      const spot = this.boardSpot(this.tileIndex(end.x, end.y));
+      return spot ? spot.tiles : [this.tileIndex(end.x, end.y)];
+    }
     if (shape === 'stamp') {
+      let size = TOOLS[this.tool].size;
+      if (act === 'lunchtable' && this.toolTurn % 2) {   // (turned)
+        size = { width: size.height, height: size.width };
+      }
       const x = clamp(end.x - Math.floor(size.width / 2), 0, MAP_WIDTH - size.width);
       const y = clamp(end.y - Math.floor(size.height / 2), 0, MAP_HEIGHT - size.height);
       return this.boxTiles(x, y, x + size.width - 1, y + size.height - 1);
@@ -118,6 +218,11 @@ Object.assign(SchoolScene.prototype, {
     if (tool.act === 'lunchtable') {
       return this.lunchTableChanges(tiles);
     }
+    if (tool.act === 'board') {
+      const spot = this.boardSpot(tiles[0]);
+      return !spot ? { changes: [], why: 'A whiteboard hangs on a wall, and needs 2 free tiles next to each other.' }
+        : { changes: spot.tiles.map((i, n) => [i, { building: n === 0 ? 'board' : 'boardend', turn: spot.turn }]), turn: spot.turn };
+    }
     if (tool.act === 'remove') {
       return this.removeChanges(tiles);
     }
@@ -134,8 +239,9 @@ Object.assign(SchoolScene.prototype, {
       return this.furnishAllChanges(tiles);
     }
     const changes = [];
+    const turn = tool.cover ? 0 : this.turnFor(tiles, tool.build);
     for (const i of tiles) {
-      const change = tool.cover ? this.coverChange(i, tool.cover) : this.placeChange(i, tool.build);
+      const change = tool.cover ? this.coverChange(i, tool.cover) : this.placeChange(i, tool.build, turn);
       if (change) {
         changes.push([i, change]);
       }
@@ -145,7 +251,7 @@ Object.assign(SchoolScene.prototype, {
     if (slabs.length > 0) {
       this.withWing(slabs, 'new');
     }
-    return { changes: changes, why: changes.length === 0 ? this.whyNot(tiles[0], tool) : '' };
+    return { changes: changes, turn: turn, why: changes.length === 0 ? this.whyNot(tiles[0], tool) : '' };
   },
 
   whyNot(i, tool) {
@@ -179,11 +285,15 @@ Object.assign(SchoolScene.prototype, {
 
   // A cafeteria table with its benches: all of it, or nothing.
   lunchTableChanges(tiles) {
-    const kindAt = (n) => LUNCH_TABLE.rows[Math.floor(n / LUNCH_TABLE.width)];
-    if (tiles.some((i, n) => !this.placeChange(i, kindAt(n)))) {
+    if (tiles.some((i, n) => !this.placeChange(i, this.lunchTableKind(n)))) {
       return { changes: [], why: 'Needs ' + LUNCH_TABLE.width + ' × ' + LUNCH_TABLE.height + ' free floor tiles' };
     }
-    return { changes: tiles.map((i, n) => [i, { building: kindAt(n) }]) };
+    const turn = (this.toolTurn || 0) % 2;
+    return { changes: tiles.map((i, n) => [i, { building: this.lunchTableKind(n), turn: turn }]), turn: turn };
+  },
+  // What stands on its n-th tile.
+  lunchTableKind(n) {
+    return LUNCH_TABLE.rows[this.toolTurn % 2 ? n % LUNCH_TABLE.height : Math.floor(n / LUNCH_TABLE.width)];
   },
 
   // ----- WHOLE ROOMS -----
@@ -255,9 +365,13 @@ Object.assign(SchoolScene.prototype, {
   },
 
   // Put a building on a tile: null if that's not possible.
-  placeChange(i, kind) {
+  placeChange(i, kind, turn = 0) {
     const now = this.seenBuilding(i);
     const b = BUILDINGS[kind];
+    // (The same thing again, turned by the player: it only turns.)
+    if (now === kind && !b.fixed && this.toolTurn !== null && this.seenTurn(i) !== turn) {
+      return { building: kind, turn: turn };
+    }
     if (now === kind || this.isSchoolPath(this.tileX(i), this.tileY(i))) {
       return null;
     }
@@ -272,7 +386,7 @@ Object.assign(SchoolScene.prototype, {
     if (this.phase === 'planning' && !b.walk && this.isSomeoneAt(this.tileX(i), this.tileY(i))) {
       return null;
     }
-    return { building: kind };
+    return turn ? { building: kind, turn: turn } : { building: kind };
   },
 
   // A new building, or a part added to one: a slab under the whole box, and
@@ -351,6 +465,9 @@ Object.assign(SchoolScene.prototype, {
     const changes = tiles.map((i) => {
       const isInside = inside.includes(i);
       const change = { floor: -1, prefab: true, building: i === door ? 'door' : isInside ? layout.get(i) || null : 'wall' };
+      if (isInside && layout.turns.get(i)) {
+        change.turn = layout.turns.get(i);
+      }
       if (isInside) {
         change.use = 'classroom';
       }
@@ -371,7 +488,9 @@ Object.assign(SchoolScene.prototype, {
       return { changes: fences.map((i) => [i, { building: null }]), removes: true, instant: true };   // (no crew needed)
     }
     if (standing.length > 0) {
-      return { changes: standing.map((i) => [i, { building: null }]), removes: true };
+      // (A whiteboard goes as a whole.)
+      const halves = standing.map((i) => this.boardHalf(i)).filter((i) => i >= 0 && !standing.includes(i));
+      return { changes: standing.concat(halves).map((i) => [i, { building: null }]), removes: true };
     }
     const floor = tiles.filter((i) => this.seen(i, 'floor') && !this.isSomeoneAt(this.tileX(i), this.tileY(i)));
     return { changes: floor.map((i) => [i, { floor: 0 }]), removes: true };

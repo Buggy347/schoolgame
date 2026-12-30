@@ -106,6 +106,10 @@ Object.assign(SchoolScene.prototype, {
         work += BUILDINGS[change.building].work;
       }
     }
+    if (change.building && change.building === now && (change.turn || 0) !== this.turns[i]) {
+      price += PRICES.clear;   // (only turned around)
+      work += PRICES.clearWork * 2;
+    }
     if (change.cover && change.cover !== this.covers[i]) {
       price += COVERS[change.cover].cost;
       work += COVERS[change.cover].work;

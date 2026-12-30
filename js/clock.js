@@ -66,7 +66,7 @@ Object.assign(SchoolScene.prototype, {
 
   dateText() {
     if (this.phase === 'planning') {
-      return 'Planning';
+      return 'Planning Stage';
     }
     if (this.phase === 'summer') {
       return 'Year ' + this.year + ' · Summer ' + this.day + '/' + YEAR.summer;

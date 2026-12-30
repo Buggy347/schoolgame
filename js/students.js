@@ -128,6 +128,7 @@ Object.assign(SchoolScene.prototype, {
     const before = s.slot;
     s.slot = slot;
     s.nextSlot = slot;
+    s.lookAgain = 0;   // (a time from yesterday would make them wait)
     s.errand = null;
     if (slot === 'lunch' && s.ate === null) {   // (not again after a problem)
       s.needToilet = chance(TOILET.atLunch);
@@ -389,7 +390,7 @@ Object.assign(SchoolScene.prototype, {
   },
 
   showSign(p) {
-    const wrong = !!this.troubleOf(p);
+    const wrong = !!this.troubleOf(p) && p.signOff !== this.dayNumber();   // (signOff: ignored today)
     if (wrong && !p.sign) {
       p.sign = this.add.text(0, -26, '!', uiStyle('heading', { color: '#ffffff', backgroundColor: '#e83b3b', padding: { x: 6, y: 0 } }))
         .setOrigin(0.5, 0.5);
@@ -428,6 +429,9 @@ Object.assign(SchoolScene.prototype, {
     }
     if (!p.here) {
       return this.phase === 'school' && this.minute < TIME.leave && this.minute < (p.arriveAt || 0) ? 'On the way to school' : 'At home';
+    }
+    if (p.busy === 'visitor') {
+      return 'Walking with a visitor';
     }
     if (p.busy || (p.inProblem && this.heldByProblem(p))) {
       return 'Dealing with a problem';

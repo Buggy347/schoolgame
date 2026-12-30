@@ -119,6 +119,16 @@ async function openGame(opts = {}) {
       }
       throw new Error('Waited too long for: ' + code + (errors.length ? '\n' + errors.join('\n') : ''));
     },
+    // At least 60 ms, and until the game drew 2 frames: on a busy computer that takes longer.
+    async drawn() {
+      await wait(60);
+      await page.run(() => new Promise((done) => {
+        if (typeof game === 'undefined' || !game.loop) { done(); return; }
+        const from = game.loop.frame; const stop = Date.now() + 5000;
+        const look = () => { if (game.loop.frame >= from + 2 || Date.now() > stop) done(); else setTimeout(look, 10); };
+        look();
+      }));
+    },
     // Real mouse and keys. (x, y) are view pixels (see settings.js).
     async mouse(type, x, y, button = 'left') {
       const at = await page.run((x, y) => {
@@ -127,7 +137,7 @@ async function openGame(opts = {}) {
       }, x, y);
       const held = { left: 1, right: 2, none: 0 }[button];
       await send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button, buttons: type === 'mouseReleased' ? 0 : held, clickCount: 1 });
-      await wait(60);
+      await page.drawn();
     },
     // Make the browser window another size (ratio: real pixels per CSS pixel).
     async resize(w, h, ratio) {
@@ -149,9 +159,9 @@ async function openGame(opts = {}) {
     async key(key, code, keyCode, modifiers = 0) {
       const text = key.length === 1 && !modifiers ? key : undefined;
       await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: keyCode, text, modifiers });
-      await wait(60);
+      await page.drawn();
       await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode, modifiers });
-      await wait(60);
+      await page.drawn();
     },
     async shot(file) {
       fs.mkdirSync(path.dirname(file), { recursive: true });

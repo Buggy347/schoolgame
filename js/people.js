@@ -115,9 +115,12 @@ Object.assign(SchoolScene.prototype, {
       // Sitting: on the chair, which is lower on the tile. On a bench: close to the table.
       const kind = p.path.length === 0 && this.buildings[this.tileIndex(p.tileX, p.tileY)];
       const seated = kind && !BUILDINGS[kind].walk ? kind : null;
-      const tableBelow = seated === 'bench' && this.buildingAt(p.tileX, p.tileY + 1) === 'cafetable';
-      picture.setVisible(true).setPosition(p.x, p.y + (!seated ? 0 : seated === 'bench' ? (tableBelow ? 5 : -6) : 7));
-      this.turnPerson(p, seated, tableBelow);
+      const turn = seated ? this.turns[this.tileIndex(p.tileX, p.tileY)] : 0;   // (the furniture's own directions)
+      const below = this.turnStep(0, 1, turn);
+      const tableBelow = seated === 'bench' && this.buildingAt(p.tileX + below.dx, p.tileY + below.dy) === 'cafetable';
+      const down = !seated ? 0 : seated === 'bench' ? (tableBelow ? 5 : -6) : 7;
+      picture.setVisible(true).setPosition(p.x + below.dx * down, p.y + below.dy * down);
+      this.turnPerson(p, seated, tableBelow, turn);
       if (this.showSign) {
         this.showSign(p);
       }
@@ -126,13 +129,13 @@ Object.assign(SchoolScene.prototype, {
 
   // Turn someone the way they walk, or toward what they sit at. The angle:
   // 0 is up, a quarter turn is right.
-  turnPerson(p, seated, tableBelow) {
+  turnPerson(p, seated, tableBelow, turn) {
     const dx = this.tileCenter(p.tileX) - p.x;
     const dy = this.tileCenter(p.tileY) - p.y;
     if (dx || dy) {
       p.facing = Math.atan2(dy, dx) + Math.PI / 2;
     } else if (seated) {
-      p.facing = seated === 'bench' ? (tableBelow ? Math.PI : 0) : FACE_DOWN.includes(seated) ? Math.PI : 0;
+      p.facing = (seated === 'bench' ? (tableBelow ? Math.PI : 0) : FACE_DOWN.includes(seated) ? Math.PI : 0) + turn * Math.PI / 2;
     }
     // (Smoothly: never more than a part of the way in one frame.)
     const left = Phaser.Math.Angle.Wrap((p.facing || 0) - p.figure.rotation);

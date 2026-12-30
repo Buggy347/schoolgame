@@ -24,7 +24,10 @@ The short version is DESIGN.md. This file has the decisions, how every system wo
 - **Every closed-in space without a use is a hallway,** whatever its shape. Every kind of room has its own tab, with a zoning tool and Auto Furnish.
 - **Fences outside, temporary walls inside.** Both close off construction. A fence can also be put up by hand, before there is a plan.
 - **Wings are something else, and optional.** In the Wings tab you paint rooms for a grade or a subject. It's free, and only a wish for the schedule.
-- **Leftover money:** running money goes back to the town at year's end; construction money carries over, but voters notice a big unspent pile.
+- **Leftover money:** operating money goes back to the town at year's end; construction money carries over, but voters notice a big unspent pile.
+- **Money on screen is called Operating Budget and New Construction Budget.** (In the code the first one is still `running`.) The first operating budget is big enough for a nurse and a secretary.
+- **A Secure Entrance is optional.** Without one, visitors wait outside the front door until someone fetches them.
+- **Questions** (Lost Student, Student Council) are issues like the others, but with a yellow "?" box.
 - **No old building on the lot.** There was one for sale (with asbestos); it was taken out. Surprises now hide only in the player's own old, badly kept walls.
 - **Like a real school,** the user's choices: failing the year (an average under 60) means repeating the grade; substitutes come by themselves, with a switch in the Budget; detention is after school in a classroom; families come and go at any time, but always with a warning; new staff start the next morning; the staff needs a restroom of their own; a library without a librarian gives half; the kitchen is a separate room.
 - **Backgrounds are treated with respect.** They are circumstances, never linked to a student's looks, and each can be helped.
@@ -60,13 +63,13 @@ The short version is DESIGN.md. This file has the decisions, how every system wo
 
 - 14 minutes between classes is 7 seconds at normal speed, about 34 tiles of walking. So **layout matters**: a room too far away makes students late.
 - **A class** is a grade and a subject (Freshman English, Junior Art): 44 courses. Each student takes 7: English, Math, Science, Social Studies, PE and two electives.
-- **The master schedule** has a row for each teacher and a column for each period. The player fills it by hand, or with Suggest a Master Schedule. A teacher has about 5 classes, 6 at the most.
-- **Assign Students** gives everyone 7 classes and a lunch, and says what's missing. On a student's page you can pick another class for one period; those choices stay when you assign again.
+- **The master schedule** has a row for each teacher and a column for each period. The player fills it by hand, or with Auto Populate New Master Schedule, which also assigns the students. Clear Schedule works all year (it asks first). Current Scheduling Issues shows what's wrong. A teacher has about 5 classes, 6 at the most.
+- **Assign Students** (after changes by hand) gives everyone 7 classes and a lunch, and says what's missing. On a student's page you can pick another class for one period; those choices stay when you assign again.
 - In summer the master schedule stays. If the player forgets to assign, the game does it when the year begins.
 - A lunch table is one piece with benches: 12 seats, 6 on each side. Students eat in turns, so a table feeds more than 12 in a period.
 - Teachers walk around their room during class. Everyone turns the way they walk.
 
-**Who isn't in class** (`js/absences.js`): a student who's sick or suspended waits at the nurse's (or in the main office, or yours) until a parent walks in, 20 to 45 minutes later. With a nurse, half of the sick feel better after a rest and go back to class. **Detention** is on the same day until 4:00 (or the next day, if it's too late), in a classroom with a teacher.
+**Who isn't in class** (`js/absences.js`): a student who's sick or suspended waits at the nurse's (or in the main office, or yours) until a parent comes, 20 to 45 minutes later. If the parent may not walk to them alone, the student goes to the parent at the entrance. With a nurse, half of the sick feel better after a rest and go back to class. **Detention** is on the same day until 4:00 (or the next day, if it's too late), in a classroom with a teacher.
 
 **Trash** (`js/trash.js`): students drop real pieces, most of all at lunch, and shoes leave dirt. A trash can within 7 tiles in the same room catches about 85%, until it's full (18 pieces). Custodians walk to every piece and can, and stay out of rooms with a class. What's left in the evening is there the next morning, full cans too. In summer custodians go on cleaning; without one, the trash waits for the first day of school. A room's dirt is simply what lies on its floor.
 
@@ -76,6 +79,9 @@ The short version is DESIGN.md. This file has the decisions, how every system wo
 - **Trouble starts where no adult can see** (`js/supervision.js`). Every tile has a chance: higher in a crowd and in restrooms, lower around adults, as far as the walls. The principal and a guard calm the most, teachers by their classroom management, cooks and custodians a little. The Trouble overlay shows it, and it really decides which issues start.
 - **Issues sit on real students.** In a fight, an argument, when sick or with a jammed locker they stay in place. In the others they go on with their day and the bubble goes with them; they wait when the principal comes close. Parents and reporters walk in, and wait in an office.
 - **Right-click a student** for a small menu: Greet (once a day each, a little better mood) or Address Issue. Right-click anywhere else moves the principal.
+- **The line:** click more issues while the principal is busy and they go in line: 1, 2, 3 on the map and in the list. Clicking one that waits moves it to the front. Right-click the map to walk somewhere, and the line is gone.
+- **Ignore** (right-click the student or the mark) takes away the red "!" for today, or the mark of an issue. The principal skips it. The staff can still solve it; if nobody does, the usual consequences follow.
+- **Visitors** (`js/escorts.js`) may be alone outside, in a Secure Entrance, and in offices joined to one by a door, also through each other. Anywhere else they wait (in the entrance, or outside the front door) until the nearest free guard, assistant principal, secretary, counselor or nurse fetches them, or the principal. They're walked back out too. With several Secure Entrances they use the one closest to where they're going.
 - Each problem has a **patience timer**. Too slow, and it gets worse (an argument becomes a fight).
 - **Small:** stand there a few seconds. **Big:** the game pauses and offers 2-3 choices, showing what each is likely to do.
 - **Autorespond (a button and a key):** the principal goes to the most urgent problem alone and picks the safe choice. It gives average results, so playing yourself is better but never required. Your own right-click always goes first.
@@ -136,6 +142,8 @@ A window that looks like school office software. It shows only what's truly happ
 - **Sick days:** about 1 in 40 each. A substitute comes for a teacher or a cook who's away ($1,000 a day; a switch in the Budget). They know less and keep less order. An empty job gets none.
 - **Breaks:** everyone eats once a day and uses the staff restroom, between classes or in a free period. The suggested schedule tries to keep a lunch period free for every teacher.
 
+- **Supervision:** everyone who doesn't teach has a score of their own (teachers have Classroom Management). It decides how much they calm the space around them: `WATCH` has the worst and the best for each job.
+
 ## A7. Approval
 
 Three bars from 0 to 100. Clicking one lists every cause with its number.
@@ -152,11 +160,11 @@ Three bars from 0 to 100. Clicking one lists every cause with its number.
 
 ## A8. Money and the town vote
 
-Two separate accounts:
+Two separate accounts. The top bar shows the Operating Budget of this year, the Current Year Expenditures so far (red when they're over it), and the New Construction Budget:
 
 | Account | Pays for |
 |---|---|
-| **Running** | Salaries, class supplies, cleaning, power, repairs |
+| **Operating** | Salaries, class supplies, cleaning, power, repairs |
 | **Construction** | New buildings, renovation, replacing worn systems, portable classrooms |
 
 1. **Prepare.** Set sliders for salaries, supplies, repairs and construction projects. The game shows what next year needs at the least.
@@ -168,7 +176,7 @@ The formula (`VOTE` in `js/votes.js`):
 
 `yes % = 50.5 + (town approval - 50) / 2 - size of increase + need shown (0 to 13) ± 4 luck`
 
-For the running vote, the first 3% of increase is free, then each 1% costs 0.8 points. For construction, each 1% of the total budget costs 0.3 points, so a wing is possible for a trusted principal.
+For the operating vote, the first 3% of increase is free, then each 1% costs 0.8 points. For construction, each 1% of the total budget costs 0.3 points, so a wing is possible for a trusted principal.
 
 After one big construction approval, "last approved" gives you that large sum every year. The balance: voters turn against unspent money, and town approval drops after each failed vote.
 
@@ -199,7 +207,7 @@ A new classroom with its walls costs around $110,000. Turning one into a science
 | Feature | How it works |
 |---|---|
 | Conversions | Change a room's use, split it or join two. Existing walls, floors and pipes are kept and not paid for again |
-| Wear by section | Every section remembers its year. Roof, heating, pipes and wiring each go from 100 to 0 in about 6-12 game years. Under 40 they break down. Repair is cheap and short-lived (running money); replacement lasts (construction money) |
+| Wear by section | Every section remembers its year. Roof, heating, pipes and wiring each go from 100 to 0 in about 6-12 game years. Under 40 they break down. Repair is cheap and short-lived (operating money); replacement lasts (construction money) |
 | Phases and swing space | Split a project into phases. Each phase lists the classes that lose their room and moves them to spare rooms or portables |
 | Hidden surprises | Opening old, badly kept walls (6 years or older) may reveal bad wiring, water damage, or something nice: a mural or a time capsule. A paid survey beforehand shows most of them |
 
@@ -209,7 +217,7 @@ A room is an area closed in by walls and doors. You choose its use, and the game
 
 | Room | Needs |
 |---|---|
-| Classroom | Student desks, teacher's desk, board |
+| Classroom | Student desks, teacher's desk, a whiteboard (2 tiles, on a wall) or a teacher's easel (1 tile, anywhere) |
 | Restrooms | Water, stalls, sinks. Boys' and girls', or single stalls for everyone (one for every 20 students) |
 | Cafeteria | Lunch tables with benches, counter |
 | Kitchen | Stove, fridge, counter, water. No kitchen, no lunch |
@@ -218,10 +226,15 @@ A room is an area closed in by walls and doors. You choose its use, and the game
 | Mechanical room | Boiler, electric panel. Without it, faster wear and colder rooms |
 | Principal's office | Desk, chair. Needed to open |
 | Main office, security office, assistant principal's office | Desk and more: each needs its own person |
-| Conference room | Tables, board. Talks with parents and upset staff go better there |
+| Secure Entrance | Two doors, one to the outside. Optional |
+| Conference room | Tables, whiteboard or easel. Talks with parents and upset staff go better there |
 | Staff room | Table, sofa |
 | Library | Shelves, tables. Without a librarian it gives half |
 | Science lab, art room, gym, computer room, workshop, nurse | Their own furniture; each improves its subject or solves a problem |
+
+**Cramped:** `minSize` is the hard limit. Under `goodSize` (or with less than 1.8 tiles for each seat) a room is Cramped, worse the smaller it is: less quality, and a worse mood for who works or learns there.
+
+**Furniture turns:** the layer `turns` says which way (0 to 3 quarter turns). By itself, furniture like toilets and sofas puts its back to the wall it touches. R turns it by hand.
 
 **Fire exits:** every building needs two outside doors, at least 8 tiles apart. A portable or a very small building needs one. After opening day you only get a warning.
 
@@ -249,6 +262,7 @@ A room is an area closed in by walls and doors. You choose its use, and the game
 17. After the first playthrough: full-screen and sharp, bottom tabs, dev tools, floors, Wings tab, new rooms and restrooms, 5 periods, clearer incidents, vacancies
 18. After the second playthrough: floor first, room tabs, undo and redo, fences, overlays, 8 periods with a master schedule, trash, the trouble map, issues on students, the student menu, visitors, more offices and jobs
 19. More like a real school: kitchen, staff restroom, fire exits, substitutes, breaks, detention, repeating a grade, families who move
+20. After the third playthrough: clearer words and top bar, a clickable opening list, a schedule page that explains itself, furniture that turns, cramped rooms, Supervision for each person, Secure Entrance and escorts, a line of issues, Ignore, a new example school
 
 Which file owns what: `CODE-MAP.md`.
 

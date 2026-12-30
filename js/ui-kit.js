@@ -26,7 +26,8 @@ const THEME = {
   paint: {
     normal: { bg: '#625565', text: '#ffffff' },
     picked: { bg: '#f9c22b', text: '#2e222f' },   // the one chosen
-    locked: { bg: '#3e3546', text: '#7f708a' },   // can't be used now
+    locked: { bg: '#352c38', text: '#6b5f73' },   // can't be used now
+    danger: { bg: '#8f2f3f', text: '#ffffff' },   // takes something away
   },
   // Button sizes (see uiButton): text kind, padding, bold.
   button: {

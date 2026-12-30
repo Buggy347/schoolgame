@@ -40,7 +40,7 @@ WINDOWS.building = {
     y = page.height - 58;
     page.line(y);
     page.button(16, y + 10, (school.policy.autoRepair ? '✔ ' : '') + 'Repair breakdowns at once', () => { school.policy.autoRepair = !school.policy.autoRepair; }, { picked: school.policy.autoRepair });
-    page.plain(16, y + 36, 'Repairs come from the running account, replacing from construction.', 'small', { color: THEME.color.dim });
+    page.plain(16, y + 36, 'Repairs come from the Operating Budget. Replacing comes from the New Construction Budget.', 'small', { color: THEME.color.dim });
     if (wings.length > perPage) {
       page.button(page.width - 150, y + 10, '▲', () => { args.first--; }, { locked: args.first === 0 });
       page.button(page.width - 110, y + 10, '▼', () => { args.first++; }, { locked: args.first + perPage >= wings.length });

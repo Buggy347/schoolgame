@@ -65,8 +65,9 @@ PANELS.build = {
 // What a kind of room needs, in one sentence.
 function roomNeedsText(use) {
   const t = ROOM_TYPES[use];
-  const needs = Object.entries(t.needs).map(([kind, n]) => n + ' × ' + BUILDINGS[kind].label.toLowerCase());
-  return t.text + ' Needs at least ' + t.minSize + ' tiles, a door' + (needs.length ? ', ' : '') + needs.join(', ') + '.';
+  const needs = Object.entries(t.needs).map(([kind, n]) => n + ' × ' + needName(kind));
+  return t.text + ' Needs at least ' + t.minSize + ' tiles, ' + (t.doors ? t.doors + ' doors (one of them to the outside)' : 'a door') + (needs.length ? ', ' : '') + needs.join(', ') + '.' +
+    (t.goodSize ? ' Under ' + t.goodSize + ' tiles it feels cramped, and people like it less.' : '');
 }
 
 // One tool: a picture, its name and its price.
@@ -123,6 +124,8 @@ function drawToolIcon(g, key, tool) {
         }
       });
     });
+  } else if (tool.act === 'board') {
+    small(0.7, -22, -5, () => ['board', 'boardend'].forEach((kind, n) => BUILDING_ART[kind](g, n * TILE_SIZE, 0, () => 'boardend')));
   } else {
     small(0.95, -15, -15, () => BUILDING_ART[tool.build || tool.act](g, 0, 0, none));
   }
@@ -152,6 +155,13 @@ function toolPrice(tool) {
 
 Object.assign(UIScene.prototype, {
 
+  // The Construction tab at the right place: a group (a key of BUILD_TABS), or the
+  // tab of a kind of room.
+  openBuildAt(where) {
+    const group = BUILD_TABS.find((g) => g.key === where || (g.rooms && g.rooms.includes(where)));
+    this.openPanel('build', { group: group.key, rooms: group.key === where ? {} : { [group.key]: where } });
+  },
+
   // The Construction tab: the tools, and after opening day the plans next to them.
   toggleConstruction() {
     const open = this.isPanelOpen('build');
@@ -177,23 +187,47 @@ PANELS.checklist = {
     if (school.phase !== 'planning') {
       return null;
     }
-    page.text(10, 7, 'Before the first day', 'panelTitle');
+    page.text(10, 7, 'Before the First Day of School', 'panelTitle');
     const tools = page.ui.panels.bottom;
-    const room = VIEW_HEIGHT - TOP_BAR.height - BOTTOM_BAR.height - (tools ? tools.height : 0) - 90;
-    const labels = school.openingChecklist().map((check) => ({ check: check,
+    const room = VIEW_HEIGHT - TOP_BAR.height - BOTTOM_BAR.height - (tools ? tools.height : 0) - 96;
+    // What's still to do comes first.
+    const checks = school.openingChecklist();
+    const labels = checks.filter((c) => !c.ok).concat(checks.filter((c) => c.ok)).map((check) => ({ check: check,
       text: page.words(26, 0, page.width - 36, check.text, 'small', { color: check.ok ? THEME.color.dim : THEME.color.text }) }));
-    // Not enough room above the tools: leave out explanations (between brackets), the last ones first.
-    let gap = 3;
-    const height = () => labels.reduce((sum, l) => sum + l.text.height + gap, 0);
-    for (let n = labels.length - 1; n > 0 && height() > room; n--) {
-      labels[n].text.setText(labels[n].check.text.replace(/ \([^)]*\)$/, ''));
+    const gap = 4;
+    const height = (list) => list.reduce((sum, l) => sum + l.text.height + gap, 0);
+    // Too long for the space above the tools: the mouse wheel scrolls it.
+    const scrolls = height(labels) > room;
+    const space = scrolls ? room - 17 : room;
+    let last = 0;   // (the furthest it scrolls: the end of the list shows)
+    while (last < labels.length - 1 && height(labels.slice(last)) > space) {
+      last++;
     }
-    gap = height() > room ? 1 : gap;   // (still too much: closer together)
+    args.first = clamp(args.first || 0, 0, last);
+    let end = args.first + 1;
+    while (end < labels.length && height(labels.slice(args.first, end + 1)) <= space) {
+      end++;
+    }
     let y = 27;
-    for (const { check, text } of labels) {
+    labels.forEach(({ check, text }, n) => {
+      if (n < args.first || n >= end) {
+        text.destroy();
+        return;
+      }
+      // A click opens the menu where you can do it.
+      const row = page.add(page.ui.add.rectangle(4, y - 1, page.width - 8, text.height + 2, 0xffffff, check.ok ? 0.001 : 0.07).setOrigin(0, 0));
+      if (!check.ok && check.open) {
+        row.name = 'task';
+        row.setInteractive({ useHandCursor: true }).on('pointerdown', () => { check.open(page.ui); page.ui.pageOld = true; });
+      }
       page.plain(10, y, check.ok ? '✔' : '✘', 'small', { color: check.ok ? '#91db69' : '#fca790' });
       text.setY(y);
       y += text.height + gap;
+    });
+    if (scrolls) {
+      page.onWheel = (d) => { args.first = clamp(args.first + d, 0, last); page.ui.pageOld = true; };
+      page.plain(10, y, (args.first + 1) + '-' + end + ' of ' + labels.length + ' (mouse wheel to scroll)', 'small', { color: THEME.color.dim });
+      y += 17;
     }
     page.button(page.width / 2, y + 4, 'Open school', () => school.openSchool(),
       { size: 'large', origin: [0.5, 0], locked: !school.canOpen(), paint: 'picked' });

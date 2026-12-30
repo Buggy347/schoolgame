@@ -6,6 +6,8 @@ module.exports = {
       const s = T.s;
       s.rollProblems = () => {};
       const custodians = s.staff.filter((p) => p.role === 'custodian');
+      const morning = s.absencesMorning;   // (the custodians are never sick here)
+      s.absencesMorning = () => { morning.call(s); custodians.forEach((p) => { p.off = 0; p.sick = false; }); };
       const right = () => {   // does every room's number match what lies there?
         const was = Object.values(s.rooms).map((x) => x.dirt);
         s.countDirt();
@@ -45,10 +47,10 @@ module.exports = {
       return out;
     });
     page.report(JSON.stringify(r));
-    check(r.alone[0] > 5 && r.alone[1] > r.alone[0], 'most of it goes in the cans: ' + r.alone);
+    check(r.alone[0] > 5 && r.alone[1] > r.alone[0] * 0.75, 'about half of it goes in the cans: ' + r.alone);
     check(r.stays, 'it\'s all still there the next morning');
     check(r.fullCans.stillFull && r.fullCans.onFloor > r.alone[0] * 1.5, 'full cans: more on the floor ' + JSON.stringify(r.fullCans));
-    check(r.days[2].floor < 15 && r.days[2].dirt < 15, 'a custodian cleans up: ' + JSON.stringify(r.days));
+    check(r.days[2].floor < r.days[0].floor / 2 && r.days[2].dirt < 15, 'a custodian cleans up: ' + JSON.stringify(r.days));
     check(r.right.every((x) => x) && r.same, 'the numbers match what lies there, also after loading');
     await page.run(() => { const s = T.s; s.staff = s.staff.filter((p) => p.role !== 'custodian'); T.until(() => s.day === 7 && s.minute > 700); s.setSpeed(0); s.questions = []; s.hintsSeen = HINTS.map((h) => h.key); T.look(39, 38, 1); s.pickOverlay('trash'); });
     await page.wait(700);

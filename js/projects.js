@@ -223,7 +223,7 @@ Object.assign(SchoolScene.prototype, {
     add('walls', true, list.filter(([, c]) => c.building && wall(c.building)).map(([i, c]) => [i, c.prefab ? 1 : BUILDINGS[c.building].work]));
     add('use', false, list.filter(([, c]) => 'use' in c).slice(0, 1).map(([i]) => [i, 1]));
     add('cover', false, list.filter(([, c]) => c.cover).map(([i, c]) => [i, COVERS[c.cover].work]));
-    add('furnish', false, list.filter(([, c]) => c.building && !wall(c.building)).map(([i, c]) => [i, c.prefab ? 1 : BUILDINGS[c.building].work]));
+    add('furnish', false, list.filter(([, c]) => c.building && !wall(c.building)).map(([i, c]) => [i, c.prefab ? 1 : now(i) === c.building ? PRICES.clearWork : BUILDINGS[c.building].work]));
     for (const s of phase.systems) {
       const wing = this.wingTiles(s.wing);
       const spots = wing.filter((i, n) => n % 6 === 0);
@@ -288,7 +288,7 @@ Object.assign(SchoolScene.prototype, {
       result = { pipes: 1 };
     } else if (step.key === 'walls' || step.key === 'furnish') {
       if (inTheWay(change.building)) return false;
-      result = { building: change.building };
+      result = { building: change.building, turn: change.turn || 0 };
     } else if (step.key === 'cover') {
       result = { cover: change.cover };
     } else if (step.key === 'use') {

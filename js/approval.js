@@ -85,7 +85,8 @@ Object.assign(SchoolScene.prototype, {
     }
     const lessons = this.lessonsOf(s);
     const rooms = lessons.map((l) => this.rooms[l.room]).filter((r) => r);
-    add('The classrooms', average(rooms.map((r) => this.roomQuality(r))) * 1.1);
+    add('The classrooms', average(rooms.map((r) => this.roomQuality(r) - this.crampedAmount(r))) * 1.1);
+    add('Cramped rooms', this.crampedMood(rooms.concat(this.roomsFor('cafeteria')), CRAMPED.students));
     add('Fun electives', lessons.reduce((sum, l) => sum + (SUBJECTS[l.subject].fun || 0), 0) / 2);
     add('Teachers', average(lessons.map((l) => (l.teacher && this.personById(l.teacher) ? STAFF_TRAITS[this.personById(l.teacher).trait].studentMood || 0 : -2))) * 1.5);
     add(s.ate ? 'A warm lunch' : s.noLunch || 'No lunch', s.ate ? 4 : -8);
@@ -111,6 +112,13 @@ Object.assign(SchoolScene.prototype, {
   averageDirt() {
     const rooms = Object.values(this.rooms).filter((r) => (!r.use || [...RESTROOMS, 'cafeteria', 'classroom'].includes(r.use)) && r.tiles.length > 5);
     return average(rooms.map((r) => r.dirt));
+  },
+
+  // The rooms someone works in, and the staff room.
+  workRooms(p) {
+    const own = p.role === 'teacher' ? this.lessons.filter((l) => l.teacher === p.id && this.rooms[l.room]).map((l) => this.rooms[l.room])
+      : this.roomsFor({ cook: 'kitchen', custodian: 'custodian' }[p.role] || ROLES[p.role].room).slice(0, 1);
+    return [...new Set(own.concat(this.roomsFor('staffroom')))];
   },
 
   staffMoodCauses(p) {
@@ -142,8 +150,9 @@ Object.assign(SchoolScene.prototype, {
       add('Small classes', size > 0 && size <= 15 ? 2 : 0);
       add('Classes without a good room', lessons.some((l) => !this.roomFits(this.rooms[l.room], l.subject)) ? -7 : 0);
       add('Had to move rooms', lessons.some((l) => l.movedFrom) ? -3 : 0);
-      add('Pleasant rooms', average(lessons.map((l) => (this.rooms[l.room] ? this.roomQuality(this.rooms[l.room]) : 0))) * 0.8);
+      add('Pleasant rooms', average(lessons.map((l) => (this.rooms[l.room] ? this.roomQuality(this.rooms[l.room]) - this.crampedAmount(this.rooms[l.room]) : 0))) * 0.8);
     }
+    add('Cramped rooms', this.crampedMood(this.workRooms(p), CRAMPED.staff));
     add('Problems nobody solves', Math.max(PROBLEM_RULES.disorder.most, this.disorder * PROBLEM_RULES.disorder.staff));
     add('A dirty school', -Math.max(0, this.averageDirt() - 25) / 9);
     return causes;

@@ -120,11 +120,14 @@ class Page {
         return (va < vb ? -1 : va > vb ? 1 : 0) * (state.down ? -1 : 1);
       });
     }
-    // The headings.
+    // The headings. (One may have two lines: then the others stand at the bottom.)
+    const tall = columns.some((c) => c.label.includes('\n')) ? 17 : 0;
+    height -= tall;
+    y += tall;
     let left = x;
     columns.forEach((c, n) => {
       const mark = state.sort === n ? (state.down ? ' ▼' : ' ▲') : '';
-      const head = this.text(left + (c.align === 'right' ? c.width - 8 : 0), y, c.label + mark, 'small', { color: THEME.color.title })
+      const head = this.text(left + (c.align === 'right' ? c.width - 8 : 0), y - (c.label.includes('\n') ? tall : 0), c.label + mark, 'small', { color: THEME.color.title })
         .setOrigin(c.align === 'right' ? 1 : 0, 0);
       if (c.sort) {
         head.setInteractive({ useHandCursor: true }).on('pointerdown', () => {

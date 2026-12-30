@@ -1,27 +1,29 @@
 // supervision.js - part of the school game (index.html lists every file).
 //  Where students could get into trouble right now: a chance for every tile,
 //  higher in a crowd, in a restroom, and where no adult can see. Adults make
-//  it calmer around them, as far as the walls. The Trouble overlay shows this
+//  it calmer around them, as far as the walls. The Supervision overlay shows this
 //  chance, and it decides which issues really start (see rollProblems in
 //  problems.js). Also the security guard's round. (Methods of the school scene.)
 
 // How far an adult's eyes reach (tiles), and how much calmer it gets right next
-// to them (0.9: only a tenth of the trouble is left). Teachers: by their
-// classroom management, from the worst to the best.
+// to them (0.9: only a tenth of the trouble is left): from the worst person in
+// that job (calm) to the best one (best). Where someone is between them is their
+// own: a teacher's Classroom Management, everyone else's Supervision.
 const WATCH = {
   principal:   { radius: 8, calm: 0.92 },
-  guard:       { radius: 9, calm: 0.88 },
-  assistant:   { radius: 8, calm: 0.85 },
+  guard:       { radius: 9, calm: 0.72, best: 0.98 },
+  assistant:   { radius: 8, calm: 0.68, best: 0.96 },
   teacher:     { radius: 8, calm: 0.3, best: 0.92 },
-  counselor:   { radius: 5, calm: 0.6 },
-  secretary:   { radius: 4, calm: 0.4 },
-  librarian:   { radius: 5, calm: 0.5 },
-  nurse:       { radius: 4, calm: 0.4 },
-  cook:        { radius: 5, calm: 0.4 },
-  custodian:   { radius: 4, calm: 0.35 },
-  maintenance: { radius: 4, calm: 0.3 },
+  counselor:   { radius: 5, calm: 0.35, best: 0.8 },
+  secretary:   { radius: 4, calm: 0.15, best: 0.6 },
+  librarian:   { radius: 5, calm: 0.25, best: 0.7 },
+  nurse:       { radius: 4, calm: 0.15, best: 0.6 },
+  cook:        { radius: 5, calm: 0.15, best: 0.6 },
+  custodian:   { radius: 4, calm: 0.1, best: 0.55 },
+  maintenance: { radius: 4, calm: 0.05, best: 0.5 },
 };
 const RISK = {
+  secure: 0.1,
   hall: 0.4, restroom: 0.65, cafeteria: 0.5, gym: 0.5, adults: 0.1, other: 0.4,   // with nobody around
   crowd: 0.06, crowdReach: 2, crowdMost: 0.45,   // more for each student within reach (tiles)
   far: 0.4,       // this share of an adult's calm is left at the edge of their circle
@@ -31,7 +33,7 @@ const GUARD = { stay: 2.5, looks: 8 };   // minutes at one spot; how many spots 
 
 Object.assign(SchoolScene.prototype, {
 
-  // How well someone keeps a class in order, 0 to 100.
+  // How well someone keeps order, 0 to 100: a teacher in class, anyone else around them.
   managementOf(p) {
     return clamp((p.management === undefined ? 50 : p.management) + (STAFF_TRAITS[p.trait].management || 0), 0, 100);
   },
@@ -131,8 +133,8 @@ Object.assign(SchoolScene.prototype, {
   },
 });
 
-OVERLAYS.trouble = { label: 'Trouble', order: 1, low: 'Calm', high: 'Trouble',
+OVERLAYS.trouble = { label: 'Supervision', order: 1, low: 'Well watched', high: 'No adult near',
   begin: (school) => school.troubleMap(),
   value: (school, i, map) => (map[i] < 0 ? null : (map[i] - 0.05) / 0.75),
-  note: (school) => (school.phase !== 'school' ? 'Where students could get into trouble. Adults keep the space around them green.'
-    : 'Issues start less often in green places. Teachers with better classroom management, a guard and you make more green.') };
+  note: (school) => (school.phase !== 'school' ? 'Shows how well adults watch each place. Green is good.'
+    : 'Fewer issues start in green places. Every adult makes the space around them greener. How much depends on the person.') };

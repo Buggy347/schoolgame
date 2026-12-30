@@ -31,7 +31,7 @@ const T = {
   // The first school: the game's own example, and the staff it needs.
   build() {
     if (!T.s.buildExample()) throw new Error('The example can\'t be built');
-    T.s.hireSuggested();
+    T.s.hireSuggested(30, true);
   },
 
   // Play until a condition is true (or too long).
@@ -211,7 +211,6 @@ T.module = () => {
     T.use('wing', left, 28, wall - 1, bottom);
     T.use('wall', left + 1, 35, wall - 1, 35);
     T.use('wall', left + 1, 39, wall - 1, 39);
-    if (n === 0) T.use('wall', wall, 46, wall, 50);
     T.use('door', left + 4, 35);
     T.use('door', left + 4, 39);
     T.use('remove', wall, 36, wall, 38);

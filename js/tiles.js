@@ -4,6 +4,8 @@
 //
 //  Each of these is one long list, row after row (see tileIndex):
 //    buildings   what stands there: a key of BUILDINGS, or null
+//    turns       which way it's turned: 0 to 3 quarter turns to the right (0: its
+//                back is at the top)
 //    floors      the number of the wing it belongs to (see wings.js), 0 = grass
 //    covers      the floor covering: a key of COVERS, or null
 //    pipes       1 = there are water pipes
@@ -12,15 +14,17 @@
 //    closedAt    1 = closed for construction: only crews and the principal go in
 //
 //  A CHANGE is an object with only what's new: { building: 'wall' },
-//  { floor: 3 }, { cover: 'wood' }, { pipes: 1 }, { use: 'lab' }.
+//  { floor: 3 }, { cover: 'wood' }, { pipes: 1 }, { use: 'lab' }. A building
+//  can come with a turn: { building: 'sofa', turn: 2 }.
 
-const TILE_LAYERS = { building: 'buildings', floor: 'floors', cover: 'covers', pipes: 'pipes', use: 'useAt' };
+const TILE_LAYERS = { building: 'buildings', turn: 'turns', floor: 'floors', cover: 'covers', pipes: 'pipes', use: 'useAt' };
 
 Object.assign(SchoolScene.prototype, {
 
   makeTiles() {
     const size = MAP_WIDTH * MAP_HEIGHT;
     this.buildings = new Array(size).fill(null);
+    this.turns = new Array(size).fill(0);
     this.floors = new Array(size).fill(0);
     this.covers = new Array(size).fill(null);
     this.pipes = new Array(size).fill(0);
@@ -38,6 +42,9 @@ Object.assign(SchoolScene.prototype, {
   // rooms and the picture are brought up to date.
   applyChanges(changes) {
     for (const [i, change] of changes) {
+      if ('building' in change) {
+        this.turns[i] = 0;
+      }
       for (const [key, value] of Object.entries(change)) {
         if (TILE_LAYERS[key]) {
           this[TILE_LAYERS[key]][i] = value;
@@ -125,6 +132,21 @@ Object.assign(SchoolScene.prototype, {
     return kind !== null && kind !== undefined && BUILDINGS[kind].wall === true;
   },
 
+  // The step { dx, dy } in a turned building's own directions: which way is that on the map?
+  turnStep(dx, dy, turn) {
+    for (let n = 0; n < turn; n++) {
+      [dx, dy] = [-dy, dx];
+    }
+    return { dx: dx, dy: dy };
+  },
+  // The tile behind a building that's turned this way.
+  tileBehind(i, turn) {
+    const step = this.turnStep(0, -1, turn);
+    const x = this.tileX(i) + step.dx;
+    const y = this.tileY(i) + step.dy;
+    return this.isOnMap(x, y) ? this.tileIndex(x, y) : -1;
+  },
+
   isSchoolPath(x, y) {
     return x >= SCHOOL_PATH.left && x <= SCHOOL_PATH.right && y >= SCHOOL_PATH.top;
   },
@@ -144,4 +166,4 @@ Object.assign(SchoolScene.prototype, {
   },
 });
 
-SAVED.push('buildings', 'floors', 'covers', 'pipes', 'useAt', 'roomIdAt', 'closedAt', 'nextRoomId');
+SAVED.push('buildings', 'turns', 'floors', 'covers', 'pipes', 'useAt', 'roomIdAt', 'closedAt', 'nextRoomId');

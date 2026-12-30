@@ -11,6 +11,12 @@
 //    seats (tile numbers), missing (texts), works, wing, water, middle
 //  }
 
+// What a room needs, in words: "whiteboard or teacher's easel".
+function needName(kind) {
+  const b = BUILDINGS[kind];
+  return b.label.toLowerCase() + (b.or ? ' or ' + BUILDINGS[b.or].label.toLowerCase() : '');
+}
+
 Object.assign(SchoolScene.prototype, {
 
   findRooms() {
@@ -92,8 +98,10 @@ Object.assign(SchoolScene.prototype, {
     const type = ROOM_TYPES[room.use];
     room.seats = [];
     if (type) {
-      if (room.doors.length === 0) {
-        room.missing.push('a door');
+      if (room.doors.length < (type.doors || 1)) {
+        room.missing.push(type.doors ? type.doors + ' doors' : 'a door');
+      } else if (type.doors && !room.doors.some((d) => this.around4(d).some((n) => !look(n, 'floor')))) {
+        room.missing.push('a door to the outside');
       }
       if (room.tiles.length < type.minSize) {
         room.missing.push('more space (' + room.tiles.length + ' of ' + type.minSize + ' tiles)');
@@ -102,9 +110,10 @@ Object.assign(SchoolScene.prototype, {
         room.missing.push('water pipes');
       }
       for (const [kind, count] of Object.entries(type.needs)) {
-        const lacks = count - (room.count[kind] || 0);
+        const or = BUILDINGS[kind].or;
+        const lacks = count - (room.count[kind] || 0) - (room.count[or] || 0);
         if (lacks > 0) {
-          room.missing.push(lacks + ' × ' + BUILDINGS[kind].label.toLowerCase());
+          room.missing.push(lacks + ' × ' + needName(kind));
         }
       }
       if (type.seat === 'floor') {
@@ -178,7 +187,7 @@ Object.assign(SchoolScene.prototype, {
     add('The right floor', suited > room.tiles.length / 2 ? 0.8 : 0);
     const space = room.seats.length > 0 ? room.tiles.length / room.seats.length : 0;
     add('Plenty of space', space >= 3.5 ? 0.8 : 0);
-    add('Cramped', space > 0 && space < 1.8 && ROOM_TYPES[room.use].seat !== 'floor' ? -1 : 0);
+    add('Cramped', this.crampedAmount(room));
     add('Dirty', room.dirt > 40 ? -Math.round((room.dirt - 40) / 12 * 10) / 10 : 0);
     const mural = this.murals && this.murals.some((i) => room.tiles.includes(i) || room.walls.includes(i));
     add('A restored mural', mural ? 2 : 0);
@@ -186,6 +195,21 @@ Object.assign(SchoolScene.prototype, {
       causes.push(...this.wingCauses(room.wing));   // old, worn or broken (see wings.js)
     }
     return causes;
+  },
+  // How cramped a room is: 0, or points of quality below it.
+  crampedAmount(room) {
+    const type = ROOM_TYPES[room.use];
+    if (!type) {
+      return 0;
+    }
+    const space = room.seats.length > 0 && type.seat !== 'floor' ? room.tiles.length / room.seats.length : CRAMPED.seat;
+    // (How much is missing: of the floor, or of the floor for each seat.)
+    const lacks = Math.max(type.goodSize ? 1 - room.tiles.length / type.goodSize : 0, 1 - space / CRAMPED.seat);
+    return lacks > 0 ? Math.round((CRAMPED.least + (CRAMPED.most - CRAMPED.least) * Math.min(1, lacks * 1.5)) * 10) / 10 : 0;
+  },
+  // What a list of rooms does to the mood of the people in them.
+  crampedMood(rooms, share) {
+    return rooms.length > 0 ? average(rooms.map((r) => this.crampedAmount(r))) * share : 0;
   },
   roomQuality(room) {
     return Phaser.Math.Clamp(sumCauses(this.roomQualityCauses(room)), ROOM_QUALITY.min, ROOM_QUALITY.max);

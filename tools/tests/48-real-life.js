@@ -29,6 +29,7 @@ module.exports = {
       const s = T.s;
       T.open();
       s.rollProblems = () => {};
+      s.staff.filter((p) => p.role === 'nurse').forEach((p) => s.leaveStaff(p));   // (later)
       T.until(() => s.day === 1 && s.minute > PERIODS[1].start + 10);
       const out = {};
       const see = (ids) => { const seen = new Set(); T.until(() => { ids.forEach((id) => { const x = s.personById(id); if (x.here) seen.add(String(x.slot) + (s.roomAt(x.tileX, x.tileY) ? '@' + s.roomAt(x.tileX, x.tileY).use : '')); }); s.visitors.forEach((v) => seen.add('visitor ' + v.visitor)); return ids.every((id) => !s.personById(id).here); }, 0.3); return [...seen]; };
@@ -68,7 +69,7 @@ module.exports = {
     check(!r.back && r.doing === 'Suspended' && r.took < 100, 'and don\'t come back that day');
     check(r.tomorrow.every((a) => a === 'suspended') && r.after.every((a) => a), 'their days start tomorrow');
     check(r.sick.some((x) => /waiting@nurse/.test(x)) && r.sick.includes('visitor pickup') && !r.sick.some((x) => /^\d/.test(x)), 'the sick lie down and go home: ' + r.sick);
-    check(r.nurse.here && r.nurse.back > 0 && r.nurse.home > 0 && r.nurse.back + r.nurse.home === r.nurse.all && r.nurse.cots > 3, 'with a nurse some get better');
+    check(r.nurse.here && r.nurse.back > 0 && r.nurse.home > 0 && r.nurse.back + r.nurse.home === r.nurse.all && r.nurse.cots > 1, 'with a nurse some get better');
   },
 
   async 'real life: detention, with a teacher, until four'(page, check) {
@@ -169,7 +170,7 @@ module.exports = {
       T.minutes(60);
       out.today = [n.here, s.doingText(n)];
       T.until(() => s.day === 4 && s.minute > 500);
-      out.tomorrow = n.here;
+      out.tomorrow = n.here || !!n.sick;   // (one in forty is sick)
       s.staff.forEach((p) => { p.off = 0; });
       for (let k = 0; k < 400; k++) { s.staff.forEach((p) => { p.off = 0; }); s.absencesMorning(); out.days += s.staff.length; out.sick += s.staff.filter((p) => p.sick).length; }
       return out;

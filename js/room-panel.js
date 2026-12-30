@@ -45,6 +45,9 @@ PANELS.room = {
       if (ROOM_TYPES[room.use].teaching && !room.planned && school.phase === 'school' && school.principalRoom() === room.id) {
         put('You\'re here: less trouble in class', { color: '#91db69' });
       }
+      if (room.tiles.length < (ROOM_TYPES[room.use].goodSize || 0)) {
+        put('Cramped: from ' + ROOM_TYPES[room.use].goodSize + ' tiles on, people like it better.', { color: '#f9c22b' });
+      }
       page.text(10, y, 'Quality ' + signed(school.roomQuality(room)), 'small', { color: THEME.color.title });
       y = page.causes(10, y + 16, width, school.roomQualityCauses(room), 6) + 4;
     } else {

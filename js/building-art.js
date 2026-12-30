@@ -8,6 +8,27 @@ const artBox = (g, color, x, y, w, h) => g.fillStyle(color).fillRect(x, y, w, h)
 // A chair for someone sitting on the lower half of the tile.
 const artChair = (g, x, y) => artBox(g, 0x484a77, x + 9, y + 18, 14, 12);
 
+// Draw a building, turned: "turn" quarter turns to the right.
+function drawBuilding(g, kind, x, y, near, turn = 0) {
+  if (!turn) {
+    BUILDING_ART[kind](g, x, y, near);
+    return;
+  }
+  const half = TILE_SIZE / 2;
+  g.save();
+  g.translateCanvas(x + half, y + half);
+  g.rotateCanvas(turn * Math.PI / 2);
+  g.translateCanvas(-half, -half);
+  // (Its neighbours, seen from the building itself.)
+  BUILDING_ART[kind](g, 0, 0, (dx, dy) => {
+    for (let n = 0; n < turn; n++) {
+      [dx, dy] = [-dy, dx];
+    }
+    return near(dx, dy);
+  });
+  g.restore();
+}
+
 const BUILDING_ART = {
   // A wall: light on top, with a dark edge on the sides where the wall ends.
   wall(g, x, y, near, top = 0xc7dcd0, edge = 0x625565) {
@@ -148,11 +169,29 @@ const BUILDING_ART = {
     artBox(g, 0x2e222f, x + 5, y + 4, 9, 7);
     artBox(g, 0x1ebc73, x + 21, y + 4, 5, 5);
   },
-  board(g, x, y) {
-    artBox(g, 0x625565, x + 1, y + 1, 30, 12);
-    artBox(g, 0xffffff, x + 3, y + 2, 26, 8);
-    artBox(g, 0x4d9be6, x + 6, y + 4, 12, 2);
-    artBox(g, 0xe83b3b, x + 6, y + 7, 7, 1);
+  // A whiteboard on the wall: two tiles, "board" and "boardend". (One from an
+  // old save is a "board" alone.)
+  board(g, x, y, near) {
+    const long = near(1, 0) === 'boardend' ? 2 : 0;
+    artBox(g, 0x625565, x + 1, y, 30 + long / 2, 11);
+    artBox(g, 0xffffff, x + 3, y + 1, 26 + long * 1.5, 8);
+    artBox(g, 0x4d9be6, x + 6, y + 3, 16, 2);
+    artBox(g, 0xe83b3b, x + 6, y + 6, 9, 1);
+  },
+  boardend(g, x, y) {
+    artBox(g, 0x625565, x, y, 31, 11);
+    artBox(g, 0xffffff, x, y + 1, 29, 8);
+    artBox(g, 0x1ebc73, x + 4, y + 3, 12, 2);
+    artBox(g, 0x2e222f, x + 19, y + 9, 7, 2);        // a marker on the ledge
+  },
+  // A board on legs.
+  teachereasel(g, x, y) {
+    artBox(g, 0x9e4539, x + 5, y + 4, 3, 24);
+    artBox(g, 0x9e4539, x + 24, y + 4, 3, 24);
+    artBox(g, 0x625565, x + 3, y + 5, 26, 17);
+    artBox(g, 0xffffff, x + 5, y + 7, 22, 13);
+    artBox(g, 0x4d9be6, x + 8, y + 10, 12, 2);
+    artBox(g, 0xe83b3b, x + 8, y + 14, 8, 2);
   },
   counter(g, x, y) {
     artBox(g, 0x625565, x, y + 2, 32, 18);

@@ -3,7 +3,7 @@
 //  file adds its own names), as JSON. People's pictures and everything that
 //  can be worked out again stay out.
 
-const SAVE_VERSION = 4;
+const SAVE_VERSION = 5;
 
 // Old save version -> a function that brings a save to the next version.
 // When what's saved changes: raise SAVE_VERSION, and add a step here.
@@ -83,6 +83,31 @@ const SAVE_UPGRADES = {
     data.kitchenFrom = data.phase === 'planning' ? 1 : data.year + (data.phase === 'summer' ? 2 : 1);
     data.subs = [];
     data.moves = [];
+  },
+  // 5: furniture that turns, Supervision for all staff, what this year's budget
+  // was, and parents who don't walk around alone.
+  4(data) {
+    data.turns = data.buildings.map(() => 0);
+    for (const p of (data.staff || []).concat(data.applicants || [], data.subs || [])) {
+      p.management = p.management === undefined ? randomManagement(p.role) : p.management;
+    }
+    // (Nobody wrote down what the year began with: the budget the town approved.)
+    data.yearBudget = data.approved ? Math.max(data.approved.running, data.money.running) : 0;
+    // Visitors start over: who's here with an issue is gone.
+    data.visitors = [];
+    const gone = (data.problems || []).filter((p) => PROBLEMS[p.kind].visitor);
+    data.problems = (data.problems || []).filter((p) => !gone.includes(p));
+    for (const p of (data.staff || []).concat(data.subs || [])) {
+      p.busy = gone.some((o) => o.id === p.busy) ? null : p.busy;
+    }
+    data.questions = (data.questions || []).filter((q) => !(q.kind === 'problem' && gone.some((p) => p.id === q.args.id)));
+    for (const s of data.students || []) {
+      if (s.sentHome && s.sentHome.parent) {
+        s.sentHome.parent = null;
+      }
+    }
+    data.principal.queue = [];
+    data.principal.going = null;
   },
 };
 

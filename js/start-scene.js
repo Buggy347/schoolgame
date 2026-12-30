@@ -51,8 +51,8 @@ class StartScene extends Phaser.Scene {
     }
     const left = Math.floor(VIEW_WIDTH / size / 2) - 8;
     const top = Math.floor(VIEW_HEIGHT / size) - 5;
-    const plan = ['WWWWNWWWWNWWWWWWW', 'W.b.p.W.b..WttttW', 'Wd.d.dWd.d.W....W', 'W.....D....D....W', 'WWWWWWWWDWWWWWWWW'];
-    const kinds = { W: 'wall', N: 'window', D: 'door', b: 'board', p: 'plant', d: 'desk', t: 'table' };
+    const plan = ['WWWWNWWWWNWWWWWWW', 'W.bep.W.be.WttttW', 'Wd.d.dWd.d.W....W', 'W.....D....D....W', 'WWWWWWWWDWWWWWWWW'];
+    const kinds = { W: 'wall', N: 'window', D: 'door', b: 'board', e: 'boardend', p: 'plant', d: 'desk', t: 'table' };
     plan.forEach((row, y) => [...row].forEach((c, x) => {
       const px = (left + x) * size;
       const py = (top + y) * size;
@@ -81,7 +81,7 @@ class StartScene extends Phaser.Scene {
     }
     const newest = newestSave();
     const load = this.page === 'load';
-    const win = uiWindow(this, { x: cx - width / 2, y: Math.max(12, VIEW_HEIGHT / 2 - 235), width: width, height: load ? 330 : 296 });
+    const win = uiWindow(this, { x: cx - width / 2, y: Math.max(12, VIEW_HEIGHT / 2 - 255), width: width, height: load ? 330 : 354 });
     this.layer.add(win.container);
     const add = (thing) => { win.container.add(thing); return thing; };
     const button = (y, label, action, opts) => add(uiButton(this, width / 2, y, label, action,
@@ -118,7 +118,8 @@ class StartScene extends Phaser.Scene {
     }
     button(208, 'Load', () => { this.page = 'load'; this.draw(); }, { width: 128, paint: newest ? 'normal' : 'locked' }).setX(width / 2 - 66);
     button(208, 'Settings', () => { this.page = 'settings'; this.draw(); }, { width: 128 }).setX(width / 2 + 66);
-    add(uiText(this, width / 2, 258, 'You are the principal. Build a school, and keep it running.', 'small', { color: THEME.color.dim }).setOrigin(0.5, 0));
+    add(uiText(this, width / 2, 256, 'Welcome! You have been recently hired to design our town\'s new school, and you will also serve as the school\'s very first Principal!\nGood luck... you are going to need it!', 'body',
+      { plain: true, color: THEME.color.soft, align: 'center', wordWrap: { width: width - 40 } }).setOrigin(0.5, 0));
   }
 
   startNew() {
