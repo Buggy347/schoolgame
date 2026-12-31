@@ -97,6 +97,9 @@ Object.assign(SchoolScene.prototype, {
   },
   paintZone(tiles, id) {
     const found = this.zoneTiles(tiles);
+    if (this.phase === 'planning' && found.some((i) => this.zoneAt[i] !== id)) {
+      this.rememberStep(this.schoolStep());   // (a step of its own: see history.js)
+    }
     found.forEach((i) => { this.zoneAt[i] = id; });
     if (found.length > 0) {
       playSound(this, 'click');

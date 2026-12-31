@@ -10,6 +10,7 @@ const BOTTOM_BAR = { height: 58, tab: 124, tabHeight: 50 };   // tab: the widest
 //   keyOnly: true: no tab, only the key;  gold: true: a tab that stands out
 //   wide:   how much wider than the others (1.4), for a longer label
 //   color:  its own colour;  badge: a function that gives a short yellow text ('' = none)
+//   red:    a function that gives a number, shown in a red circle on the icon (0 = none)
 const BOTTOM_BUTTONS = [
   { label: 'Construction', key: 'B', icon: 'build', order: 1, action: (ui) => ui.toggleConstruction(), on: (ui) => ui.isPanelOpen('build') },
 ];
@@ -93,8 +94,12 @@ Object.assign(UIScene.prototype, {
     const label = uiText(this, 0, 29, def.label, 'panelTitle').setOrigin(0.5, 0);
     const key = uiText(this, 0, 2, def.key, 'small').setOrigin(1, 0);
     const badge = uiText(this, 3, -10, '', 'small', { plain: true, color: '#2e222f', backgroundColor: '#f9c22b', padding: { x: 4, y: 0 } }).setName('badge').setVisible(false);
-    box.add([back, icon, label, key, badge]);
-    return { def: def, box: box, back: back, icon: icon, label: label, key: key, badge: badge, shown: null, look: null };
+    // (The red circle with a number, at the icon's top right.)
+    const red = this.add.container(0, 7).setName('badge').setVisible(false);
+    const redText = uiText(this, 0, 0, '', 'small', { plain: true, color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5, 0.5).setName('badge');
+    red.add([this.add.circle(0, 0, 9, 0xe83b3b).setStrokeStyle(1.5, 0xffffff), redText]);
+    box.add([back, icon, label, key, badge, red]);
+    return { def: def, box: box, back: back, icon: icon, label: label, key: key, badge: badge, red: red, redText: redText, shown: null, look: null };
   },
 
   // Every frame: which tabs there are, and which are picked.
@@ -126,6 +131,14 @@ Object.assign(UIScene.prototype, {
         t.badge.setText(text).setVisible(text !== '');
       }
     }
+    for (const t of this.bottomTabs.filter((o) => o.def.red && o.shown)) {
+      const n = t.def.red(this);
+      if (n !== t.redShown) {
+        t.redShown = n;
+        t.redText.setText(n > 9 ? '9+' : String(n));
+        t.red.setVisible(n > 0);
+      }
+    }
     if (changed) {
       const row = this.bottomTabs.filter((t) => t.shown);
       const gap = 6;
@@ -140,6 +153,7 @@ Object.assign(UIScene.prototype, {
         t.back.setSize(w, BOTTOM_BAR.tabHeight);
         t.back.input.hitArea.setSize(w, BOTTOM_BAR.tabHeight);
         t.icon.setPosition(w / 2, 17);
+        t.red.setX(w / 2 + 15);
         t.label.setX(w / 2).setScale(1).setScale(Math.min(1, (w - 8) / t.label.width));
         t.key.setX(w - 5);
         x += w + gap;

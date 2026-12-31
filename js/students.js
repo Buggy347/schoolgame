@@ -65,7 +65,8 @@ Object.assign(SchoolScene.prototype, {
       this.takeOff(p);
       p.seat = null;
       p.busy = null;
-      p.off = Math.max(0, (p.off || 0) - 1);
+      p.off = Math.max(0, (p.off || 0) - 1, p.dayOff || 0);
+      p.dayOff = 0;          // (days off that begin today)
       p.sick = false;
       p.lastDay = 0;
       const early = p.role === 'custodian' || p.role === 'cook';
@@ -158,6 +159,8 @@ Object.assign(SchoolScene.prototype, {
       if (!room || !this.walkIntoRoom(s, room, room.seats)) {
         this.walkToHall(s);
       }
+    } else if (s.slot === 'lunch' && s.ate !== null) {
+      this.walkToHall(s);   // (they've had lunch: the seat is for someone else)
     } else if (s.slot === 'lunch') {
       this.goToLunch(s);
     } else if (typeof s.slot === 'number') {
@@ -427,7 +430,7 @@ Object.assign(SchoolScene.prototype, {
     if (!p.here && p.wentHome) {
       return p.wentHome === 'sick' ? 'Went home sick' : 'Suspended';
     }
-    if (!p.here && p.role && this.phase === 'school' && p.lastDay === this.day && p.starts) {
+    if (!p.here && p.role && this.startsTomorrow(p)) {
       return 'Starts tomorrow';
     }
     if (!p.here) {
@@ -443,6 +446,9 @@ Object.assign(SchoolScene.prototype, {
     const place = room ? this.roomName(room) : 'outside';
     if (p.role && p.rest) {
       return p.rest.kind === 'lunch' ? 'Lunch break' : 'Going to the restroom';
+    }
+    if (p.role && p.place === 'home' && p.lost) {
+      return 'Can\'t get out, ' + place;
     }
     if (p.role) {
       return (p.path.length > 0 ? 'Walking, ' : 'At work, ') + place;

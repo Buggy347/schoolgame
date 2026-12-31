@@ -25,6 +25,7 @@ Object.assign(SchoolScene.prototype, {
       return false;
     }
     this.setTool(null);
+    this.clearHistory();   // (planning is over: Undo can't take the school apart any more)
     this.phase = 'school';
     this.day = 1;
     this.minute = TIME.dayStart;

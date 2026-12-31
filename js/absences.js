@@ -6,7 +6,7 @@
 //
 //  this.subs: today's substitutes: people like the staff, with subFor (the id
 //    of who they stand in for)
-//  Someone on the staff: off (days still away), sick (that's why), rest: { kind:
+//  Someone on the staff: off (days still away), dayOff (days off from tomorrow), sick (that's why), rest: { kind:
 //    a key of BREAKS, room (id, or 0: where they are), until }, ate, wcAt
 //    (when they'll need the restroom: a list of minutes)
 //  A student who goes home early: sentHome: { why: 'sick' or 'suspended', callAt
@@ -27,7 +27,7 @@ const STAFF_DAY = { lunch: [10.75 * 60, 13.25 * 60], toilet: [[8.7 * 60, 11.5 * 
 // A parent takes this long to come. Being ill, with a nurse: "better" of them
 // feel well again after "rest" minutes on a cot.
 const PICKUP = { least: 20, most: 45, secretary: 0.6, rest: 40, better: 0.5 };
-const DETENTION = { until: 16 * 60, mood: -1.5, days: 3 };
+const DETENTION = { starts: PERIODS[PERIODS.length - 1].end, until: 16 * 60, mood: -1.5, days: 3 };
 
 Object.assign(SchoolScene.prototype, {
 
@@ -47,6 +47,10 @@ Object.assign(SchoolScene.prototype, {
     this.subs.forEach((p) => this.dropPicture(p));
     this.subs = [];
     this.detention = null;
+  },
+  // (A day off on the last day of the year is a day of summer.)
+  dropDaysOff() {
+    this.staff.forEach((p) => { p.dayOff = 0; });
   },
   absencesMorning() {
     this.dropSubs();
@@ -212,7 +216,10 @@ Object.assign(SchoolScene.prototype, {
   goOnBreak(p) {
     const room = this.rooms[p.rest ? p.rest.room : 0];
     if (!room) {
-      return;   // (they eat where they are)
+      // They eat where they are, so they stop walking (but not in a restroom).
+      const stop = p.path.findIndex((t) => !(ROOM_TYPES[(this.roomAt(t.x, t.y) || {}).use] || {}).restroom);
+      p.path = p.path.slice(0, stop + 1);
+      return;
     }
     const kinds = p.rest.kind === 'toilet' ? ['stall'] : ['table', 'sofa', 'bench'];
     const seats = room.tiles.filter((i) => kinds.includes(this.buildings[i]) && !this.taken[i]);
@@ -283,6 +290,10 @@ Object.assign(SchoolScene.prototype, {
 
   // ----- DETENTION -----
 
+  // Who gets detention now stays today, or on the next school day if it's too late.
+  detentionDay() {
+    return this.dayNumber() + (this.minute < DETENTION.starts ? 0 : this.day < YEAR.days ? 1 : YEAR.summer + 1);
+  },
   // Classes are over: who stays, where, and who watches them?
   startDetention() {
     const list = this.students.filter((s) => s.here && s.detention === this.dayNumber() && !s.sentHome);
@@ -320,6 +331,6 @@ Object.assign(SchoolScene.prototype, {
 NEW_GAME_STEPS.push('startAbsences');
 MORNING.push('absencesMorning');
 TIME_STEPS.push('updateSentHome');
-DAY_EVENTS.push([PERIODS[PERIODS.length - 1].end, (school) => school.startDetention()]);
-SUMMER_START.push('dropSubs');
+DAY_EVENTS.push([DETENTION.starts, (school) => school.startDetention()]);
+SUMMER_START.push('dropSubs', 'dropDaysOff');
 SAVED.push('subs', 'detention');

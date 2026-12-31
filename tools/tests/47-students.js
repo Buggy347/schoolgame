@@ -7,7 +7,7 @@ module.exports = {
       const s = T.s;
       s.rollProblems = () => {};
       s.callHelper = () => {};
-      const out = { off: 0, steps: 0, moved: 0, times: [], stay: [] };
+      const out = { off: 0, steps: 0, moved: 0, should: 0, stuck: [], times: [], stay: [] };
       for (const kind of ['bullying', 'council', 'cheating', 'skipping', 'disrupting', 'bullying', 'council', 'skipping']) {
         // Just before the bell, so they walk to another class.
         const period = out.times.length % 6;
@@ -19,8 +19,12 @@ module.exports = {
         if (!p) { out.times.push('no ' + kind); continue; }
         const student = s.personById(p.on);
         const from = p.at;
+        // (Who has the next class in the same room stays. Who skips class walks when they like.)
+        const [now, next] = [period, period + 1].map((k) => (s.lessonOf(student, k) || {}).room);
+        const walks = kind !== 'skipping' && now !== next;
         T.minutes(9);
         if (p.at !== from) out.moved++;
+        if (walks) { out.should++; if (p.at === from) out.stuck.push(kind); }
         s.respondTo(p, true);
         const start = s.minute;
         let n = 0;
@@ -52,7 +56,7 @@ module.exports = {
     });
     page.report(JSON.stringify(r));
     check(r.off === 0 && r.steps > 200, 'the bubble is always on the student');
-    check(r.moved >= 3, 'some walked on: ' + r.moved);
+    check(r.moved > 0 && r.stuck.length === 0, 'who has class elsewhere walks on: ' + r.stuck);
     check(!r.times.some((t) => /no |NEVER/.test(t)), 'all were reached: ' + r.times);
     check(r.stay.length === 0, r.stay.join());
   },

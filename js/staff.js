@@ -58,7 +58,11 @@ Object.assign(SchoolScene.prototype, {
     if (room && this.roomsFor(room).length === 0) {
       return [];
     }
-    return this.workers().filter((p) => p.role === role && !(p.off > 0));
+    return this.workers().filter((p) => p.role === role && !(p.off > 0) && !this.startsTomorrow(p));
+  },
+  // Hired today: they come tomorrow morning.
+  startsTomorrow(p) {
+    return this.phase === 'school' && !!p.starts && p.lastDay === this.day;
   },
 
   // ----- WHAT THEY DO ALL DAY -----
@@ -106,8 +110,12 @@ Object.assign(SchoolScene.prototype, {
       this.walk(p, ms);
       if (this.hasArrived(p)) {
         if (wanted === 'home') {
-          this.leaveSeat(p);
-          this.takeOff(p);
+          if (p.tileY === MAP_HEIGHT - 1) {   // (no way out: they stay)
+            this.leaveSeat(p);
+            this.takeOff(p);
+          } else if (!p.lost) {
+            p.place = null;   // (someone stopped them on the way: go on)
+          }
         } else if (p.role === 'custodian') {
           this.cleanUp(p, ms);   // see trash.js
         } else if (p.role === 'teacher') {
@@ -198,7 +206,7 @@ Object.assign(SchoolScene.prototype, {
     p.lost = false;
     this.leaveSeat(p);
     if (place === 'home') {
-      this.walkToGate(p);
+      p.lost = !this.walkToGate(p);
       return;
     }
     if (place.startsWith('break-')) {
@@ -224,7 +232,7 @@ Object.assign(SchoolScene.prototype, {
       return;
     }
     const kinds = p.role === 'cook' ? ['counter'] : ['teacherdesk', 'sofa', 'table', 'chair'];
-    this.walkIntoRoom(p, room, room.tiles.filter((i) => kinds.includes(this.buildings[i]))
+    p.lost = !this.walkIntoRoom(p, room, room.tiles.filter((i) => kinds.includes(this.buildings[i]))
       .sort((a, b) => kinds.indexOf(this.buildings[a]) - kinds.indexOf(this.buildings[b])));
   },
 });

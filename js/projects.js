@@ -396,7 +396,7 @@ Object.assign(SchoolScene.prototype, {
     const step = phase.steps[phase.at];
     const afterSchool = this.minute > TIME.leave + 10 || this.minute < TIME.arrive;
     if (!phase.heavy) {
-      return afterSchool || step.noisy ? '' : 'the crew comes after school';
+      return afterSchool || (step.noisy && !project.quiet) ? '' : step.noisy ? 'noisy work waits until 3:00' : 'the crew comes after school';
     }
     if (step.key === 'temp' || step.key === 'untemp') return '';
     if (!this.isSealed(phase)) return 'waits until it\'s closed off';

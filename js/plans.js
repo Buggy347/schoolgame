@@ -376,9 +376,14 @@ Object.assign(SchoolScene.prototype, {
     const day = CREW.end - CREW.start;
     const heavy = this.isHeavyPhase(phase.changes);
     const after = CREW.end - TIME.leave - 10;
-    const inYear = heavy && !draft.quiet ? day : after;
     const walking = 1.15;   // some of the time goes to walking
-    return { school: Math.max(0.2, price.work * walking / crew / inYear), summer: Math.max(0.1, price.work * walking / crew / CREW.summerSpeed / day) };
+    // In the school year (see whyNoWork): noisy work goes on all day unless it has to
+    // wait, and the rest only where it's closed off.
+    const jobs = this.makeSteps({ changes: Object.entries(phase.changes).map(([i, c]) => [+i, c]), systems: phase.systems, area: [], temps: [] });
+    const amount = (steps) => steps.reduce((sum, s) => sum + s.jobs.reduce((a, j) => a + j.left, 0), 0);
+    const noisy = amount(jobs) > 0 ? amount(jobs.filter((s) => s.noisy)) / amount(jobs) : 0;
+    const perDay = noisy / (draft.quiet ? after : day) + (1 - noisy) / (heavy ? day : after);
+    return { school: Math.max(0.2, price.work * walking / crew * perDay), summer: Math.max(0.1, price.work * walking / crew / CREW.summerSpeed / day) };
   },
 
   // ----- WHAT IT DOES TO THE SCHOOL -----

@@ -51,6 +51,7 @@ const AREAS = {
     ...['students', 'staff', 'town'].map((g) => ['approval ' + g, '', (g) => T.ui.openWindow('approval', { group: g }), g])],
   money: [
     ...['now', 'next', 'votes'].map((t) => ['budget ' + t, '', (t) => T.ui.openWindow('budget', { tab: t }), t]),
+    ['email', '', () => { T.s.emails = []; ['homework', 'supplies', 'spirit'].forEach((k) => T.s.sendEmail(k)); T.s.answerEmail(T.s.emails[2], 0); T.ui.openWindow('email'); }],
     ['building', '', () => { T.s.ownWings().forEach((w) => { w.systems.roof = 30; }); T.ui.openWindow('building'); }],
   ],
   projects: [

@@ -165,7 +165,7 @@ Object.assign(SchoolScene.prototype, {
   },
 
   isRoomClosed(room) {
-    return this.closedAt[room.tiles[0]] === 1 || !!(this.brokenRooms && this.brokenRooms[room.id]);
+    return this.closedAt[room.tiles[0]] === 1 || !!(this.brokenRooms && this.brokenRooms[room.id]) || this.hasNoWater(room);
   },
 
   roomName(room) {

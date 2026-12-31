@@ -9,7 +9,7 @@ const GREET = { mood: 2.5, days: 3, reach: 1.8, stop: 4.5 };   // stop: they wai
 const STUDENT_ACTIONS = [
   { label: (school, s) => 'Address Issue: ' + PROBLEMS[school.problemOf(s).kind].label, show: (school, s) => !!school.problemOf(s),
     run: (school, s) => school.respondTo(school.problemOf(s), true) },
-  { label: (school, s) => (s.greeted === school.day ? 'Greeted today' : 'Greet'), can: (school, s) => s.greeted !== school.day,
+  { label: (school, s) => (s.greeted === school.dayNumber() ? 'Greeted today' : 'Greet'), can: (school, s) => s.greeted !== school.dayNumber(),
     run: (school, s) => school.greetStudent(s) },
   // Takes the mark away: of the issue, and of the red "!".
   { label: () => 'Ignore', show: (school, s) => school.canIgnore(s),
@@ -85,7 +85,7 @@ Object.assign(SchoolScene.prototype, {
     }
     me.path = [];
     me.greeting = null;
-    s.greeted = this.day;
+    s.greeted = this.dayNumber();
     this.remember(s, 'The principal said hello', GREET.mood, GREET.days);
     me.facing = Math.atan2(s.y - me.y, s.x - me.x) + Math.PI / 2;
     if (s.path.length === 0 && !s.seat) {

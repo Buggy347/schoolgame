@@ -86,14 +86,27 @@ Object.assign(SchoolScene.prototype, {
 
   breakSystem(wing, key) {
     wing.broken[key] = true;
+    this.waterChanged(key);
     this.count('breakdowns');
     const tiles = this.wingTiles(wing.id);
     const i = tiles[Math.floor(tiles.length / 2)];
     this.addNews(SYSTEMS[key].broken + ' in ' + wing.name + '.' + (key === 'pipes' ? ' Its restrooms and kitchen are closed until it\'s repaired.' : ''), 'bad', { x: this.tileX(i), y: this.tileY(i) });
   },
 
-  // Every morning: repairs, if the player wants them done at once, and what
-  // still doesn't work.
+  // A burst pipe closes the restrooms and the kitchen of its wing until it's repaired.
+  hasNoWater(room) {
+    const wing = this.wings[room.wing];
+    return !!wing && wing.broken.pipes === true && (RESTROOMS.includes(room.use) || room.use === 'kitchen');
+  },
+  // Pipes burst or work again: people look for their way anew.
+  waterChanged(key) {
+    if (key === 'pipes') {
+      this.mapVersion++;
+      this.overlayOld = true;
+    }
+  },
+
+  // Every morning: repairs, if the player wants them done at once.
   wingsMorning() {
     for (const wing of this.ownWings()) {
       for (const key of Object.keys(SYSTEMS)) {
@@ -101,9 +114,6 @@ Object.assign(SchoolScene.prototype, {
           this.repairSystem(wing.id, key);
           this.addNews('Repaired: ' + SYSTEMS[key].label.toLowerCase() + ' of ' + wing.name + '.', 'plain');
         }
-      }
-      if (wing.broken.pipes) {
-        Object.values(this.rooms).filter((r) => r.wing === wing.id && r.water).forEach((r) => { this.brokenRooms[r.id] = true; });
       }
     }
   },
@@ -117,6 +127,7 @@ Object.assign(SchoolScene.prototype, {
     const wing = this.wings[id];
     this.spend('running', this.repairCost(id, key));
     wing.broken[key] = false;
+    this.waterChanged(key);
     wing.systems[key] = Math.max(wing.systems[key], Math.min(WEAR.repairedMost, wing.systems[key] + WEAR.repaired));
     this.count('repairs');
   },
@@ -129,6 +140,7 @@ Object.assign(SchoolScene.prototype, {
     if (this.wings[id]) {
       this.wings[id].systems[key] = 100;
       this.wings[id].broken[key] = false;
+      this.waterChanged(key);
     }
   },
 

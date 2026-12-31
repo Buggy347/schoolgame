@@ -114,7 +114,7 @@ module.exports['screens: the keys'] = async (page, check) => {
   check(!(await state()).bottom, 'Esc closes it');
   await page.run(() => { T.s.rollProblems = () => {}; T.open(); T.s.hintsSeen = HINTS.map((h) => h.key); T.s.questions = []; T.ui.closeWindow(true); T.ui.closePanel('side'); });
   await page.wait(100);
-  for (const [k, name, code, n] of [['p', 'plus'], ['h', 'plus'], ['m', 'budget'], ['v', 'approval'], ['g', 'building'], ['`', 'dev', 'Backquote', 192]]) {
+  for (const [k, name, code, n] of [['p', 'plus'], ['h', 'plus'], ['m', 'budget'], ['v', 'approval'], ['e', 'email'], ['g', 'building'], ['`', 'dev', 'Backquote', 192]]) {
     await key(k, code, n);
     check(await shows(name), k + ' opens ' + name);
     await key(k, code, n);

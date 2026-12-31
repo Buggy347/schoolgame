@@ -32,6 +32,7 @@ There are no build tools: `index.html` loads every file in order, and they share
 | `js/data/subjects.js` | subjects, courses, class sizes, rules of the schedule |
 | `js/data/traits.js` | personality and background, the jobs and their salaries |
 | `js/data/problems.js` | problems, their choices and effects |
+| `js/data/emails.js` | the emails, their three answers and effects; how many come |
 | `js/data/demands.js` | what the town can want |
 | `js/data/systems.js` | roof, heating, pipes, wiring: how fast they wear |
 | `js/data/surprises.js` | what hides in old, badly kept walls |
@@ -93,6 +94,7 @@ Some rules sit at the top of their own file: `VOTE` (`votes.js`), `APPROVAL` (`a
 | `build-panel.js`, `project-panel.js`, `room-panel.js` | the Construction tab: tools and plans, and the opening list; the room panel with what a room needs |
 | `plusschool.js`, `staff-window.js`, `schedule-editor.js` | PlusSchool and its bigger tabs |
 | `approval.js`, `budget-window.js`, `building-window.js` | the other windows |
+| `email.js` | the Email tab: what comes in, answers, no answer in time |
 | `pause-menu.js`, `settings-menu.js`, `options.js`, `start-scene.js` | the menu, the settings, the start screen |
 | `sound.js`, `save.js`, `main.js` | sounds; saving, and upgrading old saves (`SAVE_UPGRADES`); starting the game, and fitting it to the window (`refitGame`, with `fitView` in `settings.js`) |
 | `dev-tools.js` | the dev tools (the ` key) |
@@ -105,5 +107,5 @@ Some rules sit at the top of their own file: `VOTE` (`votes.js`), `APPROVAL` (`a
 |---|---|
 | `tools/play-test.js`, `tools/browser.js` | running the tests; the hidden Chrome |
 | `tools/test-helpers.js` | `T`: builds, plays days and whole careers, finds overlapping texts |
-| `tools/tests/*.js` | the tests, by subject. `20-careers.js` checks the balance, `40-interface.js` clicks every button, `43-window-sizes.js` tries other window sizes, `48-real-life.js` has everything that should be like a real school, `49-third-playthrough.js` has turning, escorts, the line of issues and Ignore, `50-fourth-playthrough.js` has movers, lockers, temporary walls, paths and gates |
+| `tools/tests/*.js` | the tests, by subject. `20-careers.js` checks the balance, `40-interface.js` clicks every button, `43-window-sizes.js` tries other window sizes, `48-real-life.js` has everything that should be like a real school, `49-third-playthrough.js` has turning, escorts, the line of issues and Ignore, `50-fourth-playthrough.js` has movers, lockers, temporary walls, paths and gates, `52-bug-hunt.js` keeps fixed bugs from coming back, `53-email.js` has the emails |
 | `tools/make-sounds.py` | makes the bell and the hammer |

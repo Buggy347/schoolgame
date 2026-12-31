@@ -27,7 +27,10 @@ Object.assign(SchoolScene.prototype, {
 
   problemsMorning() {
     this.problems = [];
-    this.brokenRooms = {};
+    if (Object.keys(this.brokenRooms).length > 0) {
+      this.brokenRooms = {};
+      this.mapVersion++;   // (open again: a way there counts again)
+    }
     this.students.forEach((s) => { s.inProblem = null; });
     this.principal.queue = [];
   },
@@ -51,6 +54,10 @@ Object.assign(SchoolScene.prototype, {
     let roll = Math.random() * weights.reduce((sum, [, w]) => sum + w, 0);
     const found = weights.find(([, w]) => (roll -= w) < 0);
     const made = found && PROBLEMS[found[0]].make(this);
+    // (Some write an email instead of coming: see email.js.)
+    if (made && PROBLEMS[found[0]].email && chance(EMAIL_RULES.parents) && this.sendEmail(PROBLEMS[found[0]].email, made)) {
+      return;
+    }
     // (Trouble starts less often where an adult keeps an eye on things.)
     if (made && (!PROBLEMS[found[0]].trouble || this.troubleStarts(made.at))) {
       this.startProblem(found[0], made);
@@ -277,6 +284,13 @@ Object.assign(SchoolScene.prototype, {
   principalRoom() {
     return this.roomIdAt[this.tileIndex(this.principal.tileX, this.principal.tileY)];
   },
+  // Is this student in a lesson now? Then where, and with which teacher (else null).
+  inClassNow(s) {
+    const period = this.periodNow();
+    const lesson = period >= 0 && s.here && !s.inProblem && s.seat !== null && s.slot === period && this.hasArrived(s) ? this.lessonOf(s, period) : null;
+    const teacher = lesson && this.teacherOf(lesson);
+    return teacher ? { at: this.tileIndex(s.tileX, s.tileY), students: [s.id], teacher: teacher.id } : null;
+  },
   // Someone in the middle of a lesson. byTrouble: those who get into trouble
   // more often first.
   withClassStudent(byTrouble) {
@@ -471,6 +485,9 @@ Object.assign(SchoolScene.prototype, {
       }
       p.at = this.placeOf(p);
       const helper = p.helper ? this.personById(p.helper) : null;
+      if (!helper) {
+        p.helper = null;   // (let go in the middle of it: someone else can take it)
+      }
       // A visitor who isn't where they'll talk yet: someone walks with them. The
       // principal does it too.
       const guest = def.visitor ? carrier : null;
@@ -488,6 +505,12 @@ Object.assign(SchoolScene.prototype, {
       }
       const principalThere = !coming && !p.dismissed && this.isAtProblem(this.principal, p);
       const helperThere = !!helper && !(guest && guest.escort) && this.isAtProblem(helper, p, PROBLEM_RULES.reach + 0.5);
+      if (p.chosen !== null && !principalThere && this.principal.going !== p.id && !(this.principal.queue || []).includes(p.id)) {
+        // The principal walked away in the middle of it: it's open again.
+        p.chosen = null;
+        p.work = null;
+        p.asked = false;
+      }
       if (principalThere && (p.chosen !== null || def.size === 'small')) {
         // Dealing with it.
         p.work = p.work === null ? def.minutes : p.work;
@@ -513,7 +536,7 @@ Object.assign(SchoolScene.prototype, {
       } else if (p.lookedAt !== Math.floor(this.minute)) {
         p.lookedAt = null;
       }
-      if (this.problems.includes(p) && this.minute >= p.until && p.chosen === null && !(principalThere || helperThere) && !(guest && guest.escort)) {
+      if (this.problems.includes(p) && this.minute >= p.until + (p.chosen === null ? 0 : PROBLEM_RULES.late) && !(principalThere || helperThere) && !(guest && guest.escort)) {
         this.ignoreProblem(p);
       }
     }
@@ -575,12 +598,13 @@ Object.assign(SchoolScene.prototype, {
   chooseOption(p, n) {
     p.chosen = n;
     p.work = PROBLEMS[p.kind].options[n].minutes;
-    if (p.helper) {
-      const helper = this.personById(p.helper);
+    this.principal.going = p.id;   // (they stay with it)
+    const helper = p.helper ? this.personById(p.helper) : null;
+    if (helper) {
       helper.busy = null;   // the principal takes over
       helper.place = null;
-      p.helper = null;
     }
+    p.helper = null;
   },
 
   // It's dealt with. by: 'you' or someone on the staff.
@@ -649,7 +673,7 @@ Object.assign(SchoolScene.prototype, {
   applyEffects(e, p) {
     const students = p.students.map((id) => this.personById(id)).filter((s) => s);
     const teacher = p.teacher ? this.personById(p.teacher) : null;
-    const label = PROBLEMS[p.kind].label;
+    const label = p.label || PROBLEMS[p.kind].label;   // (an email has its own: see email.js)
     const days = PROBLEM_RULES.memory;
     const room = this.rooms[this.roomIdAt[p.at]];
     for (const s of students) {
@@ -666,7 +690,7 @@ Object.assign(SchoolScene.prototype, {
         this.sendHome(s, e.sendHome);   // see absences.js
       }
       if (e.detention === 'all' || (e.detention && s === students[0])) {
-        s.detention = this.dayNumber();
+        s.detention = this.detentionDay();   // see absences.js
       }
       if (e.grade) {
         const lesson = this.lessonOf(s, p.period);
@@ -682,7 +706,7 @@ Object.assign(SchoolScene.prototype, {
     if (e.town) this.rememberTown(label, e.town, PROBLEM_RULES.townMemory);
     if (e.cost) this.spend('running', e.cost);
     if (e.off && teacher) {
-      teacher.off = e.off + 1;   // (from tomorrow: the mornings count down)
+      teacher.dayOff = e.off;   // (from tomorrow: see studentsMorning)
     }
     if (e.dirt && room) this.addDirt(room, e.dirt, p.kind === 'graffiti' ? 'mud' : 'puddle', p.at);
     if (e.closeRoom && room) {
@@ -696,6 +720,12 @@ Object.assign(SchoolScene.prototype, {
     }
     if (e.follow && chance(e.follow[1])) {
       this.later = (this.later || []).concat({ kind: e.follow[0], students: p.students, teacher: teacher && teacher.subFor ? teacher.subFor : p.teacher, days: 1 });
+    }
+    if (e.clean) {
+      this.litter = {};
+      this.binFill = {};
+      this.trashOld = true;
+      this.countDirt();
     }
     if (e.pauseWork) this.projects.forEach((o) => { o.paused = true; });
     if (e.moveClass && teacher) this.moveNoisyClass(teacher);
@@ -718,9 +748,10 @@ Object.assign(SchoolScene.prototype, {
     words(e.grade, 'their grade');
     if (e.cost) parts.push('costs ' + moneyText(e.cost));
     if (e.suspend) parts.push('they go home now, and miss ' + counted(e.suspend, 'day'));
-    if (e.detention) parts.push('until 4:00 with a teacher');
+    if (e.detention) parts.push((this.detentionDay() > this.dayNumber() ? 'on the next school day, ' : '') + 'until 4:00 with a teacher');
     if (e.off) parts.push('away tomorrow');
     if (e.closeRoom) parts.push('the room is out of use today');
+    if (e.clean) parts.push('the whole school gets clean');
     if (e.pauseWork) parts.push('the crews lose the rest of the day');
     if (e.moveClass) parts.push('if a quiet room is free');
     if (e.promise) parts.push('the grades must really get better');
@@ -744,14 +775,26 @@ Object.assign(SchoolScene.prototype, {
     }
     this.promises = this.promises.filter((p) => !p.done);
   },
-  // What was started days ago comes back during the morning.
-  problemsAgain() {
-    const due = (this.later || []).filter((l) => --l.days <= 0);
-    this.later = (this.later || []).filter((l) => l.days > 0);
+  // What was started days ago comes back: around lunch, or (inClass) in the
+  // middle of a lesson.
+  problemsAgain(inClass) {
+    const now = (l) => !!PROBLEMS[l.kind].inClass === inClass;
+    const due = (this.later || []).filter((l) => now(l) && --l.days <= 0);
+    this.later = (this.later || []).filter((l) => !due.includes(l));
     for (const l of due) {
-      if (l.students.every((id) => { const s = this.personById(id); return s && s.here && !s.inProblem; })) {
+      // (A parent comes also when their child isn't at school.)
+      const parent = !!PROBLEMS[l.kind].visitor;
+      if (l.students.every((id) => { const s = this.personById(id); return s && (parent || (s.here && !s.inProblem)); })) {
         const s = this.personById(l.students[0]);
-        this.startProblem(l.kind, { at: this.tileIndex(s.tileX, s.tileY), students: l.students, teacher: l.teacher });
+        if (inClass) {
+          this.startProblem(l.kind, this.inClassNow(s) || {});   // (not in class: it doesn't happen)
+          continue;
+        }
+        // (The teacher it was about is gone? Then it's about another one of theirs.)
+        const teacher = !l.teacher || this.personById(l.teacher) ? l.teacher : (this.lessonsOf(s).find((o) => o.teacher) || {}).teacher;
+        if (teacher || !parent) {
+          this.startProblem(l.kind, { at: parent ? this.tileIndex(SCHOOL_PATH.left, SCHOOL_PATH.top) : this.tileIndex(s.tileX, s.tileY), students: l.students, teacher: teacher });
+        }
       }
     }
   },
@@ -761,7 +804,8 @@ NEW_GAME_STEPS.push('startProblems');
 TIME_STEPS.push('updateProblems');
 MORNING.push('problemsMorning');
 EVENING.unshift('problemsEvening');
-DAY_EVENTS.push([PERIODS[4].end + 5, (school) => { if (school.phase === 'school') school.problemsAgain(); }]);
+DAY_EVENTS.push([PERIODS[4].end + 5, (school) => { if (school.phase === 'school') school.problemsAgain(false); }]);
+DAY_EVENTS.push([PERIODS[6].start + 15, (school) => { if (school.phase === 'school') school.problemsAgain(true); }]);   // (nobody has lunch then)
 SAVED.push('disorder', 'problems', 'nextProblemId', 'auto', 'promises', 'brokenRooms', 'later');
 
 QUESTIONS.problem = {

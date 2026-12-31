@@ -12,6 +12,8 @@
 //   holds:    true: the students stay where it happens. Without it they go on
 //             with their day, and the issue goes with them. roams: they skip
 //             class and hang around
+//   inClass:  true: when it happens again, that's in the middle of a lesson
+//   email:    a kind of EMAILS: some write that, instead of coming (see email.js)
 //   visitor:  a kind of VISITORS who walks in with it;  talk: true: goes better in a conference room
 //   question: true: a student asks something: a yellow box with a "?" instead of a bubble
 //   mark:     what's drawn on the floor or the wall: 'tray', 'flood' or 'paint'
@@ -25,7 +27,7 @@
 //  (opinion), cost (operating money), grade (on the current course), record (a
 //  line on the student's record), suspend (days), again (the chance it happens
 //  again soon), sendHome ('sick' or 'suspended': a parent picks them up),
-//  detention ('all', or 'first': only the first student), dirt (in the room), off (the teacher's days off), closeRoom
+//  clean (all trash is gone), detention ('all', or 'first': only the first student), dirt (in the room), off (the teacher's days off), closeRoom
 //  (the room is out of use today), follow (another problem that comes of it,
 //  with its chance), promise (see problems.js).
 
@@ -118,7 +120,7 @@ const PROBLEMS = {
     ignored: { teacher: -3, grade: -1, record: 'Disrupted a class' },
   },
   cheating: {
-    label: 'Cheating', icon: '✎', size: 'big', patience: 60, trouble: true,
+    label: 'Cheating', icon: '✎', size: 'big', patience: 60, trouble: true, inClass: true,
     weight: (school) => (school.inClassTime() ? 1.3 : 0),
     make: (school) => school.withClassStudent(),
     text: (school, p) => school.namesIn(p) + ' was caught with the answers. ' + school.nameOf(school.personById(p.teacher)) + ' wants you to decide.',
@@ -130,7 +132,7 @@ const PROBLEMS = {
     ],
   },
   parent: {
-    label: 'Angry parent', icon: '☎', size: 'big', patience: 100, visitor: 'parent', talk: true,
+    label: 'Angry parent', icon: '☎', size: 'big', patience: 100, visitor: 'parent', talk: true, email: 'grades',
     weight: (school) => 0.8 + Math.max(0, 55 - school.approval.town) / 20,
     make: (school) => school.withUnhappyParent(),
     text: (school, p) => 'A parent of ' + school.namesIn(p) + ' is here. "' + pick(['My child is learning nothing', 'Nobody ever calls me back', 'These grades can\'t be right']) + '!" They blame ' + school.nameOf(school.personById(p.teacher)) + '.',
@@ -212,6 +214,7 @@ const PROBLEM_RULES = {
   open: 2, openPerStudent: 0.025,    // the most at once
   reach: 1.7,                        // how close the principal has to be, in tiles
   together: 8,                       // two students in one issue: at most this far from each other
+  late: 30,                          // after an answer, the principal has this many minutes more to get back to it
   waits: 4.5,                        // students stop and wait when the principal is this close
   secretaryTime: 1.5,                // visitors wait this much longer with a secretary
   assistantAfter: 0.25,              // the assistant principal takes what's left alone for this share of its time

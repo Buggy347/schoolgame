@@ -93,6 +93,7 @@ Object.assign(SchoolScene.prototype, {
         this[key].forEach((value, i) => { if (value !== step.lists[key][i]) changed.add(i); });
         this[key] = step.lists[key].slice();
       }
+      this.zoneAt = this.zoneAt.map((z) => (this.zones[z] ? z : 0));   // (a wing may be deleted by now)
       this.rooms = JSON.parse(JSON.stringify(step.rooms));
       this.wings = JSON.parse(step.wings);
       this.nextWingId = step.nextWingId;

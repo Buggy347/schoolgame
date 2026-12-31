@@ -26,6 +26,7 @@ You are the principal of a public high school, seen from above. Every school yea
 - **Lockers:** each piece holds 4 students. Whoever has none complains. The school can open without enough.
 - **Trash** is real: it lies where students drop it, trash cans fill up, and custodians must get to it.
 - **Trouble** starts where no adult can see. Issues sit on real students and go with them. Right-click a student to greet them or address their issue.
+- **Email:** parents, teachers and students write to the principal: complaints, ideas and thanks. Each has three answers, and you have until the next evening. A red number on the tab counts who waits. Half of the angry parents write; if you don't answer, they come to the school.
 - **Parents never roam the hallways.** From an optional **Secure Entrance** (two doors, one to the outside) they may walk alone into the offices joined to it. Anywhere else, a guard, someone from an office or the principal walks with them.
 - **Wings** are optional: paint a part of the school for a grade or a subject, and classes that fit prefer rooms there.
 - **Sick and suspended students** wait in an office until a parent takes them home. **Detention** is after school, in a classroom with a teacher.
@@ -44,7 +45,7 @@ You are the principal of a public high school, seen from above. Every school yea
 - Modern day, top-down 2D, on a grid of square tiles. One floor only.
 - JavaScript and Phaser 3, no build tools: double-click `index.html` to play, also without internet.
 - Desktop browser, mouse and keyboard. The game fills the window at any size, always sharp.
-- Bottom tabs: Construction (walls, floors, fences and furniture by type, each thing in one place; plans, condition), Room and Wing Zoning, PlusSchool (students, staff, schedule), Approval, Budget. Overlays (top left): room names, supervision, trash, noise, condition, wings. Dev tools: the ` key.
+- Bottom tabs: Construction (walls, floors, fences and furniture by type, each thing in one place; plans, condition), Room and Wing Zoning, PlusSchool (students, staff, schedule), Email, Approval, Budget. Overlays (top left): room names, supervision, trash, noise, condition, wings. Dev tools: the ` key.
 
 ## Later ideas (ask the user first)
 

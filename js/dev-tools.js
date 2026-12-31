@@ -72,6 +72,9 @@ WINDOWS.dev = {
     row('Problems', Object.keys(PROBLEMS).map((kind) => ({
       label: PROBLEMS[kind].label, action: () => page.ui.showNote(school.startProblem(kind) ? 'Started: ' + PROBLEMS[kind].label : 'Not possible right now'), opts: { locked: at.phase !== 'school' },
     })));
+    row('Emails', [
+      { label: 'Get an email', action: () => { const e = school.newEmail(); page.ui.showNote(e ? 'From ' + e.from : 'Nobody writes right now'); }, opts: { locked: at.phase !== 'school' } },
+    ]);
     page.ui.window.win.fit(y + 6);
   },
 };

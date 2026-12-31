@@ -105,6 +105,8 @@ The short version is DESIGN.md. This file has the decisions, how every system wo
 
 Problems have causes the player can fix: crowded halls cause fights, worn pipes cause floods, too few restrooms cause lateness.
 
+**Email** (`js/email.js`, the texts in `js/data/emails.js`): about one or two a day, from parents, teachers and students. What they write about is mostly true at that moment (no lunch, no locker, dirt, big classes, bad grades); some are ideas or thanks. Each has three answers, and shows what they do. Answering takes no time. Without an answer by the next evening it costs a little approval, and an angry parent comes to the school the day after. Half of the angry parents write instead of coming. With autorespond on, the principal gives the average answer. The inbox is empty in summer. The window looks like a real mail program (light screen, own colors: `MAIL`): folders on the left (inbox, parents, teachers, students, answered), the list, and the open email with the answers as reply buttons.
+
 ## A4. Students
 
 Each student is a saved individual:
@@ -272,6 +274,8 @@ A room is an area closed in by walls and doors. You choose its use, and the game
 19. More like a real school: kitchen, staff restroom, fire exits, substitutes, breaks, detention, repeating a grade, families who move
 20. After the third playthrough: clearer words and top bar, a clickable opening list, a schedule page that explains itself, furniture that turns, cramped rooms, Supervision for each person, Secure Entrance and escorts, a line of issues, Ignore, a new example school
 21. After the fourth playthrough: Construction by type, Room and Wing Zoning, a checklist in the room panel, movers, temporary walls by hand, paths, metal fences and gates, lockers that count, Remove tools, lists that scroll, a budget window in boxes
+22. After the bug hunt: 15 fixes (undo ends on opening day, burst pipes really close rooms, late detention moves to the next school day...), each with a test
+23. Email: a tab with a red number, 16 kinds from parents, teachers and students, three answers each
 
 Which file owns what: `CODE-MAP.md`.
 
