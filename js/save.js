@@ -203,6 +203,9 @@ Object.assign(SchoolScene.prototype, {
     this.mapVersion = 1;
     this.distanceMaps = new Map();
     this.exitList = null;
+    this.pavedList = null;
+    this.visitorTiles = null;
+    this.lockersFor = null;
     this.findRooms();
     // People again: hide the pictures from saves, and who sits where.
     this.taken = {};
@@ -217,7 +220,7 @@ Object.assign(SchoolScene.prototype, {
       this.finishUpgrade(save.version, data);
     }
     if (save.version < 4 && this.phase !== 'planning' && this.phase !== 'over') {
-      this.addNews('New: lunch needs a kitchen from year ' + this.kitchenFrom + ' on, and the staff wants a restroom of their own. Both are under Construction, Shared.', 'bad');
+      this.addNews('New: lunch needs a kitchen from year ' + this.kitchenFrom + ' on, and the staff wants a restroom of their own. Both are under Room and Wing Zoning.', 'bad');
     }
   },
 

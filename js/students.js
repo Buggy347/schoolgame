@@ -367,12 +367,15 @@ Object.assign(SchoolScene.prototype, {
     return !!path;
   },
 
-  // Somewhere in the hallway (or by the school path if there's none).
+  // Somewhere in the hallway, or on a path outside (or by the school path if there's
+  // neither). The more paths there are for the size of the hallways, the more go outside.
   walkToHall(p) {
+    const paved = this.pavedTiles();
     const halls = Object.values(this.rooms).filter((r) => !r.use && r.tiles.length >= HALL.least && !this.isRoomClosed(r));
     for (let tries = 0; tries < 3; tries++) {
-      const room = halls.length > 0 ? pick(halls) : null;
-      const goal = room ? pick(room.tiles) : this.tileIndex(SCHOOL_PATH.left + p.id % 2, SCHOOL_PATH.top + p.id % 6);
+      const outside = paved.length > 0 && (halls.length === 0 || chance(Math.min(0.5, paved.length / (paved.length + halls.reduce((sum, r) => sum + r.tiles.length, 0)))));
+      const room = halls.length > 0 && !outside ? pick(halls) : null;
+      const goal = outside ? pick(paved) : room ? pick(room.tiles) : this.tileIndex(SCHOOL_PATH.left + p.id % 2, SCHOOL_PATH.top + p.id % 6);
       const path = this.findPath(p.tileX, p.tileY, this.tileX(goal), this.tileY(goal));
       if (path) {
         p.path = path;

@@ -1,6 +1,6 @@
 // escorts.js - part of the school game (index.html lists every file).
 //  Where visitors may walk alone, and who walks with them anywhere else.
-//  Alone: outside, in a Secure Entrance, and in the offices joined to one by a
+//  Alone: outside (but not through the gate of a metal fence), in a Secure Entrance, and in the offices joined to one by a
 //  door (or to each other). Everywhere else somebody walks with them: a guard,
 //  someone from an office, or the principal. (Methods of the school scene.)
 //
@@ -24,7 +24,7 @@ Object.assign(SchoolScene.prototype, {
       return this.visitorTiles.open;
     }
     const open = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
-    this.floors.forEach((floor, i) => { open[i] = floor ? 0 : 1; });
+    this.floors.forEach((floor, i) => { open[i] = floor || this.buildings[i] === 'gate' ? 0 : 1; });
     const rooms = VISITOR_ROOMS.flatMap((use) => this.roomsFor(use));
     const stack = this.roomsFor('secure');
     const done = new Set(stack);
@@ -44,8 +44,27 @@ Object.assign(SchoolScene.prototype, {
         }
       }
     }
-    this.visitorTiles = { version: this.mapVersion, open: open };
+    // Where they get to from the street without anyone.
+    const street = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+    const edge = [SCHOOL_PATH.left, SCHOOL_PATH.right].map((x) => this.tileIndex(x, MAP_HEIGHT - 1));
+    while (edge.length > 0) {
+      const i = edge.pop();
+      if (!street[i] && open[i] && this.isWalkable(this.tileX(i), this.tileY(i))) {
+        street[i] = 1;
+        edge.push(...this.around4(i));
+      }
+    }
+    this.visitorTiles = { version: this.mapVersion, open: open, street: street };
     return open;
+  },
+  // Can they get here from the street without anyone?
+  isOnStreet(i) {
+    this.visitorArea();
+    return this.visitorTiles.street[i] === 1;
+  },
+  // The tiles outside the gates of a metal fence: where parents wait, and where they're brought back to.
+  gateSpots() {
+    return this.buildings.map((b, i) => (b === 'gate' ? i : -1)).filter((i) => i >= 0).flatMap((i) => this.around4(i)).filter((i) => this.isOnStreet(i));
   },
   mayBeAlone(v) {
     return this.visitorArea()[this.tileIndex(v.tileX, v.tileY)] === 1;
@@ -113,7 +132,9 @@ Object.assign(SchoolScene.prototype, {
     }
     v.goal = rooms.length > 0 ? rooms[0].id : null;
     v.state = rooms.length > 0 ? 'wait' : 'in';
-    this.walkAlone(v, this.waitingSpots(rooms[0]));
+    if (!this.walkAlone(v, this.waitingSpots(rooms[0]))) {
+      this.walkAlone(v, this.gateSpots());   // (a fence around the school: at the gate)
+    }
     return null;
   },
   // Leave: alone if they may, or else with someone.
@@ -198,7 +219,8 @@ Object.assign(SchoolScene.prototype, {
     const tiles = (list) => list.map((i) => ({ x: this.tileX(i), y: this.tileY(i) }));
     const room = this.rooms[v.goal];
     const goals = !v.leaving ? (room ? this.visitorSpots(room) : [])
-      : this.roomsFor('secure').flatMap((r) => r.tiles).concat(this.fireExits().flatMap((b) => b.doors).flatMap((d) => this.around4(d).filter((n) => !this.floors[n])));
+      : this.roomsFor('secure').flatMap((r) => r.tiles).concat(this.fireExits().flatMap((b) => b.doors).flatMap((d) => this.around4(d).filter((n) => !this.floors[n])))
+        .filter((i) => this.isOnStreet(i)).concat(this.gateSpots());
     const path = this.findPathToAny(v.tileX, v.tileY, tiles(goals), 'school');
     if (!path) {
       return false;

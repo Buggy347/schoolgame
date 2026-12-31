@@ -120,8 +120,9 @@ Object.assign(UIScene.prototype, {
     const lines = this.sideLines().concat(this.newsLines.map((n) => ({
       text: n.item.text, color: { good: '#91db69', bad: '#fca790', plain: '#c7dcd0' }[n.item.tone], at: n.item.at,
     })));
-    // (It ends above the hint and the build panel.)
-    const under = this.hint ? this.hintBox.y : this.bottomTop - this.bottomPanelHeight();
+    // (It ends above the hint, the build panel and the line about the picked tool.)
+    const line = this.school.tool ? this.toolHint.height + 6 : 0;
+    const under = Math.min(this.hint ? this.hintBox.y : this.bottomTop, this.bottomTop - this.bottomPanelHeight() - line);
     const key = JSON.stringify([under, this.sideTop(), lines.map((l) => [l.text, l.color])]);
     if (key === this.sideKey) {
       return;   // nothing new
@@ -179,7 +180,11 @@ const SIDE_SOURCES = [
     at: { x: school.tileX(b.tiles[0]), y: school.tileY(b.tiles[0]) },
   })),
   (school) => (school.kitchenFrom > 1 && school.roomsFor('kitchen').length === 0
-    ? [{ text: school.hasKitchen() ? 'New: from year ' + school.kitchenFrom + ' on, lunch needs a kitchen' : 'No kitchen: nobody gets lunch', color: '#f9c22b', action: (ui) => ui.openPanel('build') }] : []),
+    ? [{ text: school.hasKitchen() ? 'New: from year ' + school.kitchenFrom + ' on, lunch needs a kitchen' : 'No kitchen: nobody gets lunch', color: '#f9c22b', action: (ui) => ui.openBuildAt('kitchen') }] : []),
+  (school) => {
+    const without = school.phase === 'school' ? school.studentsWithoutLocker() : 0;
+    return without > 0 ? [{ text: counted(without, 'student has', 'students have') + ' no locker', color: '#f9c22b', action: (ui) => ui.openItem('locker') }] : [];
+  },
 ];
 
 SAVED.push('news', 'questions');

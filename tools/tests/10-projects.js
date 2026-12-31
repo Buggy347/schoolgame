@@ -52,7 +52,7 @@ module.exports = {
     check(r.room === 'Science lab 1 true closed false', r.room);
     check(r.bad.length === 0, r.bad.slice(0, 3).join('; '));
     check(r.temps === 0 && r.crew === 0, 'everything tidied up');
-    check(r.took >= 1 && r.took <= 5, 'took ' + r.took + ' days');
+    check(r.days.school > 0.3 && r.took <= 5, 'took ' + r.took + ' days');
   },
   'projects: an addition is closed off with fences and temporary walls': async (page, check) => {
     await page.run(setup);
@@ -149,14 +149,17 @@ module.exports = {
       for (const from of ['classroom', 'cafeteria', 'boys', 'office', 'staffroom']) {
         for (const use of Object.keys(ROOM_TYPES)) {
           const room = s.roomsFor(from)[0];
-          s.draft = null; s.draftVersion++;
+          s.draft = null; s.draftVersion++; s.cancelOrders();
+          s.money.construction = 5000000;
           s.setRoomUse(room, use);
           const planned = s.plannedRoomAt(room.tiles[0]);
           if (!planned) continue;
           s.placeChanges(s.furnishChanges(planned, use), {});
-          const f = s.aboutDraft();
+          // (What the crew does, or else what the movers do.)
+          const f = s.draft ? s.aboutDraft().phases[0].price : s.phasePrice({ changes: s.orders, temps: [], systems: [] }, false);
           const after = s.plannedRoomAt(room.tiles[0]);
-          out.push({ from, use, total: f.total, asNew: f.phases[0].price.asNew, share: Math.round(f.total / f.phases[0].price.asNew * 100), works: after.works, missing: after.missing.join(',') });
+          if (f.total === 0) continue;   // (it was that already)
+          out.push({ from, use, total: f.total, asNew: f.asNew, share: Math.round(f.total / f.asNew * 100), works: after.works, missing: after.missing.join(',') });
         }
       }
       return out;

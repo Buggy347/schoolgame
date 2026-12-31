@@ -149,6 +149,13 @@ async function openGame(opts = {}) {
       await page.mouse('mousePressed', x, y, button);
       await page.mouse('mouseReleased', x, y, button);
     },
+    // The mouse wheel (dy: positive is down).
+    async wheel(x, y, dy) {
+      await page.mouse('mouseMoved', x, y, 'none');
+      const at = await page.run((x, y) => { const r = game.canvas.getBoundingClientRect(); return { x: r.left + x / VIEW_WIDTH * r.width, y: r.top + y / VIEW_HEIGHT * r.height }; }, x, y);
+      await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: at.x, y: at.y, deltaX: 0, deltaY: dy });
+      await page.drawn();
+    },
     async drag(x1, y1, x2, y2) {
       await page.mouse('mouseMoved', x1, y1, 'none');
       await page.mouse('mousePressed', x1, y1);

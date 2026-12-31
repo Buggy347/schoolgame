@@ -79,7 +79,7 @@ Object.assign(SchoolScene.prototype, {
     if (this.floors[i]) {
       artBox(g, COVERS[this.covers[i] || 'vinyl'].colors[odd], px, py, TILE_SIZE, TILE_SIZE);
     } else {
-      artBox(g, this.isSchoolPath(x, y) ? SCHOOL_PATH.color : GRASS_COLORS[odd], px, py, TILE_SIZE, TILE_SIZE);
+      artBox(g, this.isSchoolPath(x, y) ? SCHOOL_PATH.color : this.isPaved(i) ? COVERS.paved.colors[odd] : GRASS_COLORS[odd], px, py, TILE_SIZE, TILE_SIZE);
     }
     const kind = this.buildings[i];
     if (!kind) {
@@ -112,6 +112,7 @@ Object.assign(SchoolScene.prototype, {
       }
     }
     this.drawPlans(g, box);   // see plans.js
+    this.drawSketches(g);     // see sketches.js
     this.showRoomLabels();   // see overlays.js
     this.showSurprises();
   },

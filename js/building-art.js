@@ -87,6 +87,32 @@ const BUILDING_ART = {
     box(0x3e3546, 0, 9, 3, 15);
     box(0x3e3546, 29, 9, 3, 15);
   },
+  // Black bars between posts. It goes on into a gate.
+  metalfence(g, x, y, near) {
+    const joins = (dx, dy) => ['metalfence', 'gate'].includes(near(dx, dy));
+    const sides = [[0, -1, 14, 0, 4, 16], [0, 1, 14, 16, 4, 16], [-1, 0, 0, 14, 16, 4], [1, 0, 16, 14, 16, 4]].filter(([dx, dy]) => joins(dx, dy));
+    // (On its own: from left to right.)
+    for (const [dx, dy, a, b, w, h] of sides.length > 0 ? sides : [[-1, 0, 0, 14, 16, 4], [1, 0, 16, 14, 16, 4]]) {
+      artBox(g, 0x2e222f, x + a, y + b, w, h);
+      for (let k = 2; k < 16; k += 5) {
+        artBox(g, 0x625565, x + (dx ? a + k : a - 3), y + (dx ? b - 3 : b + k), dx ? 2 : 10, dx ? 10 : 2);
+      }
+    }
+    artBox(g, 0x2e222f, x + 11, y + 11, 10, 10);
+    artBox(g, 0x7f708a, x + 13, y + 13, 6, 6);
+  },
+  // Two posts, with the gate open between them.
+  gate(g, x, y, near) {
+    const joins = (dx, dy) => ['metalfence', 'gate'].includes(near(dx, dy));
+    const upright = (joins(0, -1) || joins(0, 1)) && !(joins(-1, 0) || joins(1, 0));
+    const box = (color, a, b, w, h) => (upright ? artBox(g, color, x + b, y + a, h, w) : artBox(g, color, x + a, y + b, w, h));
+    box(0x2e222f, 0, 10, 7, 12);
+    box(0x2e222f, 25, 10, 7, 12);
+    box(0xf9c22b, 2, 12, 3, 8);
+    box(0xf9c22b, 27, 12, 3, 8);
+    box(0x7f708a, 3, 0, 3, 11);    // its two halves, open
+    box(0x7f708a, 26, 0, 3, 11);
+  },
   desk(g, x, y) {
     artChair(g, x, y);
     artBox(g, 0x9e4539, x + 3, y + 3, 26, 13);
@@ -272,12 +298,16 @@ const BUILDING_ART = {
     artBox(g, 0xffffff, x + 4, y + 4, 24, 5);
     g.lineStyle(3, 0xe83b3b).strokeCircle(x + 16, y + 17, 7);
   },
+  // Four lockers: two next to each other, two high. They fill the whole tile.
   locker(g, x, y) {
-    [0, 1, 2].forEach((k) => {
-      artBox(g, 0x323353, x + 1 + k * 10, y + 2, 10, 20);
-      artBox(g, 0x4d65b4, x + 2 + k * 10, y + 3, 8, 17);
-      artBox(g, 0xc7dcd0, x + 7 + k * 10, y + 11, 2, 3);
-    });
+    artBox(g, 0x323353, x, y, 32, 31);
+    for (const [a, b] of [[1, 1], [17, 1], [1, 16], [17, 16]]) {
+      artBox(g, 0x4d65b4, x + a, y + b, 14, 14);
+      artBox(g, 0x4d9be6, x + a, y + b, 14, 2);
+      artBox(g, 0x323353, x + a + 3, y + b + 4, 6, 1);   // the slits
+      artBox(g, 0x323353, x + a + 3, y + b + 6, 6, 1);
+      artBox(g, 0xc7dcd0, x + a + 11, y + b + 7, 2, 4);  // the handle
+    }
   },
   bin(g, x, y) {
     g.fillStyle(0x2e222f, 0.35).fillRect(x + 6, y + 9, 23, 17);

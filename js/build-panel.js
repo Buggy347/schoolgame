@@ -1,10 +1,12 @@
 // build-panel.js - part of the school game (index.html lists every file).
-//  The Construction tab: a tab for each kind of room (BUILD_TABS in
-//  data/rooms.js) with its tools (TOOLS in data/buildings.js) as cards, undo
-//  and redo, and the ways to the plans (project-panel.js) and the building's
-//  condition (building-window.js). And the checklist for opening day.
+//  The Construction tab: everything that can be placed, grouped by what it is
+//  (BUILD_TABS in data/rooms.js) in two rows: the building, and the furniture.
+//  The tools (TOOLS in data/buildings.js) are cards. Next to them: undo and
+//  redo, and the ways to the plans (project-panel.js) and the building's
+//  condition (building-window.js). What a room is FOR: zones.js. And the
+//  checklist for opening day.
 
-const TOOL_CARD = { width: 82, height: 78, gap: 4 };
+const TOOL_CARD = { width: 74, least: 66, height: 78, gap: 4 };   // least: how narrow, to fit all in one row
 
 PANELS.build = {
   bottom: true,
@@ -14,53 +16,52 @@ PANELS.build = {
   draw(page, args, school) {
     const planning = school.phase === 'planning';
     const ui = page.ui;
-    // Undo and redo, at the right.
-    let right = page.width - 36;
-    for (const [label, can, action] of [['Redo', school.canRedo(), () => school.redo()], ['Undo', school.canUndo(), () => school.undo()]]) {
-      const b = page.button(right, 7, label, action, { size: 'normal', locked: !can, origin: [1, 0] });
-      right -= b.width + THEME.gap;
-    }
-    // The parts of the Construction tab. (Before opening day there's only building.)
-    let x = 8;
-    if (!planning) {
-      const part = (label, action, picked) => {
-        const b = page.button(x, 7, label, action, { size: 'normal', picked: picked });
-        x += b.width + THEME.gap;
-      };
-      part('Build', () => {}, true);
-      const jobs = school.projects.length + (school.draft ? 1 : 0);
-      part('Plans' + (jobs ? ' (' + jobs + ')' : ''), () => ui.togglePanel('project'), ui.isPanelOpen('project'));
-      part('Condition', () => ui.openWindow('building'), false);
-    }
-    // The groups, and under them the rooms of the picked group.
     const group = BUILD_TABS.find((g) => g.key === args.group) || BUILD_TABS[0];
-    const pad = { x: 9, y: 3 };
-    const wide = !planning && page.width < 960;   // (a narrow screen: a row of their own)
-    let y = page.buttons(wide || planning ? 8 : x + 14, wide ? 38 : 9, wide ? page.width - 16 : right - x - 20, BUILD_TABS.map((g) => ({
-      label: g.label, action: () => { args.group = g.key; school.setTool(null); }, opts: { picked: g === group, pad: pad },
-    }))) + 3;
-    y = Math.max(y, 37);
-    let tools = group.tools;
-    let about = planning ? 'Everything can be undone for free until opening day.' : 'What you draw goes into a plan first. Nothing costs money until you start the work.';
-    if (group.rooms) {
-      args.rooms = args.rooms || {};
-      const use = args.rooms[group.key] || group.rooms[0];
-      page.add(ui.add.rectangle(8, y - 2, page.width - 16, 1, 0x625565).setOrigin(0, 0));
-      y = page.buttons(8, y + 2, page.width - 16, group.rooms.map((key) => ({
-        label: key === 'hall' ? HALL.label : ROOM_TYPES[key].label, action: () => { args.rooms[group.key] = key; school.setTool(null); }, opts: { picked: key === use, pad: { x: 7, y: 2 } },
-      }))) + 3;
-      tools = ['room-' + use].concat(use === 'hall' ? [] : ['furnish'], roomItems(use));
-      about = use === 'hall' ? 'Every closed-in space without another use is a hallway, whatever its shape.' : roomNeedsText(use);
+    let right = undoButtons(page, school);
+    if (!planning) {
+      // (Before opening day there's only building.)
+      const jobs = school.projects.length + (school.draft ? 1 : 0) + (school.hasOrders() ? 1 : 0);
+      for (const [label, action, picked] of [['Condition', () => ui.openWindow('building'), false], ['Plans' + (jobs ? ' (' + jobs + ')' : ''), () => ui.togglePanel('project'), ui.isPanelOpen('project')]]) {
+        right -= page.button(right, 7, label, action, { size: 'normal', picked: picked, origin: [1, 0] }).width + THEME.gap;
+      }
     }
-    tools = tools.filter((key) => !(planning && key === 'tempwall'));
-    const perRow = Math.max(1, Math.floor((page.width - 16 + TOOL_CARD.gap) / (TOOL_CARD.width + TOOL_CARD.gap)));
-    tools.forEach((key, n) => {
-      toolCard(page, 8 + (n % perRow) * (TOOL_CARD.width + TOOL_CARD.gap), y + Math.floor(n / perRow) * (TOOL_CARD.height + TOOL_CARD.gap), key, TOOLS[key], school);
-    });
-    y += Math.ceil(tools.length / perRow) * (TOOL_CARD.height + TOOL_CARD.gap);
-    return y + page.words(8, y, page.width - 16, about, 'small', { color: THEME.color.dim }).height + 5;
+    // The two rows of tabs.
+    let y = 9;
+    for (const row of ['Building', 'Furniture']) {
+      page.text(8, y + 4, row, 'small', { color: THEME.color.title });
+      y = page.buttons(70, y, (row === 'Building' ? right : page.width) - 78, BUILD_TABS.filter((g) => g.row === row).map((g) => ({
+        label: g.label, action: () => { args.group = g.key; school.setTool(null); }, opts: { picked: g === group, pad: { x: 7, y: 3 } },
+      }))) + 2;
+    }
+    y = drawToolCards(page, y + 2, group.tools, school, Math.max(...BUILD_TABS.map((g) => g.tools.length)));
+    const about = group.key === 'storage' ? school.lockerText()
+      : planning ? 'Everything can be undone for free until opening day.'
+        : group.row === 'Furniture' ? 'You pay now, and movers set it up after school. Nothing has to close. Until they come, you can take it back for free.'
+          : 'What you draw goes into a plan first. Nothing costs money until you start the work. (Construction fences and temporary walls stand at once.)';
+    page.words(8, y, page.width - 16, about, 'small', { color: THEME.color.dim });
+    return y + 36;
   },
 };
+
+// Undo and redo, at the top right of a panel. Returns where they begin.
+function undoButtons(page, school) {
+  let right = page.width - 36;
+  for (const [label, can, action] of [['Redo', school.canRedo(), () => school.redo()], ['Undo', school.canUndo(), () => school.undo()]]) {
+    right -= page.button(right, 7, label, action, { size: 'normal', locked: !can, origin: [1, 0] }).width + THEME.gap;
+  }
+  return right;
+}
+
+// Tools as cards. most: the most cards any tab has, so the panel is as high for all of
+// them. Returns the y under it.
+function drawToolCards(page, y, tools, school, most) {
+  const space = page.width - 16 + TOOL_CARD.gap;
+  const wide = clamp(Math.floor(space / most), TOOL_CARD.least + TOOL_CARD.gap, TOOL_CARD.width + TOOL_CARD.gap);
+  const high = TOOL_CARD.height + TOOL_CARD.gap;
+  const perRow = Math.max(1, Math.floor(space / wide));
+  tools.forEach((key, n) => toolCard(page, 8 + (n % perRow) * wide, y + Math.floor(n / perRow) * high, wide - TOOL_CARD.gap, key, TOOLS[key], school));
+  return y + Math.ceil(most / perRow) * high;
+}
 
 // What a kind of room needs, in one sentence.
 function roomNeedsText(use) {
@@ -71,18 +72,18 @@ function roomNeedsText(use) {
 }
 
 // One tool: a picture, its name and its price.
-function toolCard(page, x, y, key, tool, school) {
+function toolCard(page, x, y, width, key, tool, school) {
   const picked = school.tool === key;
-  const card = page.add(page.ui.add.rectangle(x, y, TOOL_CARD.width, TOOL_CARD.height, picked ? 0x6e5a1c : 0x45384a)
+  const card = page.add(page.ui.add.rectangle(x, y, width, TOOL_CARD.height, picked ? 0x6e5a1c : 0x45384a)
     .setOrigin(0, 0).setStrokeStyle(picked ? 2 : 1, picked ? THEME.color.windowEdge : 0x625565).setInteractive({ useHandCursor: true }));
   card.name = tool.label;
   card.paintState = picked ? 'picked' : 'normal';
   card.on('pointerdown', () => { school.setTool(key); page.ui.pageOld = true; });
-  const g = page.add(page.ui.add.graphics({ x: x + TOOL_CARD.width / 2, y: y + 17 }));
+  const g = page.add(page.ui.add.graphics({ x: x + width / 2, y: y + 17 }));
   drawToolIcon(g, key, tool);
-  const middle = x + TOOL_CARD.width / 2;
-  const label = page.text(middle, y + 47, tool.act === 'room' ? 'Zone This Room' : tool.label, 'small', { color: '#ffffff', align: 'center', lineSpacing: -4, wordWrap: { width: TOOL_CARD.width - 2 } }).setOrigin(0.5, 0.5);
-  label.setScale(Math.min(1, (TOOL_CARD.width - 4) / label.width));
+  const middle = x + width / 2;
+  const label = page.text(middle, y + 47, tool.act === 'room' ? (tool.use ? ROOM_TYPES[tool.use].label : HALL.label) : tool.label, 'small', { color: '#ffffff', align: 'center', lineSpacing: -4, wordWrap: { width: width - 2 } }).setOrigin(0.5, 0.5);
+  label.setScale(Math.min(1, (width - 4) / label.width, 32 / label.height));
   page.plain(middle, y + TOOL_CARD.height - 15, toolPrice(tool), 'small', { color: MONEY_COLORS.good }).setOrigin(0.5, 0);
 }
 
@@ -115,6 +116,12 @@ function drawToolIcon(g, key, tool) {
     artBox(g, 0x9babb2, -w / 2 + 5, -8, w - 10, 16);
     if (tool.act === 'portable') artBox(g, 0x9e4539, -4, 9, 8, 4);
   } else if (tool.act === 'remove') {
+    // (What it takes away, crossed out.)
+    if (tool.only === 'floor') {
+      artBox(g, COVERS.vinyl.colors[0], -14, -14, 28, 28);
+    } else if (tool.only) {
+      small(0.95, -15, -15, () => BUILDING_ART[{ walls: 'wall', fences: 'metalfence', furniture: 'desk' }[tool.only]](g, 0, 0, none));
+    }
     g.lineStyle(5, 0xe83b3b).lineBetween(-10, -10, 10, 10).lineBetween(10, -10, -10, 10);
   } else if (tool.act === 'lunchtable') {
     small(0.36, -35, -17, () => {
@@ -141,8 +148,8 @@ function toolPrice(tool) {
   if (tool.act === 'room') {
     return tool.use && ROOM_TYPES[tool.use].water ? moneyText(PRICES.pipes) : 'Free';   // (the water pipes)
   }
-  if (BUILDINGS[tool.act]) {
-    return moneyText(BUILDINGS[tool.act].cost);   // (temporary walls and fences)
+  if (!tool.build && BUILDINGS[tool.act]) {
+    return moneyText(BUILDINGS[tool.act].cost);   // (temporary walls and construction fences)
   }
   if (tool.act === 'lunchtable') {
     return moneyText(LUNCH_TABLE.rows.reduce((sum, kind) => sum + BUILDINGS[kind].cost * LUNCH_TABLE.width, 0));
@@ -155,11 +162,24 @@ function toolPrice(tool) {
 
 Object.assign(UIScene.prototype, {
 
-  // The Construction tab at the right place: a group (a key of BUILD_TABS), or the
-  // tab of a kind of room.
+  // The right place to do something: a tab of the Construction panel (a key of BUILD_TABS),
+  // or the zoning of a kind of room (a key of ROOM_TYPES), with its tool picked.
   openBuildAt(where) {
-    const group = BUILD_TABS.find((g) => g.key === where || (g.rooms && g.rooms.includes(where)));
-    this.openPanel('build', { group: group.key, rooms: group.key === where ? {} : { [group.key]: where } });
+    if (BUILD_TABS.some((g) => g.key === where)) {
+      this.openPanel('build', { group: where });
+      return;
+    }
+    this.openPanel('zones', { tab: ROOM_GROUPS.find((g) => g.rooms.includes(where)).key });
+    this.school.takeTool('room-' + where);
+  },
+  // The tab where a thing is (a key of TOOLS), with that thing picked.
+  openItem(key) {
+    this.openPanel('build', { group: BUILD_TABS.find((g) => g.tools.includes(key)).key });
+    this.school.takeTool(key);
+  },
+  // The panel of the room at a tile.
+  showRoom(tile) {
+    this.openPanel('room', { tile: tile });
   },
 
   // The Construction tab: the tools, and after opening day the plans next to them.
@@ -181,56 +201,51 @@ Object.assign(UIScene.prototype, {
 
 // ----- THE CHECKLIST -----
 
+// The list is always as high, so nothing jumps: what doesn't fit scrolls.
+// tools: how high the panel with the tools is; around: the title and the button
+const CHECKLIST = { most: 330, least: 90, tools: 190, around: 78 };
+
 PANELS.checklist = {
   noClose: true,
+  ownScroll: true,
   draw(page, args, school) {
     if (school.phase !== 'planning') {
       return null;
     }
+    const ui = page.ui;
     page.text(10, 7, 'Before the First Day of School', 'panelTitle');
-    const tools = page.ui.panels.bottom;
-    const room = VIEW_HEIGHT - TOP_BAR.height - BOTTOM_BAR.height - (tools ? tools.height : 0) - 96;
-    // What's still to do comes first.
     const checks = school.openingChecklist();
-    const labels = checks.filter((c) => !c.ok).concat(checks.filter((c) => c.ok)).map((check) => ({ check: check,
-      text: page.words(26, 0, page.width - 36, check.text, 'small', { color: check.ok ? THEME.color.dim : THEME.color.text }) }));
-    const gap = 4;
-    const height = (list) => list.reduce((sum, l) => sum + l.text.height + gap, 0);
-    // Too long for the space above the tools: the mouse wheel scrolls it.
-    const scrolls = height(labels) > room;
-    const space = scrolls ? room - 17 : room;
-    let last = 0;   // (the furthest it scrolls: the end of the list shows)
-    while (last < labels.length - 1 && height(labels.slice(last)) > space) {
-      last++;
-    }
-    args.first = clamp(args.first || 0, 0, last);
-    let end = args.first + 1;
-    while (end < labels.length && height(labels.slice(args.first, end + 1)) <= space) {
-      end++;
-    }
-    let y = 27;
-    labels.forEach(({ check, text }, n) => {
-      if (n < args.first || n >= end) {
-        text.destroy();
+    const list = page.add(ui.add.container(0, 0));
+    const inner = new Page(ui, list, page.width - SCROLL.width - 6, 0, args);
+    let y = 0;
+    // What's still to do comes first, then what's done.
+    const part = (title, color, rows) => {
+      if (rows.length === 0) {
         return;
       }
-      // A click opens the menu where you can do it.
-      const row = page.add(page.ui.add.rectangle(4, y - 1, page.width - 8, text.height + 2, 0xffffff, check.ok ? 0.001 : 0.07).setOrigin(0, 0));
-      if (!check.ok && check.open) {
-        row.name = 'task';
-        row.setInteractive({ useHandCursor: true }).on('pointerdown', () => { check.open(page.ui); page.ui.pageOld = true; });
+      inner.text(10, y, title + ' (' + rows.length + ')', 'small', { color: color, fontStyle: 'bold' });
+      y += 19;
+      for (const check of rows) {
+        const text = inner.words(26, y, inner.width - 34, check.text, 'small', { color: check.ok ? THEME.color.dim : THEME.color.text });
+        // A click opens the menu where you can do it.
+        const row = inner.add(ui.add.rectangle(4, y - 1, inner.width - 6, text.height + 2, 0xffffff, check.ok ? 0.001 : 0.07).setOrigin(0, 0));
+        list.sendToBack(row);
+        if (!check.ok && check.open) {
+          row.name = 'task';
+          row.setInteractive({ useHandCursor: true }).on('pointerdown', () => { check.open(ui); ui.pageOld = true; });
+        }
+        inner.plain(10, y, check.ok ? '✔' : check.optional ? '○' : '✘', 'small', { color: check.ok ? '#91db69' : check.optional ? '#f9c22b' : '#fca790' });
+        y += text.height + 5;
       }
-      page.plain(10, y, check.ok ? '✔' : '✘', 'small', { color: check.ok ? '#91db69' : '#fca790' });
-      text.setY(y);
-      y += text.height + gap;
-    });
-    if (scrolls) {
-      page.onWheel = (d) => { args.first = clamp(args.first + d, 0, last); page.ui.pageOld = true; };
-      page.plain(10, y, (args.first + 1) + '-' + end + ' of ' + labels.length + ' (mouse wheel to scroll)', 'small', { color: THEME.color.dim });
-      y += 17;
-    }
-    page.button(page.width / 2, y + 4, 'Open school', () => school.openSchool(),
+      y += 5;
+    };
+    part('To do', THEME.color.title, checks.filter((c) => !c.ok));
+    part('Done', '#91db69', checks.filter((c) => c.ok));
+    const space = VIEW_HEIGHT - TOP_BAR.height - BOTTOM_BAR.height - 12 - CHECKLIST.around;
+    const height = clamp(Math.min(space - CHECKLIST.tools, ui.sideRoom(page.width) - CHECKLIST.around), CHECKLIST.least, CHECKLIST.most);
+    page.scroll(list, 29, height, y - 5);
+    page.button(page.width / 2, 29 + height + 7, 'Open school', () => school.openSchool(),
       { size: 'large', origin: [0.5, 0], locked: !school.canOpen(), paint: 'picked' });
-    return y + 44;
+    return height + CHECKLIST.around;
   },
 };

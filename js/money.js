@@ -31,6 +31,7 @@ Object.assign(SchoolScene.prototype, {
         value += PRICES.shell;
         value += this.covers[i] ? COVERS[this.covers[i]].cost : 0;
       }
+      value += this.isPaved(i) ? COVERS.paved.cost : 0;
       const kind = this.buildings[i];
       if (kind && !(kind === 'wall' && this.isOutsideWall(i))) {
         value += BUILDINGS[kind].cost;
@@ -78,8 +79,15 @@ Object.assign(SchoolScene.prototype, {
     }
   },
 
+  // Do the movers bring this (or the crew builds it)? Everything that isn't a part of the
+  // building or a fence.
+  isFurniture(kind) {
+    return !!kind && !BUILDINGS[kind].wall && !BUILDINGS[kind].outdoor;
+  },
+
   // The price of one change to one tile, and the crew's work on it in
-  // worker-minutes: { price, work }. (Pipes are priced per room.)
+  // worker-minutes: { price, work }. (Pipes are priced per room. Setting up
+  // furniture is no work for the crew: see movers.js.)
   changeCost(i, change) {
     let price = 0;
     let work = 0;
@@ -103,16 +111,18 @@ Object.assign(SchoolScene.prototype, {
         // (A wall on the outside comes with the floor. While planning, also when it's drawn later.)
         const withShell = change.building === 'wall' && (change.floor > 0 || (this.phase === 'planning' && !now && this.isOutsideWall(i)));
         price += withShell ? 0 : BUILDINGS[change.building].cost;
-        work += BUILDINGS[change.building].work;
+        work += this.isFurniture(change.building) ? 0 : BUILDINGS[change.building].work;
       }
     }
     if (change.building && change.building === now && (change.turn || 0) !== this.turns[i]) {
       price += PRICES.clear;   // (only turned around)
-      work += PRICES.clearWork * 2;
     }
     if (change.cover && change.cover !== this.covers[i]) {
       price += COVERS[change.cover].cost;
       work += COVERS[change.cover].work;
+    } else if (change.cover === null && change.floor === undefined && this.isPaved(i)) {
+      price += PRICES.clear;
+      work += PRICES.clearWork;
     }
     return { price: price, work: work };
   },

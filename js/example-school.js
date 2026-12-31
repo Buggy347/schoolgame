@@ -54,7 +54,7 @@ Object.assign(SchoolScene.prototype, {
       ['mainoffice', 43, 42], ['boys', 48, 42], ['girls', 52, 42], ['staffrestroom', 56, 42], ['secure', 43, 48], ['office', 48, 48], ['conference', 54, 48]].forEach(([kind, x, y]) => room(x, y, kind));
     [[34, 40, 37, 43], [47, 40, 49, 44], [51, 40, 53, 44], [55, 40, 57, 44], [42, 46, 45, 49]].forEach((box) => use('tiles', ...box));
     [[28, 40, 32, 43], [42, 40, 45, 44], [47, 46, 50, 49], [52, 46, 57, 49]].forEach((box) => use('carpet', ...box));
-    [[31, 36, 32, 36], [39, 36, 40, 36], [47, 36, 48, 36]].forEach((box) => use('locker', ...box));
+    [[31, 36, 34, 36], [39, 36, 42, 36], [47, 36, 50, 36]].forEach((box) => use('locker', ...box));
     [[25, 36], [37, 38], [45, 36], [53, 38], [39, 44]].forEach(([x, y]) => use('bin', x, y));
     this.historyOff = false;
     return true;

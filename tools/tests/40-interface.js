@@ -16,6 +16,7 @@ const start = {
     window.clean = () => {
       T.s.projects.slice().forEach((p) => T.s.stopProject(p));
       if (T.s.draft) T.s.dropDraft();
+      T.s.cancelOrders();
       T.s.money.construction = 400000;
     };
     T.s.problems.slice().forEach((p) => T.s.closeProblem(p));
@@ -28,19 +29,21 @@ const plus = (tab, more = {}) => ['plus: ' + tab + Object.keys(more).join(' '), 
   if (a.lesson) a.lesson = T.s.lessons[3].id;
   T.ui.openWindow('plus', a);
 }, tab, more];
-const BUILD_GROUPS = ['construction', 'floors', 'teaching', 'offices', 'shared', 'care'];
+const BUILD_GROUPS = ['walls', 'floors', 'fences', 'classroom', 'seating', 'office', 'kitchen', 'utility', 'storage'];
+const ZONE_GROUPS = ['teaching', 'offices', 'shared', 'care'];
 const AREAS = {
   planning: [
     ['checklist', 'side', () => T.ui.openPanel('checklist')],
     ['room', 'side', () => T.ui.openPanel('room', { tile: T.s.tileIndex(27, 31) })],
     ['room choosing', 'side', () => T.ui.openPanel('room', { tile: T.s.tileIndex(27, 31), choosing: true })],
     plus('staff'),
-    ['wings empty', 'bottom', () => { T.s.startZones(); T.ui.openPanel('zones'); }],
-    ['wings', 'bottom', () => { T.s.startZones(); T.s.setZone(T.s.addZone(), { grade: 9 }); T.s.addZone(); T.s.paintZone([T.s.tileIndex(27, 31)], 1); T.s.zoneId = 1; T.ui.openPanel('zones'); }],
+    ['wings empty', 'bottom', () => { T.s.startZones(); T.ui.openPanel('zones', { tab: 'wings' }); }],
+    ['wings', 'bottom', () => { T.s.startZones(); T.s.setZone(T.s.addZone(), { grade: 9 }); T.s.addZone(); T.s.paintZone([T.s.tileIndex(27, 31)], 1); T.s.zoneId = 1; T.ui.openPanel('zones', { tab: 'wings' }); }],
     ['dev tools', '', () => T.ui.openWindow('dev')],
   ],
   // (A page for every group; then every room's page, for its texts.)
-  building: BUILD_GROUPS.map((g) => ['build ' + g, 'bottom', (g) => T.ui.openPanel('build', { group: g }), g]),
+  building: BUILD_GROUPS.map((g) => ['build ' + g, 'bottom', (g) => T.ui.openPanel('build', { group: g }), g])
+    .concat(ZONE_GROUPS.map((g) => ['zoning ' + g, 'bottom', (g) => T.ui.openPanel('zones', { tab: g }), g])),
   students: [plus('home'), plus('students'), plus('students', { person: 'student' })],
   schedule: [plus('schedule'), plus('schedule', { lesson: true }), plus('students', { person: 'student', slot: 3 }), plus('scores')],
   people: [plus('staff', { list: 'team' }), ['vacant', '', () => { T.s.staff.filter((p) => ['cook', 'custodian'].includes(p.role) || p === T.s.staff.find((o) => o.role === 'teacher')).forEach((p) => T.s.leaveStaff(p)); T.ui.openWindow('plus', { tab: 'staff' }); }],
@@ -54,13 +57,15 @@ const AREAS = {
     ['project empty', 'side', () => { clean(); T.ui.openPanel('project'); }],
     ['project draft', 'side', () => { clean(); T.use('wall', 27, 29, 27, 33); T.ui.openPanel('project'); }],
     ['project draft gaps', 'side', () => { clean(); T.use('remove', 31, 29, 31, 34); T.ui.openPanel('project'); }],
+    ['project movers', 'side', () => { clean(); T.use('sofa', 45, 37); T.ui.openPanel('project'); }],
     ['project running', 'side', () => { clean(); T.use('wing', 26, 14, 34, 22); T.s.startProject(); T.ui.openPanel('project'); }],
     ['room', 'side', () => T.ui.openPanel('room', { tile: T.s.tileIndex(35, 31) })],
   ],
   tools: [
     ['build', 'bottom', () => { clean(); T.ui.openPanel('build'); }],
-    ['build teaching', 'bottom', () => { clean(); T.ui.openPanel('build', { group: 'teaching' }); }],
-    ['wings', 'bottom', () => { T.s.startZones(); T.s.addZone(); T.ui.openPanel('zones'); }],
+    ['build classroom', 'bottom', () => { clean(); T.ui.openPanel('build', { group: 'classroom' }); }],
+    ['zoning', 'bottom', () => { clean(); T.ui.openPanel('zones'); }],
+    ['wings', 'bottom', () => { T.s.startZones(); T.s.addZone(); T.ui.openPanel('zones', { tab: 'wings' }); }],
     ['dev tools', '', () => T.ui.openWindow('dev')],
   ],
 };

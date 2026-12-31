@@ -9,6 +9,8 @@
 //    'crew'       everywhere, also through temporary walls. Through real walls
 //                 only when there's no other way (they never get locked in)
 
+const GRASS_EXTRA = 5;   // how much longer a step on the grass feels (a straight step is 10)
+
 Object.assign(SchoolScene.prototype, {
 
   // How do we find a way around walls? Picture water spreading out from the
@@ -160,8 +162,9 @@ Object.assign(SchoolScene.prototype, {
           continue;
         }
         const c = cost[this.tileIndex(nx, ny)];
-        if (c < 0x7fffffff && c + d.cost <= bestCost && this.canStep(x, y, nx, ny, false, 'school')) {
-          bestCost = c + d.cost;
+        const total = c < 0x7fffffff ? c + d.cost + this.stepExtra(this.tileIndex(nx, ny), 'school') : Infinity;
+        if (total <= bestCost && this.canStep(x, y, nx, ny, false, 'school')) {
+          bestCost = total;
           best = { x: nx, y: ny, cost: c };
         }
       }
@@ -192,13 +195,14 @@ Object.assign(SchoolScene.prototype, {
   },
 
   // Extra cost for a step onto this tile: nobody likes to cut through someone
-  // else's room, and crews only climb through walls when they have to.
+  // else's room, outside a path is nicer than the grass, and crews only climb
+  // through walls when they have to.
   stepExtra(i, who) {
     if (who === 'crew') {
       const building = this.buildings[i];
       return building && !BUILDINGS[building].walk && building !== 'tempwall' && building !== 'fence' ? 150 : 0;
     }
-    return this.useAt[i] ? 15 : 0;
+    return this.useAt[i] ? 15 : this.floors[i] || this.covers[i] === 'paved' || this.isSchoolPath(this.tileX(i), this.tileY(i)) ? 0 : GRASS_EXTRA;
   },
 
   // Can someone's walk end on this tile? On any open tile, and on things

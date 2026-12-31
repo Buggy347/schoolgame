@@ -17,7 +17,9 @@ WINDOWS.budget = {
 };
 
 const BUDGET_TABS = {
+  // Three boxes: the two accounts, and what the player chooses to spend.
   now(page, school) {
+    const operating = page.box(8, 50, 334);
     page.text(16, 54, 'Operating Budget', 'panelTitle');
     page.plain(16, 72, moneyText(school.money.running) + ' left of ' + moneyText(school.yearBudget), 'heading', { color: school.money.running < 0 ? '#fca790' : '#ffffff' });
     const costs = school.runningCosts();
@@ -35,18 +37,25 @@ const BUDGET_TABS = {
     y += 8;
     page.plain(16, y, 'Current Year Expenditures: ' + moneyText(school.spentThisYear()), 'small', { color: school.money.running < 0 ? '#fca790' : '#ffffff' });
     page.plain(16, y + 16, 'Approved by the town: ' + moneyText(school.approved.running), 'small', { color: THEME.color.dim });
+    operating.end(y + 40);
 
-    const x = 370;
+    const x = 364;
+    const construction = page.box(x - 8, 50, 336);
     page.text(x, 54, 'New Construction Budget', 'panelTitle');
     page.plain(x, 72, moneyText(school.money.construction), 'heading');
-    page.words(x, 94, 310, 'It stays from year to year, but over ' + moneyText(UNSPENT.free) + ' unspent annoys the town. Approved last: ' + moneyText(school.approved.construction) + '.', 'small', { color: THEME.color.dim });
-    page.text(x, 146, 'Pay, compared to other schools', 'small', { color: THEME.color.title });
-    y = page.buttons(x, 164, 310, PAY_LEVELS.map((level) => ({
+    const stays = page.words(x, 94, 318, 'It stays from year to year, but over ' + moneyText(UNSPENT.free) + ' unspent annoys the town. Approved last: ' + moneyText(school.approved.construction) + '.', 'small', { color: THEME.color.dim });
+    const top = 94 + stays.height + 8;
+    construction.end(top);
+    const choices = page.box(x - 8, top + 12, 336);
+    page.text(x, top + 16, 'Spending Choices', 'panelTitle');
+    page.plain(x, top + 34, 'All of this is paid from the Operating Budget.', 'small', { color: THEME.color.dim });
+    page.text(x, top + 58, 'Pay, compared to other schools', 'small', { color: THEME.color.title });
+    y = page.buttons(x, top + 76, 318, PAY_LEVELS.map((level) => ({
       label: (level > 0 ? '+' : level < 0 ? '−' : '') + Math.abs(level) + '%', action: () => { school.policy.salary = level; }, opts: { picked: school.policy.salary === level },
     })));
     page.plain(x, y, 'Staff mood ' + signed(school.policy.salary * 0.9), 'small', { color: THEME.color.dim });
     page.text(x, y + 26, 'Class supplies', 'small', { color: THEME.color.title });
-    y = page.buttons(x, y + 44, 310, Object.entries(SUPPLIES).map(([key, s]) => ({
+    y = page.buttons(x, y + 44, 318, Object.entries(SUPPLIES).map(([key, s]) => ({
       label: s.label + ' ' + moneyText(COSTS.supplies[key]), action: () => { school.policy.supplies = key; }, opts: { picked: school.policy.supplies === key },
     })));
     page.plain(x, y, 'For each student, a year. Grades ' + (signed(SUPPLIES[school.policy.supplies].effect) || '0'), 'small', { color: THEME.color.dim });
@@ -54,7 +63,8 @@ const BUDGET_TABS = {
     y = page.buttons(x, y + 44, 310, [[true, 'Call one'], [false, 'Do without']].map(([on, label]) => ({
       label: label, action: () => { school.policy.subs = on; }, opts: { picked: (school.policy.subs !== false) === on },
     })));
-    page.words(x, y, 310, moneyText(SUBS.pay) + ' a day for each. Without one, the class sits alone, or there\'s no lunch.', 'small', { color: THEME.color.dim });
+    y += page.words(x, y, 318, moneyText(SUBS.pay) + ' a day for each. Without one, the class sits alone, or there\'s no lunch.', 'small', { color: THEME.color.dim }).height;
+    choices.end(y + 8);
   },
 
   next(page, school) {

@@ -72,6 +72,7 @@ Object.assign(SchoolScene.prototype, {
       }
       this.checkRoom(room);
     }
+    this.tidySketches(old);   // see sketches.js
     this.numberRooms();
     this.countDirt();   // see trash.js
   },
@@ -188,6 +189,7 @@ Object.assign(SchoolScene.prototype, {
     const space = room.seats.length > 0 ? room.tiles.length / room.seats.length : 0;
     add('Plenty of space', space >= 3.5 ? 0.8 : 0);
     add('Cramped', this.crampedAmount(room));
+    add('Temporary walls', -Math.min(3, room.walls.filter((i) => this.buildings[i] === 'tempwall').length) * 0.5);
     add('Dirty', room.dirt > 40 ? -Math.round((room.dirt - 40) / 12 * 10) / 10 : 0);
     const mural = this.murals && this.murals.some((i) => room.tiles.includes(i) || room.walls.includes(i));
     add('A restored mural', mural ? 2 : 0);

@@ -8,16 +8,20 @@
 
 // name -> { title, width, height, draw(page, args, school) }, and maybe
 //   mustAnswer: it can't be closed;  ownClose: it draws its own ✕
+//   ownScroll: (a panel) it takes care of its own scrolling
 // (title may be a function; width and height are the most it takes)
 const WINDOWS = {};
 const PANELS = {};
 
 const PANEL = { width: 252, refresh: 700 };   // refresh: redraw this often, in ms
 
+// The scroll bar of a panel that's too long (view pixels). wheel: how far one turn goes
+const SCROLL = { width: 7, least: 24, wheel: 40 };
+
 // What a draw function works with. (x, y) are pixels inside the window.
 class Page {
   constructor(ui, container, width, height, args) {
-    Object.assign(this, { ui: ui, container: container, width: width, height: height, args: args, onWheel: null });
+    Object.assign(this, { ui: ui, container: container, width: width, height: height, args: args, onWheel: null, masks: [] });
     this.school = ui.school;
   }
 
@@ -72,6 +76,53 @@ class Page {
       height = button.height;
     }
     return top + height + THEME.gap;
+  }
+
+  // A box behind a part of the page. Draw it first; end(y) says where it ends.
+  box(x, y, width) {
+    const back = this.add(this.ui.add.rectangle(x, y, width, 10, 0x3e3546).setOrigin(0, 0).setStrokeStyle(1, 0x7f708a));
+    back.end = (bottom) => back.setSize(width, bottom - y);
+    return back;
+  }
+
+  // Show a part of what's in a container ("inner": its things start at y = 0, and are
+  // "tall" high together): from "top" on, "height" high, with a scroll bar. The place is
+  // kept in args.scroll. barFrom: the bar begins this much lower (under the ✕).
+  scroll(inner, top, height, tall, barFrom = 0) {
+    const args = this.args;
+    const most = Math.max(0, tall - height);
+    args.scroll = clamp(args.scroll || 0, 0, most);
+    inner.setY(top - args.scroll);
+    if (most === 0) {
+      return;
+    }
+    // (What's outside can't be clicked; what's half outside is cut off by the mask.)
+    for (const thing of inner.list) {
+      const b = thing.getBounds ? thing.getBounds() : null;
+      if (b && (b.bottom <= top + 1 || b.top >= top + height - 1)) {
+        thing.setVisible(false);
+      } else if (b && (b.top < top || b.bottom > top + height)) {
+        thing.cutOff = true;   // (for the tests)
+      }
+    }
+    const shape = this.ui.make.graphics({}, false);
+    shape.fillStyle(0xffffff).fillRect(0, top, this.width, height);
+    inner.setMask(shape.createGeometryMask());
+    inner.once('destroy', () => shape.destroy());
+    this.masks.push(shape);   // (put in its place by drawPanel)
+    const x = this.width - SCROLL.width - 3;
+    const long = height - barFrom;
+    const thumbHeight = Math.max(SCROLL.least, long * height / tall);
+    const travel = long - thumbHeight;
+    const go = (to) => { args.scroll = clamp(to, 0, most); this.ui.pageOld = true; };
+    const track = this.add(this.ui.add.rectangle(x, top + barFrom, SCROLL.width, long, 0x625565).setOrigin(0, 0).setInteractive({ useHandCursor: true }));
+    const thumb = this.add(this.ui.add.rectangle(x, top + barFrom + travel * args.scroll / most, SCROLL.width, thumbHeight, THEME.color.windowEdge).setOrigin(0, 0).setInteractive({ useHandCursor: true }));
+    track.name = 'scroll';
+    thumb.name = 'scroll';
+    // (Next to the thumb: a page further. On it: drag it, see updateWindows.)
+    track.on('pointerdown', (pointer, localX, localY) => go(args.scroll + (localY > travel * args.scroll / most ? height : -height) * 0.9));
+    thumb.on('pointerdown', (pointer) => { this.ui.scrollDrag = { go: go, from: pointer.y, start: args.scroll, each: most / Math.max(1, travel) }; });
+    this.onWheel = (direction) => go(args.scroll + direction * SCROLL.wheel);
   }
 
   // A bar from 0 to 100.
@@ -224,6 +275,7 @@ Object.assign(UIScene.prototype, {
     this.window = null;   // the open window: { name, args, win }
     this.panels = { bottom: null, side: null };   // the open panels
     this.pageOld = false; // something changed: draw again
+    this.scrollDrag = null;   // a scroll bar the mouse holds
     this.input.on('wheel', (pointer, over, dx, dy) => {
       const open = this.window || this.panelUnder(pointer);
       if (open && open.page && open.page.onWheel) {
@@ -316,7 +368,15 @@ Object.assign(UIScene.prototype, {
     const box = this.add.rectangle(0, 0, width, 10, THEME.color.panel, 0.94).setOrigin(0, 0).setStrokeStyle(1, THEME.color.windowEdge);
     container.add(box);
     const page = new Page(this, container, width, VIEW_HEIGHT - TOP_BAR.height - BOTTOM_BAR.height - 20, open.args);
-    const height = def.draw(page, open.args, this.school);
+    let height = def.draw(page, open.args, this.school);
+    if (height !== null && !def.bottom && !def.ownScroll && height > this.sideRoom(width)) {
+      // Too long for its place: it scrolls.
+      const inner = this.add.container(0, 0, container.list.slice(1));
+      container.add(inner);
+      const all = height;
+      height = this.sideRoom(width);
+      page.scroll(inner, 1, height - 2, all, def.noClose ? 0 : 27);
+    }
     if (old) {
       old.destroy();
     }
@@ -341,6 +401,14 @@ Object.assign(UIScene.prototype, {
     open.y = def.bottom ? this.bottomTop - height - 5 : TOP_BAR.height + 6;
     open.drawn = performance.now();
     container.setPosition(open.x, open.y);
+    page.masks.forEach((shape) => shape.setPosition(open.x, open.y));
+  },
+
+  // How high a panel at the side can be: down to the bottom bar, or to the panel at the bottom.
+  sideRoom(width) {
+    const bottom = this.panels.bottom;
+    const under = bottom && bottom.height && VIEW_WIDTH - width - 6 < bottom.x + bottom.width ? bottom.height + 5 : 0;
+    return Math.max(120, VIEW_HEIGHT - TOP_BAR.height - BOTTOM_BAR.height - 12 - under);
   },
 
   closePanel(slot) {
@@ -370,6 +438,14 @@ Object.assign(UIScene.prototype, {
   updateWindows() {
     if (!this.panels.side && !this.window && this.school.phase === 'planning') {
       this.openPanel('checklist');   // back to it when nothing else is open
+    }
+    if (this.scrollDrag) {
+      const pointer = this.input.activePointer;
+      if (pointer.leftButtonDown()) {
+        this.scrollDrag.go(this.scrollDrag.start + (pointer.y - this.scrollDrag.from) / SCREEN_ZOOM * this.scrollDrag.each);
+      } else {
+        this.scrollDrag = null;
+      }
     }
     const old = this.pageOld;
     this.pageOld = false;

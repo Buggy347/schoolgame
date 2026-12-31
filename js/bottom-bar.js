@@ -8,6 +8,7 @@ const BOTTOM_BAR = { height: 58, tab: 124, tabHeight: 50 };   // tab: the widest
 //   key:    the key that does the same;  icon: a key of TAB_ICONS
 //   action: what a click does;  on: is it picked now?;  show: is it there at all?
 //   keyOnly: true: no tab, only the key;  gold: true: a tab that stands out
+//   wide:   how much wider than the others (1.4), for a longer label
 //   color:  its own colour;  badge: a function that gives a short yellow text ('' = none)
 const BOTTOM_BUTTONS = [
   { label: 'Construction', key: 'B', icon: 'build', order: 1, action: (ui) => ui.toggleConstruction(), on: (ui) => ui.isPanelOpen('build') },
@@ -129,21 +130,26 @@ Object.assign(UIScene.prototype, {
       const row = this.bottomTabs.filter((t) => t.shown);
       const gap = 6;
       // (A gold tab has a longer label.)
-      const shares = row.reduce((sum, t) => sum + (t.def.gold ? 1.5 : 1), 0);
+      const share = (t) => (t.def.gold ? 1.5 : t.def.wide || 1);
+      const shares = row.reduce((sum, t) => sum + share(t), 0);
       const width = Math.min(BOTTOM_BAR.tab, (VIEW_WIDTH - 12 - gap * (row.length - 1)) / shares);
       let x = (VIEW_WIDTH - width * shares - gap * (row.length - 1)) / 2;
       for (const t of row) {
-        const w = width * (t.def.gold ? 1.5 : 1);
+        const w = width * share(t);
         t.box.setX(x);
         t.back.setSize(w, BOTTOM_BAR.tabHeight);
         t.back.input.hitArea.setSize(w, BOTTOM_BAR.tabHeight);
         t.icon.setPosition(w / 2, 17);
-        t.label.setX(w / 2);
+        t.label.setX(w / 2).setScale(1).setScale(Math.min(1, (w - 8) / t.label.width));
         t.key.setX(w - 5);
         x += w + gap;
       }
     }
     const tool = this.school.tool;
+    if (tool !== this.hintTool) {
+      this.hintTool = tool;
+      this.sideOld = true;   // (the news on the left makes room for the line about the tool)
+    }
     this.toolHint.setVisible(tool !== null);
     if (tool) {
       this.toolHint.setText(TOOLS[tool].hint + (this.school.canTurnTool() ? ' R turns it.' : '') + ' Right-click to stop.');

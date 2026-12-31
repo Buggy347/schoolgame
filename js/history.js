@@ -1,7 +1,8 @@
 // history.js - part of the school game (index.html lists every file).
 //  Undo and Redo. Before opening day a step is a picture of the whole school.
-//  Afterwards it's the plan as it was, or fences that went up at once. Once a
-//  crew starts, there's no way back. (Methods of the school scene.)
+//  Afterwards it's the plan and the movers' list as they were, or fences and temporary
+//  walls that went up at once. Once a crew starts or the movers have been, there's no
+//  way back. (Methods of the school scene.)
 //
 //  this.undoList, this.redoList: [{ kind: 'school' | 'draft' | 'fence', ... }],
 //  the newest last. (Not in saves.)
@@ -37,7 +38,7 @@ Object.assign(SchoolScene.prototype, {
   // ----- THE THREE KINDS OF STEP -----
 
   schoolStep() {
-    const step = { kind: 'school', lists: {}, rooms: {}, wings: JSON.stringify(this.wings), nextWingId: this.nextWingId, nextRoomId: this.nextRoomId };
+    const step = { kind: 'school', lists: {}, rooms: {}, wings: JSON.stringify(this.wings), nextWingId: this.nextWingId, nextRoomId: this.nextRoomId, sketches: JSON.stringify(this.sketches) };
     HISTORY_LISTS.forEach((key) => { step.lists[key] = this[key].slice(); });
     for (const r of Object.values(this.rooms)) {
       step.rooms[r.id] = { id: r.id, use: r.use, number: r.number, numberedFor: r.numberedFor };
@@ -45,7 +46,7 @@ Object.assign(SchoolScene.prototype, {
     return step;
   },
   draftStep() {
-    return { kind: 'draft', draft: JSON.stringify(this.draft) };
+    return { kind: 'draft', draft: JSON.stringify(this.draft), orders: JSON.stringify(this.orders), sketches: JSON.stringify(this.sketches) };
   },
   // spent: what putting them up cost.
   fenceStep(tiles, spent) {
@@ -76,11 +77,14 @@ Object.assign(SchoolScene.prototype, {
     if (step.kind === 'draft') {
       to.push(this.draftStep());
       this.draft = JSON.parse(step.draft);
+      this.orders = JSON.parse(step.orders);
+      this.sketches = JSON.parse(step.sketches);
+      this.settleOrders();   // see movers.js
       this.draftChanged();
     } else if (step.kind === 'fence') {
       to.push(this.fenceStep(step.tiles.map(([i]) => i), -step.spent));
       this.money.construction += step.spent;
-      this.applyChanges(step.tiles.filter(([i, kind]) => !this.floors[i] && !(kind && this.isSomeoneAt(this.tileX(i), this.tileY(i))))
+      this.applyChanges(step.tiles.filter(([i, kind]) => (!this.buildings[i] || this.isTemp(i)) && (!kind || (!!this.floors[i] === (kind === 'tempwall') && !this.isSomeoneAt(this.tileX(i), this.tileY(i)))))
         .map(([i, kind]) => [i, { building: kind }]));
     } else {
       to.push(this.schoolStep());
@@ -93,6 +97,7 @@ Object.assign(SchoolScene.prototype, {
       this.wings = JSON.parse(step.wings);
       this.nextWingId = step.nextWingId;
       this.nextRoomId = step.nextRoomId;
+      this.sketches = JSON.parse(step.sketches);
       this.zonesOld = true;
       this.mapChanged([...changed]);
       this.updatePlanningMoney();

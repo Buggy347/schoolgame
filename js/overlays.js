@@ -100,9 +100,10 @@ Object.assign(SchoolScene.prototype, {
 
   // One name for each room with a use, in its colour (pink: it lacks something).
   showRoomLabels() {
-    const rooms = Object.values(this.rooms).filter((r) => r.use);
+    const zones = Object.values(this.sketches).map((z) => this.sketchRoom(z));   // (planned: see sketches.js)
+    const rooms = Object.values(this.rooms).filter((r) => r.use).concat(zones);
     const many = {};
-    rooms.forEach((r) => { many[r.use] = (many[r.use] || 0) + 1; });
+    rooms.forEach((r) => { if (!r.sketch) many[r.use] = (many[r.use] || 0) + 1; });
     for (const [id, label] of Object.entries(this.roomLabels)) {
       if (!rooms.some((r) => String(r.id) === id)) {
         label.destroy();
@@ -112,7 +113,9 @@ Object.assign(SchoolScene.prototype, {
     for (const room of rooms) {
       const label = this.roomLabels[room.id] = this.roomLabels[room.id] ||
         uiText(this, 0, 0, '', 'body', { backgroundColor: '#2e222fd9', padding: { x: 5, y: 1 }, fontStyle: 'bold' }).setOrigin(0.5, 0.5).setDepth(6.5);
-      label.setText(ROOM_TYPES[room.use].short + (many[room.use] > 1 ? ' ' + room.number : ''))
+      const lacks = room.sketch ? this.sketchLacks(room.sketch) : [];
+      label.setText(ROOM_TYPES[room.use].short + (room.sketch ? (lacks.length > 0 ? '\nneeds ' + lacks.map((t) => t.replace('a ', '')).join(', ') : ' (planned)') : many[room.use] > 1 ? ' ' + room.number : ''))
+        .setAlign('center')
         .setColor(room.works ? readableColor(ROOM_COLORS[room.use]) : '#fca790')
         .setPosition(this.tileCenter(room.middle.x), this.tileCenter(room.middle.y));
       label.room = room;

@@ -21,9 +21,12 @@ The short version is DESIGN.md. This file has the decisions, how every system wo
 - **Eight periods a day: seven classes and a lunch.** The user's choice (it was five long ones before). A day takes about 5 minutes at normal speed, and everyone walks faster, so there's still time to get to class. Lunch is in period 4, 5 or 6, so not everybody eats at once.
 - **One master schedule for the whole year.** No semesters. The player sets it up, then presses Assign Students.
 - **Floor first, then walls.** Dragging a floor on the grass makes a shell (slab, roof, outside walls), then you divide the inside with cheap walls. There's no "New Building" button. Shells are expensive and insides are cheap, which is what makes renovation cheaper. Each shell is a section ("Section A") that wears out on its own.
-- **Every closed-in space without a use is a hallway,** whatever its shape. Every kind of room has its own tab, with a zoning tool and Auto Furnish.
-- **Fences outside, temporary walls inside.** Both close off construction. A fence can also be put up by hand, before there is a plan.
-- **Wings are something else, and optional.** In the Wings tab you paint rooms for a grade or a subject. It's free, and only a wish for the schedule.
+- **Every closed-in space without a use is a hallway,** whatever its shape. What a room is for is set in Room and Wing Zoning, which also has Auto Furnish.
+- **A zone can come before its room** (`js/sketches.js`). Drag a box on grass, on an open floor or in a big hallway (a box under a third of it; a bigger one means the whole space). It's free, also after opening day. The map, its panel and the first-day list say what's missing. When it's closed in and has a floor, the room gets the use by itself (after opening day: in the same plan). It counts as that room if at least 70% of the room lies in the zone, so walls can go around it or along its edge. Two zones in one space wait for the wall between them. Opening up a room before the first day makes it a zone again.
+- **Fences outside, temporary walls inside.** Both close off construction. Both can also be put up by hand, before there is a plan: they stand at once and stay until the player removes them. No temporary walls in a room during school.
+- **Construction has two rows of tabs:** Building (walls, floors and paths, fences) and Furniture (by type). Everything is in one tab only. Each kind has its own Remove tool, so taking out desks never takes a wall.
+- **Furniture is for movers, not for crews.** The player pays when placing it; movers set it up after school (in summer: every hour). Until then it can be taken back for free. Furniture for a room a crew still has to build waits for that room.
+- **Wings are something else, and optional.** In the Wings part of Room and Wing Zoning you paint rooms for a grade or a subject. It's free, and only a wish for the schedule.
 - **Leftover money:** operating money goes back to the town at year's end; construction money carries over, but voters notice a big unspent pile.
 - **Money on screen is called Operating Budget and New Construction Budget.** (In the code the first one is still `running`.) The first operating budget is big enough for a nurse and a secretary.
 - **A Secure Entrance is optional.** Without one, visitors wait outside the front door until someone fetches them.
@@ -196,6 +199,7 @@ After one big construction approval, "last approved" gives you that large sum ev
 A new classroom with its walls costs around $110,000. Turning one into a science lab costs around $20,000. **Rule: a conversion never costs more than a quarter of building the same room new.** The project window always shows both prices side by side.
 
 **After opening day:**
+- **Movers** (`js/movers.js`) do furniture, and a new use for a room if it needs no water pipes. This isn't a project, and nothing closes.
 - You draw a **project** as a blueprint, see price and days, then start it. Crews walk in and build tile by tile.
 - **Temporary walls:** during the school year, students must be fully closed off from the work. If there's a gap, the game marks it and work can't start. One button suggests the walls; the crew puts them up first and takes them down last.
 - **Noise** lowers learning in rooms close by. You can limit noisy work to after 3:00, which is slower.
@@ -236,6 +240,10 @@ A room is an area closed in by walls and doors. You choose its use, and the game
 
 **Furniture turns:** the layer `turns` says which way (0 to 3 quarter turns). By itself, furniture like toilets and sofas puts its back to the wall it touches. R turns it by hand.
 
+**Lockers** (`js/lockers.js`): a piece holds 4 students (`holds`). Whoever came to the school first has one first. The others get "No locker of my own" in their mood (`LOCKERS`).
+
+**Outside:** a paved path costs $25 a tile, and people prefer it to the grass (`GRASS_EXTRA`). A metal fence stays for good and a gate lets the school's people through; visitors don't use gates alone.
+
 **Fire exits:** every building needs two outside doors, at least 8 tiles apart. A portable or a very small building needs one. After opening day you only get a warning.
 
 ---
@@ -263,6 +271,7 @@ A room is an area closed in by walls and doors. You choose its use, and the game
 18. After the second playthrough: floor first, room tabs, undo and redo, fences, overlays, 8 periods with a master schedule, trash, the trouble map, issues on students, the student menu, visitors, more offices and jobs
 19. More like a real school: kitchen, staff restroom, fire exits, substitutes, breaks, detention, repeating a grade, families who move
 20. After the third playthrough: clearer words and top bar, a clickable opening list, a schedule page that explains itself, furniture that turns, cramped rooms, Supervision for each person, Secure Entrance and escorts, a line of issues, Ignore, a new example school
+21. After the fourth playthrough: Construction by type, Room and Wing Zoning, a checklist in the room panel, movers, temporary walls by hand, paths, metal fences and gates, lockers that count, Remove tools, lists that scroll, a budget window in boxes
 
 Which file owns what: `CODE-MAP.md`.
 

@@ -49,7 +49,7 @@ class UIScene extends Phaser.Scene {
       }
     } else if (this.school.phase === 'planning') {
       this.openPanel('checklist');
-      this.openBuildAt(this.school.floors.some((f) => f) ? 'construction' : 'floors');   // (the first thing to do)
+      this.openBuildAt(this.school.floors.some((f) => f) ? 'walls' : 'floors');   // (the first thing to do)
     }
   }
 

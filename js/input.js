@@ -133,7 +133,7 @@ Object.assign(SchoolScene.prototype, {
     }
     const i = this.tileIndex(tile.x, tile.y);
     const room = this.plannedRoomAt(i) || this.roomAt(tile.x, tile.y);   // (with the plan, if there is one)
-    if (room) {
+    if (room || this.sketchAt(i)) {
       ui.openPanel('room', { tile: i });
     } else if (ui.isPanelOpen('room')) {
       ui.closePanel('side');

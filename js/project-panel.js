@@ -1,6 +1,7 @@
 // project-panel.js - part of the school game (index.html lists every file).
-//  The Plans panel (part of the Construction tab): the plan being drawn (phases, price, what closes, what's
-//  still missing), and the projects the crews work on.
+//  The Plans panel (part of the Construction tab): what the movers bring, the plan
+//  being drawn (phases, price, what closes, what's still missing), and the
+//  projects the crews work on.
 
 function daysText(days) {
   return days < 0.75 ? 'half a day' : days < 1.5 ? 'a day' : Math.round(days) + ' days';
@@ -18,8 +19,17 @@ PANELS.project = {
     const put = (text, color) => {
       y += page.words(10, y, width, text, 'small', { color: color || THEME.color.soft }).height + 3;
     };
+    // The movers.
+    if (school.hasOrders()) {
+      const n = school.ordersCount();
+      put('Movers: ' + (n > 0 ? counted(n, 'piece') + ' of furniture' : 'a new use for a room') + '. ' + (school.ordersPaid > 0 ? moneyText(school.ordersPaid) + ' paid. ' : '') +
+        'They come ' + school.moversWhen() + ', and nothing closes.', '#91db69');
+      y = page.buttons(10, y, width, [{ label: 'Cancel, money back', action: () => school.cancelOrders() }]) + 4;
+      page.line(y);
+      y += 6;
+    }
     if (!school.draft) {
-      put('No plan yet. Pick Build and draw what should change, or click a room to change its use. Nothing costs money until you start the work.', THEME.color.dim);
+      put('No plan yet. Draw what should change: walls, floors, doors. Nothing costs money until you start the work. Furniture needs no plan: movers set it up after school.', THEME.color.dim);
     } else {
       y = drawDraft(page, args, school, y, put, width);
     }
@@ -67,6 +77,7 @@ function drawDraft(page, args, school, y, put, width) {
     line('Empty: what you draw now goes into this phase. Phases are done one after the other.', THEME.color.dim);
   }
   if (price.shell > 0) line('New space: ' + moneyText(price.shell));
+  if (price.outside > 0) line('Paths and fences: ' + moneyText(price.outside));
   if (price.inside > 0) {
     line('Renovation: ' + moneyText(price.inside - (price.saved || 0)), '#91db69');
     line('Building this new would cost ' + moneyText(price.asNew), THEME.color.dim);

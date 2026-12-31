@@ -3,7 +3,8 @@
 //  the school scene.)
 
 // What has to be ready: each entry looks at the school and gives
-// { text, ok, open(ui): opens the menu where the player can do it }. Later files add to the list.
+// { text, ok, open(ui): opens the menu where the player can do it, optional: true: the
+// school can open without it }. Later files add to the list.
 const OPENING_CHECKS = [];
 // Outside doors every building has to have, and how far apart (tiles). A
 // small one (up to this many tiles) or a portable needs only one.
@@ -16,7 +17,7 @@ Object.assign(SchoolScene.prototype, {
   },
 
   canOpen() {
-    return this.phase === 'planning' && this.openingChecklist().every((c) => c.ok);
+    return this.phase === 'planning' && this.openingChecklist().every((c) => c.ok || c.optional);
   },
 
   openSchool() {
@@ -78,6 +79,12 @@ Object.assign(SchoolScene.prototype, {
   },
 });
 
+// A tile in the middle of a planned zone (one that won't be a wall).
+function zoneSpot(school, zone) {
+  const middle = school.sketchRoom(zone).middle;
+  return zone.tiles.slice().sort((a, b) => Math.hypot(school.tileX(a) - middle.x, school.tileY(a) - middle.y) - Math.hypot(school.tileX(b) - middle.x, school.tileY(b) - middle.y))[0];
+}
+
 // A check: a kind of room that works and can be reached.
 function roomCheck(use, count, why) {
   return (school) => {
@@ -85,14 +92,18 @@ function roomCheck(use, count, why) {
     const working = school.roomsFor(use).filter((r) => school.canReachRoom(r));
     const label = ROOM_TYPES[use].label;
     const broken = Object.values(school.rooms).filter((r) => r.use === use && !working.includes(r));
+    const zone = Object.values(school.sketches).find((z) => z.use === use);   // (only planned)
     let text = label + (wanted > 1 ? 's: ' + working.length + ' of ' + wanted : '');
     if (working.length < wanted && broken.length > 0) {
       const room = broken[0];
       text += ' (' + school.roomName(room) + (room.works ? ' can\'t be reached from the path' : ' needs ' + room.missing.join(', ')) + ')';
+    } else if (working.length < wanted && zone) {
+      text += ' (your zone needs ' + listText(school.sketchLacks(zone)) + ')';
     } else if (working.length < wanted && why) {
       text += ' (' + why + ')';
     }
-    return { text: text, ok: working.length >= wanted, open: (ui) => ui.openBuildAt(use) };
+    // (There is one, but it lacks something: its panel has the list.)
+    return { text: text, ok: working.length >= wanted, open: (ui) => (broken.length > 0 ? ui.showRoom(broken[0].tiles[0]) : zone && working.length < wanted ? ui.showRoom(zoneSpot(school, zone)) : ui.openBuildAt(use)) };
   };
 }
 
@@ -106,19 +117,21 @@ function restroomCheck(school) {
     return { text: 'Restrooms for everyone', ok: true };
   }
   const broken = Object.values(school.rooms).find((r) => ROOM_TYPES[r.use] && ROOM_TYPES[r.use].restroom && !ROOM_TYPES[r.use].adults && !(r.works && school.canReachRoom(r)));
+  const zone = Object.values(school.sketches).find((z) => (z.use === 'boys' && !has.boys) || (z.use === 'girls' && !has.girls) || z.use === 'single');
   const why = broken ? school.roomName(broken) + (broken.works ? ' can\'t be reached from the path' : ' needs ' + broken.missing.join(', '))
+    : zone ? 'your zone needs ' + listText(school.sketchLacks(zone))
     : has.boys || has.girls ? 'the ' + (has.boys ? 'girls\'' : 'boys\'') + ' restroom is missing'
       : singles > 0 ? singles + ' of ' + wanted + ' single-stall ones'
         : 'boys\' and girls\', or ' + wanted + ' single-stall ones';
-  return { text: 'Restrooms for everyone (' + why + ')', ok: false, open: (ui) => ui.openBuildAt(has.boys && !has.girls ? 'girls' : 'boys') };
+  return { text: 'Restrooms for everyone (' + why + ')', ok: false, open: (ui) => (broken ? ui.showRoom(broken.tiles[0]) : zone ? ui.showRoom(zoneSpot(school, zone)) : ui.openBuildAt(has.boys && !has.girls ? 'girls' : 'boys')) };
 }
 
 OPENING_CHECKS.push(
   (school) => {
     const seats = school.roomsFor('classroom').filter((r) => school.canReachRoom(r)).reduce((sum, r) => sum + r.seats.length, 0);
-    return { text: 'Classroom desks students can reach: ' + Math.min(seats, START_STUDENTS) + ' of ' + START_STUDENTS, ok: seats >= START_STUDENTS, open: (ui) => ui.openBuildAt('classroom') };
+    return { text: 'Classroom desks students can reach: ' + Math.min(seats, START_STUDENTS) + ' of ' + START_STUDENTS, ok: seats >= START_STUDENTS, open: (ui) => (Object.values(school.rooms).some((r) => r.use === 'classroom') ? ui.openItem('desk') : ui.openBuildAt('classroom')) };
   },
-  roomCheck('classroom', 4, 'close in a floor with walls and a door, then zone it'),
+  roomCheck('classroom', 4, 'zone one, and give it a floor, walls and a door'),
   restroomCheck,
   (school) => {
     const own = roomCheck('staffrestroom', 1, 'or a single-stall one')(school);
@@ -128,7 +141,7 @@ OPENING_CHECKS.push(
   roomCheck('kitchen', 1),
   (school) => {
     const places = school.roomsFor('cafeteria').reduce((sum, r) => sum + r.seats.length, 0) * LUNCH_RULES.turns;
-    return { text: 'Lunch places (' + LUNCH_RULES.turns + ' turns a seat): ' + Math.min(places, START_STUDENTS) + ' of ' + START_STUDENTS, ok: places >= START_STUDENTS, open: (ui) => ui.openBuildAt('cafeteria') };
+    return { text: 'Lunch places (' + LUNCH_RULES.turns + ' turns a seat): ' + Math.min(places, START_STUDENTS) + ' of ' + START_STUDENTS, ok: places >= START_STUDENTS, open: (ui) => (Object.values(school.rooms).some((r) => r.use === 'cafeteria') ? ui.openItem('lunchtable') : ui.openBuildAt('cafeteria')) };
   },
   roomCheck('office', 1),
   roomCheck('mechanical', 1),
@@ -136,8 +149,10 @@ OPENING_CHECKS.push(
     const unsafe = school.fireExits().filter((b) => !b.safe);
     const doors = unsafe.length > 0 ? unsafe[0].doors.length : 0;
     return { text: 'Two fire exits: outside doors, ' + FIRE_EXITS.apart + ' tiles apart' + (unsafe.length === 0 ? '' : doors >= FIRE_EXITS.doors ? ' (they\'re too close together)' : ' (' + doors + ' of ' + unsafe[0].needs + ')'),
-      ok: school.ownWings().length > 0 && unsafe.length === 0, open: (ui) => ui.openBuildAt('construction') };
+      ok: school.ownWings().length > 0 && unsafe.length === 0, open: (ui) => (school.ownWings().length > 0 ? ui.openItem('door') : ui.openBuildAt('floors')) };
   },
+  (school) => ({ text: 'Lockers (optional): ' + Math.min(school.lockerSpace(), START_STUDENTS) + ' of ' + START_STUDENTS + ' students. Those without one will complain.',
+    ok: school.lockerSpace() >= START_STUDENTS, optional: true, open: (ui) => ui.openItem('locker') }),
 );
 
 NEW_GAME_STEPS.push('startOpening');

@@ -35,8 +35,8 @@ module.exports = {
         T.use('room-' + use, 25, 9);
         if (!s.roomAt(25, 9).works) T.use('furnish', 25, 9);
         const room = s.roomAt(25, 9);
-        const tab = BUILD_TABS.filter((g) => g.rooms && g.rooms.includes(use)).length;
-        const lacks = Object.keys(room.needs || ROOM_TYPES[use].needs).filter((k) => !roomItems(use).some((t) => t === k || (t === 'lunchtable' && ['bench', 'cafetable'].includes(k))));
+        const tab = ROOM_GROUPS.filter((g) => g.rooms.includes(use)).length;
+        const lacks = Object.keys(room.needs || ROOM_TYPES[use].needs).concat(roomExtras(use)).filter((k) => BUILD_TABS.filter((g) => g.tools.includes(toolFor(k))).length !== 1);
         if (!room.works || tab !== 1 || lacks.length) out.push(use + ' works ' + room.works + ' tabs ' + tab + ' lacks ' + lacks + ' missing ' + room.missing);
         T.use('room-hall', 25, 9);
         if (s.roomName(s.roomAt(25, 9)) !== 'Hallway') out.push('no hallway after ' + use);
@@ -142,11 +142,11 @@ module.exports = {
     const tile = async (x, y) => page.run((x, y) => { const c = T.s.cameras.main; return [(x * 32 + 16 - c.worldView.x) * T.s.viewZoom(), (y * 32 + 16 - c.worldView.y) * T.s.viewZoom()]; }, x, y);
     const drag = async (x0, y0, x1, y1) => { await page.drag(...await tile(x0, y0), ...await tile(x1, y1)); await page.wait(200); };
     const click = async (x, y) => { await page.click(...await tile(x, y)); await page.wait(200); };
-    await press('Floors');
+    await press('Floors and Paths');
     await press('Vinyl floor');
     await drag(34, 24, 43, 31);
     check(await page.run('T.s.floors.filter((f) => f).length') === 80, 'a floor was drawn: ' + await page.run('T.s.floors.filter((f) => f).length'));
-    await press('Construction');
+    await press('Walls, Windows, Doors');
     await press('Wall');
     await drag(34, 24, 43, 24); await drag(34, 31, 43, 31); await drag(34, 24, 34, 31); await drag(43, 24, 43, 31);
     await press('Door');
@@ -154,9 +154,10 @@ module.exports = {
     const closed = await page.run('Object.values(T.s.rooms).map((r) => T.s.roomName(r) + r.tiles.length).join()');
     check(closed === 'Hallway48', 'closed in: a hallway: ' + closed + await page.run(() => T.s.boxTiles(33, 23, 44, 32).map((i, n) => (n % 12 ? '' : ' / ') + ((T.s.buildings[i] || '.')[0])).join('')));
     const money = await page.run('T.s.money.construction');
-    await press('Teaching');
-    await press('Classroom');
+    await press('Classroom Furniture');
     await page.picture('build-tabs');
+    await page.run(() => T.ui.openPanel('zones'));
+    await page.wait(120);
     await press('Make it: Classroom');
     await click(40, 28);
     await press('Auto Furnish');
@@ -167,7 +168,7 @@ module.exports = {
     await page.key('y', 'KeyY', 89, 2);
     check(await page.run('Object.values(T.s.rooms).map((r) => r.use).join()') === 'classroom', 'Ctrl+Y does it again');
     check(await page.run('T.s.tool') === 'furnish', 'the tool is still picked');
-    await page.click(400, 100, 'right');
+    await page.click(400, 100, 'right');   // (the room panel opened by itself)
     check(await page.run('T.s.tool') === null, 'right-click puts the tool away');
     await click(40, 28);
     check(await page.run('T.ui.panels.side && T.ui.panels.side.name') === 'room', 'a click opens the room');

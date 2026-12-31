@@ -92,6 +92,7 @@ Object.assign(SchoolScene.prototype, {
     add(s.ate ? 'A warm lunch' : s.noLunch || 'No lunch', s.ate ? 4 : -8);
     add('No restroom to go to', s.noToilet ? -9 : 0);
     add('Lines at the restroom', s.waitedToilet ? -4 : 0);
+    add('No locker of my own', this.hasLocker(s) ? 0 : LOCKERS.mood);
     s.noToilet = false;
     s.waitedToilet = false;
     const avg = this.averageOf(s);

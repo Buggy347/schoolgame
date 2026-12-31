@@ -2,8 +2,9 @@
 //  Projects: plans that were paid for and are being built (or wait for their
 //  moment). A project has phases, done one after the other. A phase goes
 //  through steps: temporary walls first, then clearing, demolition, slab,
-//  pipes, walls, floors, furniture, and the temporary walls come down. Who
-//  does the work: crews.js. (Methods of the school scene.)
+//  pipes, walls, fences, floors, and the temporary walls come down. At the very end,
+//  after school, the movers bring the furniture. Who does the work: crews.js.
+//  (Methods of the school scene.)
 //
 //  this.projects = [{
 //    id, name, quiet, big, paid, paused (true for the rest of the day),
@@ -19,7 +20,7 @@ const REFUND = 0.7;       // stopping a project: this much of the unbuilt part c
 
 const STEP_NAMES = {
   temp: 'Closing it off', clear: 'Clearing', demolish: 'Demolition', unslab: 'Tearing down', slab: 'Slab and roof', pipes: 'Water pipes',
-  walls: 'Walls, windows, doors', use: 'Changing the use', cover: 'Floors', furnish: 'Furniture', untemp: 'Opening it up again',
+  walls: 'Walls, windows, doors', fence: 'Fences', use: 'Changing the use', cover: 'Floors', furnish: 'Furniture', untemp: 'Opening it up again',
 };
 
 Object.assign(SchoolScene.prototype, {
@@ -34,7 +35,7 @@ Object.assign(SchoolScene.prototype, {
   // Why the plan can't start now: a text, or ''.
   whyNotStart() {
     if (this.isDraftEmpty()) {
-      return 'Draw something first (Build), or pick work in the Building window';
+      return 'Draw something first, or pick work in the Building window';
     }
     const facts = this.aboutDraft();
     if (facts.gaps > 0) {
@@ -154,9 +155,9 @@ Object.assign(SchoolScene.prototype, {
     if (this.schoolPeopleIn(area)) {
       return;   // wait until everyone has left
     }
-    if (phase.systems.length === 0 && phase.changes.every(([, c]) => Object.keys(c).every((k) => k === 'use'))) {
-      // Only paperwork: another use for a room.
-      this.applyChanges(phase.changes);
+    if (phase.systems.length === 0 && !phase.changes.some(([i, c]) => this.isCrewWork(i, c))) {
+      // Nothing for a crew: another use for a room, and furniture (see endPhase).
+      this.applyChanges(phase.changes.filter(([, c]) => 'use' in c).map(([i, c]) => [i, { use: c.use }]));
       phase.state = 'ready';
       this.projectsChanged();
       return;
@@ -171,6 +172,7 @@ Object.assign(SchoolScene.prototype, {
     }
     phase.temps = temps;
     phase.steps = this.makeSteps(phase);
+    phase.work = Math.max(1, phase.steps.reduce((sum, s) => sum + s.jobs.reduce((a, j) => a + j.left, 0), 0));
     phase.at = 0;
     phase.state = 'building';
     this.fixKnownSurprises(phase);
@@ -181,6 +183,15 @@ Object.assign(SchoolScene.prototype, {
 
   isTemp(i) {
     return this.buildings[i] === 'tempwall' || this.buildings[i] === 'fence';
+  },
+  // Put up by a crew, that still needs it?
+  isProjectTemp(i) {
+    return this.isTemp(i) && this.projects.some((p) => p.phases.some((ph) => (ph.state === 'building' || ph.state === 'ready') && ph.temps.includes(i)));
+  },
+  // Is there work for a crew in this change, or only for the movers?
+  isCrewWork(i, c) {
+    const now = this.buildings[i];
+    return 'floor' in c || 'cover' in c || !!c.pipes || !!c.prefab || ('building' in c && ((!!c.building && !this.isFurniture(c.building)) || (!!now && !this.isFurniture(now))));
   },
   phaseName(project, phase) {
     return project.name + (project.phases.length > 1 ? ', phase ' + (project.phases.indexOf(phase) + 1) : '');
@@ -213,17 +224,22 @@ Object.assign(SchoolScene.prototype, {
     const list = phase.changes;
     const wall = (kind) => kind !== null && kind !== undefined && BUILDINGS[kind].wall === true;
     const now = (i) => this.buildings[i];
+    const closed = new Set(phase.area);
+    const fence = (kind) => !!kind && BUILDINGS[kind].outdoor === true;
     add('temp', false, phase.temps.filter((i) => now(i) === null).map((i) => [i, BUILDINGS[this.tempKind(i)].work]));
-    add('clear', false, list.filter(([i, c]) => 'building' in c && now(i) !== null && !wall(now(i))).map(([i]) => [i, PRICES.clearWork]));
+    // (Furniture that only makes place for other furniture, where nothing is closed: the movers do it.)
+    add('clear', false, list.filter(([i, c]) => ('building' in c && now(i) !== null && !wall(now(i)) && (closed.has(i) || fence(now(i)) || wall(c.building) || c.floor === 0)) ||
+      (c.cover === null && this.isPaved(i))).map(([i]) => [i, PRICES.clearWork]));
     add('demolish', true, list.filter(([i, c]) => 'building' in c && wall(now(i))).map(([i]) => [i, PRICES.demolishWork]));
     add('unslab', true, list.filter(([, c]) => c.floor === 0).map(([i]) => [i, PRICES.removeShellWork]));
     add('slab', true, list.filter(([, c]) => c.floor > 0).map(([i, c]) => [i, c.prefab ? PRICES.prefabWork : PRICES.shellWork]));
     const pipes = list.filter(([i, c]) => c.pipes && !this.pipes[i]);
     add('pipes', true, pipes.map(([i]) => [i, PRICES.pipesWork * this.countGroups(pipes.map(([t]) => t)) / pipes.length]));
     add('walls', true, list.filter(([, c]) => c.building && wall(c.building)).map(([i, c]) => [i, c.prefab ? 1 : BUILDINGS[c.building].work]));
+    add('fence', false, list.filter(([, c]) => fence(c.building)).map(([i, c]) => [i, BUILDINGS[c.building].work]));
     add('use', false, list.filter(([, c]) => 'use' in c).slice(0, 1).map(([i]) => [i, 1]));
     add('cover', false, list.filter(([, c]) => c.cover).map(([i, c]) => [i, COVERS[c.cover].work]));
-    add('furnish', false, list.filter(([, c]) => c.building && !wall(c.building)).map(([i, c]) => [i, c.prefab ? 1 : now(i) === c.building ? PRICES.clearWork : BUILDINGS[c.building].work]));
+    add('furnish', false, list.filter(([, c]) => c.prefab && c.building && !wall(c.building)).map(([i]) => [i, 1]));   // (a portable comes with its furniture)
     for (const s of phase.systems) {
       const wing = this.wingTiles(s.wing);
       const spots = wing.filter((i, n) => n % 6 === 0);
@@ -276,7 +292,10 @@ Object.assign(SchoolScene.prototype, {
       if (step.key === 'demolish' && this.meetSurprise(project, i)) {
         return false;   // it waits: see surprises.js
       }
-      result = { building: null };
+      result = 'building' in change ? { building: null } : {};
+      if (change.cover === null && this.isPaved(i)) {
+        result.cover = null;
+      }
     } else if (step.key === 'unslab') {
       result = { floor: 0 };
     } else if (step.key === 'slab') {
@@ -286,7 +305,7 @@ Object.assign(SchoolScene.prototype, {
         return false;
       }
       result = { pipes: 1 };
-    } else if (step.key === 'walls' || step.key === 'furnish') {
+    } else if (step.key === 'walls' || step.key === 'fence' || step.key === 'furnish') {
       if (inTheWay(change.building)) return false;
       result = { building: change.building, turn: change.turn || 0 };
     } else if (step.key === 'cover') {
@@ -313,11 +332,21 @@ Object.assign(SchoolScene.prototype, {
   },
 
   endPhase(project, phase) {
+    // Everyone has gone home: the movers bring the furniture. (Someone in the way: a bit later.)
+    const pieces = phase.changes.filter(([i, c]) => 'building' in c && !c.prefab && (c.building === null || this.isFurniture(c.building)) &&
+      this.floors[i] && (this.buildings[i] === null || this.isFurniture(this.buildings[i])) && (this.buildings[i] !== c.building || (c.building !== null && this.turns[i] !== (c.turn || 0))));
+    if (pieces.some(([i, c]) => c.building && this.isSomeoneAt(this.tileX(i), this.tileY(i), true))) {
+      return;
+    }
+    if (pieces.length > 0) {
+      this.applyChanges(pieces.map(([i, c]) => [i, { building: c.building, turn: c.turn || 0 }]));
+    }
     phase.state = 'done';
     this.closeArea(phase, 0);
     phase.area = [];
     phase.steps = null;
     this.projectsChanged();
+    this.settleSketches();   // (a zone that was waiting for these walls, see sketches.js)
     this.addNews('Finished: ' + this.phaseName(project, phase) + '.', 'good', this.phaseSpot(phase));
     if (!this.activePhase(project)) {
       this.projects = this.projects.filter((p) => p !== project);

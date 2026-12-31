@@ -7,7 +7,8 @@
 //    turns       which way it's turned: 0 to 3 quarter turns to the right (0: its
 //                back is at the top)
 //    floors      the number of the wing it belongs to (see wings.js), 0 = grass
-//    covers      the floor covering: a key of COVERS, or null
+//    covers      the floor covering: a key of COVERS, or null. Without a floor: 'paved' is
+//                a path outside
 //    pipes       1 = there are water pipes
 //    useAt       what the player wants the room for: a key of ROOM_TYPES, or null
 //    roomIdAt    the room it's in (see rooms.js), 0 = none
@@ -32,6 +33,7 @@ Object.assign(SchoolScene.prototype, {
     this.roomIdAt = new Array(size).fill(0);
     this.closedAt = new Array(size).fill(0);
     this.rooms = {};
+    this.pavedList = null;
     this.nextRoomId = 1;
     // Goes up by one each time something changes. People who couldn't get
     // somewhere try again, and distance maps are worked out again.
@@ -44,6 +46,9 @@ Object.assign(SchoolScene.prototype, {
     for (const [i, change] of changes) {
       if ('building' in change) {
         this.turns[i] = 0;
+      }
+      if (change.floor > 0 && this.isPaved(i)) {
+        this.covers[i] = null;   // (a building takes the place of a path)
       }
       for (const [key, value] of Object.entries(change)) {
         if (TILE_LAYERS[key]) {
@@ -149,6 +154,18 @@ Object.assign(SchoolScene.prototype, {
 
   isSchoolPath(x, y) {
     return x >= SCHOOL_PATH.left && x <= SCHOOL_PATH.right && y >= SCHOOL_PATH.top;
+  },
+
+  // A path the player made, outside?
+  isPaved(i) {
+    return !this.floors[i] && this.covers[i] === 'paved';
+  },
+  // All of them (a list of tile numbers).
+  pavedTiles() {
+    if (!this.pavedList || this.pavedList.version !== this.mapVersion) {
+      this.pavedList = { version: this.mapVersion, tiles: this.covers.map((c, i) => i).filter((i) => this.isPaved(i) && !this.buildings[i]) };
+    }
+    return this.pavedList.tiles;
   },
 
   // The middle of a tile, in pixels (for x and for y).

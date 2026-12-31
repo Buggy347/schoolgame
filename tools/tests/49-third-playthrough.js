@@ -50,24 +50,23 @@ module.exports = {
       const all = s.boxTiles(0, 0, 79, 59);
       s.useTool(s.toolChanges('remove', all)); s.useTool(s.toolChanges('remove', all));
       T.open(); s.rollProblems = () => {}; while (s.asking()) T.answer();
-      // In a plan: only turned, so it's cheap. And a crew does it.
+      // After opening day: only turned, so it's cheap. And the movers do it.
       const desk = s.roomAt(27, 31).tiles.find((i) => s.buildings[i] === 'desk');
       s.setTool('desk'); s.toolTurn = 1;
       T.use('desk', s.tileX(desk), s.tileY(desk));
       s.setTool(null);
-      const out = { price: s.aboutDraft().total, planned: s.seenTurn(desk) };
+      const out = { price: s.ordersPaid, planned: s.seenTurn(desk), plan: !!s.draft };
       T.use('sofa', 45, 37);
-      const text = JSON.stringify(s.snapshot().data.draft);
+      const text = JSON.stringify(s.snapshot().data.orders);
       s.restore(s.snapshot());
-      out.saved = JSON.stringify(s.draft) === text;
-      s.startProject();
-      T.until(() => s.projects.length === 0, 10);
+      out.saved = JSON.stringify(s.orders) === text;
+      T.until(() => !s.hasOrders(), 2);
       out.done = [s.buildings[desk], s.turns[desk], s.buildings[s.tileIndex(45, 37)]];
       return out;
     });
     page.report(JSON.stringify(p));
-    check(p.price < 600 && p.planned === 1 && p.saved, 'in the plan: ' + JSON.stringify(p));
-    check(p.done.join() === 'desk,1,sofa', 'built: ' + p.done);
+    check(p.price > 0 && p.price < 600 && p.planned === 1 && p.saved && !p.plan, 'ordered: ' + JSON.stringify(p));
+    check(p.done.join() === 'desk,1,sofa', 'set up: ' + p.done);
   },
 
   'new: whiteboards, easels and the preview': async (page, check) => {

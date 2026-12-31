@@ -28,7 +28,8 @@ for (const [name, width, height, ratio] of SIZES) {
       ['overlays', () => T.ui.showOverlayMenu(true)],
       ['overlay noise', () => { T.s.pickOverlay('noise'); T.ui.showOverlayMenu(false); }],
       ['construction', () => T.ui.toggleConstruction()],
-      ['wings', () => { T.ui.closePanel('side'); T.ui.openPanel('zones'); }],
+      ['wings', () => { T.ui.closePanel('side'); T.ui.openPanel('zones', { tab: 'wings' }); }],
+      ['zoning', () => T.ui.openPanel('zones', { tab: 'teaching' })],
       ['staff', () => { T.ui.closePanel('bottom'); T.ui.openWindow('plus', { tab: 'staff' }); }],
       ['schedule', () => T.ui.openWindow('plus', { tab: 'schedule' })],
       ['budget', () => T.ui.openWindow('budget', {})],
@@ -46,14 +47,14 @@ for (const [name, width, height, ratio] of SIZES) {
     // The Construction tab with its panels, before opening day and after: nothing lies over anything.
     for (const planning of [false, true]) {
       await page.run((planning) => { T.ui.closeMenu(); if (planning) T.s.phase = 'planning'; T.ui.closePanel('side'); T.ui.openPanel('build'); if (!planning) T.ui.openPanel('project'); }, planning);
-      for (const group of ['construction', 'teaching', 'offices', 'shared']) {
+      for (const group of ['walls', 'floors', 'classroom', 'utility']) {
         await page.run((group) => { T.ui.panels.bottom.args.group = group; T.ui.pageOld = true; }, group);
         await page.wait(120);
         const where = (planning ? 'planning ' : 'build ') + group;
         for (const w of await page.run('T.audit()')) check(false, where + ': ' + w);
         const over = await page.run(() => { const { side, bottom } = T.ui.panels; return side && side.x < bottom.x + bottom.width ? Math.round(side.y + side.height - bottom.y) : 0; });
         check(over <= 0, where + ': the panel at the side covers the tools by ' + over);
-        if (group === 'offices') await page.picture('size-' + name + '-' + where.replace(' ', '-'));
+        if (group === 'classroom') await page.picture('size-' + name + '-' + where.replace(' ', '-'));
       }
     }
   };

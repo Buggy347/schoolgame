@@ -5,11 +5,11 @@
 // In this order:  when: is it time for it?  done: not needed (any more)?
 const HINTS = [
   { key: 'wing', when: (s) => s.phase === 'planning', done: (s) => s.ownWings().length > 0,
-    text: 'This empty lot will be your school. Pick a floor and drag a big box above the path. 36 × 18 tiles is a good start.' },
+    text: 'This empty lot will be your school. Under Construction, pick a floor and drag a big box above the path. 36 × 18 tiles is a good start.' },
   { key: 'walls', when: (s) => s.phase === 'planning' && s.ownWings().length > 0, done: (s) => ownRooms(s).length >= 6,
-    text: 'Now draw walls. Start with the outside edge, because those walls are free. Then make rooms along a hallway and give each one a door.' },
+    text: 'Now draw walls. Start with the outside edge, because those walls are free. Then make rooms along a hallway and give each one a door. You can plan the rooms first: drag boxes with Room and Wing Zoning (Z).' },
   { key: 'uses', when: (s) => s.phase === 'planning' && ownRooms(s).length >= 6, done: (s) => ownRooms(s).filter((r) => r.works).length >= 6,
-    text: 'Tell the game what each room is for. Open a room\'s tab and press "Zone This Room". Then click the room and use "Auto Furnish" to fill it.' },
+    text: 'Tell the game what each room is for. Open Room and Wing Zoning (Z), pick a kind of room and click a room. The list at the top right shows what it needs, and "Auto Furnish" puts it in.' },
   { key: 'staff', when: (s) => s.phase === 'planning' && ownRooms(s).filter((r) => r.works).length >= 6, done: (s) => s.staff.some((p) => p.role === 'teacher'),
     text: 'Your school needs people. Open PlusSchool (P) and go to Staff. Yellow rows are jobs nobody does yet.' },
   { key: 'schedule', when: (s) => s.phase === 'planning' && s.staff.filter((p) => p.role === 'teacher').length >= 4, done: (s) => s.fullSchedules() > 0,
@@ -29,7 +29,7 @@ const HINTS = [
   { key: 'budget', when: (s) => s.phase === 'school' && s.day >= 7 && s.day <= 12, done: () => false,
     text: 'The town votes on your budget on day 17. Press M to choose how much to ask for. You can change it until day 12.' },
   { key: 'plan', when: (s) => !!s.draft, done: () => false,
-    text: 'You are drawing a plan. Nothing is built until you start the work. Red tiles are gaps, and "Close Off the Work" fixes them.' },
+    text: 'You are drawing a plan. Nothing is built until you start the work. (Furniture needs no plan: movers bring it after school.) Red tiles are gaps, and "Close Off the Work" fixes them.' },
   { key: 'summer', when: (s) => s.phase === 'summer', done: () => false,
     text: 'It\'s summer, and the building is empty. Crews work twice as fast now. Hire who you need, then press N to start the year.' },
   { key: 'wear', when: (s) => s.wornSystems().length > 0, done: () => false,

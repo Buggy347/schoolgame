@@ -174,7 +174,7 @@ T.summer = (kind) => {
     const spend = () => s.money.construction - (s.draft ? s.aboutDraft().total : 0);
     const seats = s.roomsFor('cafeteria').reduce((sum, r) => sum + r.seats.length, 0) * LUNCH_RULES.turns;
     const wantsRoom = s.demands.find((d) => d.kind === 'room' && !s.demandState(d).met);
-    if ((lacking > 0 || seats < s.students.length) && spend() > 300000 && T.modules < 4) {
+    if ((lacking > 0 || seats < s.students.length) && spend() > 330000 && T.modules < 4) {   // (it costs about 323,000)
       lacking -= T.module();
     }
     for (let k = 0; k < lacking && spend() > 40000 && T.portables < 6; k++) {
@@ -247,7 +247,7 @@ T.things = () => {
 T.audit = () => {
   const wrong = [];
   const all = T.things();
-  const texts = all.filter((o) => o.thing.type === 'Text' && o.thing.text.trim());
+  const texts = all.filter((o) => o.thing.type === 'Text' && o.thing.text.trim() && !o.thing.cutOff);   // (cutOff: half behind the edge of a list that scrolls)
   const roots = new Map();
   for (const o of all) {
     // The box of a window or panel: its biggest rectangle.

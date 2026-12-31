@@ -19,7 +19,7 @@
 //            longest wall. facing: true: the seats face each other in pairs of rows
 //            desk: true: it faces the room ('up': the top wall)
 //   restroom: true: people can go to the toilet here.  adults: true: only the staff
-//   items:   what else fits here: the room's tab shows it too
+//   items:   what else fits here: the room panel shows it too
 const ROOM_TYPES = {
   classroom:  { label: 'Classroom', short: 'Room', teaching: true, seat: 'desk', needs: { desk: 6, teacherdesk: 1, board: 1 }, minSize: 16, goodSize: 30,
     text: 'Any subject can be taught here.', front: ['board', 'bookshelf', 'plant', 'bin'], desk: true, fill: 'desk' },
@@ -73,38 +73,48 @@ const ROOM_TYPES = {
     text: 'A counselor works here: calmer, happier students.', front: ['bookshelf', 'plant'], desk: true, bottom: ['chair', 'chair'] },
 };
 
-// The tabs of the Build panel: a group on top, then a tab for each kind of room.
-//   tools: a group without room tabs. 'hall': rooms without a use are hallways.
+// The tabs of the Construction panel, in two rows: things are grouped by what they
+// are, and everything is in exactly one place (keys of TOOLS).
 const BUILD_TABS = [
-  { key: 'construction', label: 'Construction', tools: ['wall', 'window', 'door', 'tempwall', 'fence', 'portable', 'remove'] },
-  { key: 'floors', label: 'Floors', tools: Object.keys(COVERS).concat('remove') },
+  { key: 'walls', row: 'Building', label: 'Walls, Windows, Doors', tools: ['wall', 'window', 'door', 'tempwall', 'removewalls'] },
+  { key: 'floors', row: 'Building', label: 'Floors and Paths', tools: Object.keys(COVERS).concat('portable', 'removefloor') },
+  { key: 'fences', row: 'Building', label: 'Fences', tools: ['metalfence', 'gate', 'fence', 'removefence'] },
+  { key: 'classroom', row: 'Furniture', label: 'Classroom Furniture', tools: ['desk', 'board', 'teachereasel', 'labbench', 'easel', 'computer', 'workbench', 'instrument', 'hoop'] },
+  { key: 'seating', row: 'Furniture', label: 'Tables and Seating', tools: ['lunchtable', 'table', 'chair', 'sofa'] },
+  { key: 'office', row: 'Furniture', label: 'Office and Nurse', tools: ['teacherdesk', 'monitor', 'cot'] },
+  { key: 'kitchen', row: 'Furniture', label: 'Kitchen', tools: ['counter', 'stove', 'fridge'] },
+  { key: 'utility', row: 'Furniture', label: 'Restroom and Utility', tools: ['stall', 'sink', 'mopsink', 'boiler', 'electric'] },
+  { key: 'storage', row: 'Furniture', label: 'Storage and Decor', tools: ['locker', 'bookshelf', 'shelf', 'bin', 'plant'] },
+];
+BUILD_TABS.filter((t) => t.row === 'Furniture').forEach((t) => t.tools.push('removefurniture'));
+// The tabs of the Room and Wing Zoning panel (zones.js). 'hall': rooms without a use are hallways.
+const ROOM_GROUPS = [
   { key: 'teaching', label: 'Teaching', rooms: ['classroom', 'lab', 'art', 'computers', 'workshop', 'music', 'gym', 'library'] },
   { key: 'offices', label: 'Offices', rooms: ['office', 'secure', 'assistantoffice', 'mainoffice', 'counseling', 'nurse', 'security', 'conference'] },
-  { key: 'shared', label: 'Shared', rooms: ['cafeteria', 'kitchen', 'staffroom', 'boys', 'girls', 'single', 'staffrestroom', 'hall'] },
+  { key: 'shared', label: 'Food, Staff and Restrooms', rooms: ['cafeteria', 'kitchen', 'staffroom', 'boys', 'girls', 'single', 'staffrestroom'] },
   { key: 'care', label: 'Building Care', rooms: ['custodian', 'mechanical'] },
 ];
-// Their colours on the map (see overlays.js) and in the Build panel.
+// The tool that places a kind of building. (Benches come with their table.)
+function toolFor(kind) {
+  return kind === 'bench' || kind === 'cafetable' ? 'lunchtable' : kind;
+}
+// Their colours on the map (see overlays.js) and in the panels.
 const ROOM_COLORS = {
   classroom: 0x4d9be6, lab: 0x30e1b9, art: 0xf04f78, computers: 0x4d65b4, workshop: 0xcd683d, music: 0xa884f3, gym: 0xf79617, library: 0x9e4539,
   office: 0xf9c22b, assistantoffice: 0xfbb954, mainoffice: 0xfbff86, secure: 0x8ff8e2, counseling: 0xeaaded, nurse: 0xf68181, security: 0x484a77, conference: 0xe6904e,
   kitchen: 0x91db69, staffrestroom: 0x9babb2, cafeteria: 0x1ebc73, staffroom: 0x239063, boys: 0x8fd3ff, girls: 0xfca790, single: 0xc7dcd0, custodian: 0xab947a, mechanical: 0x7f708a,
 };
-const HALL_ITEMS = ['locker', 'bin', 'plant', 'bookshelf', 'sofa'];
 
-// Everything that can be put in a kind of room, from its own entry: tool keys.
-function roomItems(use) {
-  if (use === 'hall') {
-    return HALL_ITEMS;
-  }
+// What makes a kind of room better, but it works without: tool keys (for the room panel).
+function roomExtras(use) {
   const t = ROOM_TYPES[use];
-  const kinds = [t.fill, t.side, t.frontFill, t.line].concat(Object.keys(t.needs), t.front || [], t.bottom || [], t.items || [], 'bin', 'plant')
-    .flatMap((k) => (k === 'board' ? ['board', 'teachereasel'] : [k])).filter((k) => k && k !== 'bench' && k !== 'cafetable');
-  return [...new Set((t.tables ? ['lunchtable'] : []).concat(kinds))];
+  const kinds = [t.fill, t.side, t.frontFill, t.line].concat(t.front || [], t.bottom || [], t.items || [], 'bin', 'plant');
+  return [...new Set(kinds.filter((k) => k).map(toolFor))].filter((k) => !Object.keys(t.needs).map(toolFor).includes(k));
 }
 // The tools that make a room into something: TOOLS['room-lab']...
 for (const use of Object.keys(ROOM_TYPES).concat('hall')) {
   TOOLS['room-' + use] = { act: 'room', use: use === 'hall' ? null : use, shape: 'box', label: use === 'hall' ? 'Make it a hallway' : 'Make it: ' + ROOM_TYPES[use].label,
-    hint: use === 'hall' ? 'Click a room, or drag over several: they become hallways.' : 'Click a closed-in room, or drag over several, to use it as this.' };
+    hint: use === 'hall' ? 'Click a room or a planned zone, or drag over several: they become hallways.' : 'Drag a box to plan the room (walls can come later), or click a closed-in room.' };
 }
 const HALL = { label: 'Hallway', least: 6 };   // least: tiles, for students to hang around in
 

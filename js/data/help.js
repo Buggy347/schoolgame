@@ -12,7 +12,7 @@ const CONTROLS = [
   ['R with a tool', 'Turn the furniture'],
   ['Space', 'Pause or carry on'],
   ['1 / 2 / 3 / 4', 'Game speed'],
-  ['B Z P V M', 'The tabs at the bottom'],
+  ['B Z P V M', 'The tabs at the bottom (Z: zoning)'],
   ['H', 'PlusSchool, at the staff'],
   ['J / G', 'Construction plans / building condition'],
   ['R', 'Auto respond: the principal acts alone'],

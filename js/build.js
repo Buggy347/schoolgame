@@ -1,7 +1,8 @@
 // build.js - part of the school game (index.html lists every file).
 //  The build tools (TOOLS in data/buildings.js): picking one, dragging a line
 //  or a box, and what that would change. Before opening day the change happens
-//  at once; afterwards it goes into a plan for the crews (see plans.js).
+//  at once; afterwards it goes into a plan for the crews (see plans.js), or
+//  the movers bring it after school if it's only furniture (see movers.js).
 //  (Methods of the school scene.)
 
 const PREVIEW_COLORS = { good: 0x8fd3ff, bad: 0xe83b3b };
@@ -27,6 +28,12 @@ Object.assign(SchoolScene.prototype, {
     }
     this.drag = null;
     this.toolTurn = null;
+  },
+  // Pick it, also when it's picked already.
+  takeTool(tool) {
+    if (this.tool !== tool) {
+      this.setTool(tool);
+    }
   },
 
   // ----- TURNING (the R key) -----
@@ -89,18 +96,20 @@ Object.assign(SchoolScene.prototype, {
   },
 
   // ----- WHAT THE PLAYER SEES -----
-  // The tile as it will be: with the plan being drawn, if there is one.
+  // The tile as it will be: with the plan being drawn, and what the movers bring.
 
   seen(i, key) {
     const planned = this.plannedChange(i);
-    return planned && key in planned ? planned[key] : this[TILE_LAYERS[key]][i];
+    const order = this.orders[i];
+    return planned && key in planned ? planned[key] : order && key in order ? order[key] : this[TILE_LAYERS[key]][i];
   },
   seenBuilding(i) {
     return this.seen(i, 'building');
   },
   seenTurn(i) {
     const planned = this.plannedChange(i);
-    return planned && 'building' in planned ? planned.turn || 0 : this.turns[i];
+    const order = this.orders[i];
+    return planned && 'building' in planned ? planned.turn || 0 : order && 'building' in order ? order.turn || 0 : this.turns[i];
   },
 
   // Every frame, with a tool picked: show what it would do, and do it once
@@ -124,23 +133,29 @@ Object.assign(SchoolScene.prototype, {
     if (this.drag && !pointer.leftButtonDown()) {
       this.drag = null;
       this.useTool(result);
+      // A room that was just zoned: its panel shows what's still missing.
+      if (TOOLS[this.tool].act === 'room' && TOOLS[this.tool].use && result.show && result.show.length > 0) {
+        const zone = result.zone && this.sketchAt(result.show[0]);
+        this.scene.get('UI').showRoom(zone ? zoneSpot(this, zone) : result.show[0]);
+      }
       return;
     }
-    const price = result.temp ? (result.removes ? 0 : result.changes.length * BUILDINGS.tempwall.cost) : result.instant && result.removes ? 0 : this.changesPrice(result.changes);
+    const price = result.temp || (result.instant && result.removes) ? 0 : this.changesPrice(result.changes);
     const planning = this.phase === 'planning';
     const refund = planning && result.removes;
     const tooMuch = !refund && !this.canAfford('construction', price);
-    const good = new Set(result.changes.map(([i]) => i));
+    const good = new Set(result.changes.map(([i]) => i).concat(result.zone || result.unzone ? result.show : []));
+    const color = result.zone ? ROOM_COLORS[result.zone.use] : PREVIEW_COLORS.good;
     // (The tools for whole rooms show those.)
     for (const i of result.show || tiles) {
       const fine = good.has(i) && !tooMuch;
-      this.buildPreview.fillStyle(fine && !result.removes ? PREVIEW_COLORS.good : PREVIEW_COLORS.bad, good.has(i) ? 0.45 : 0.15)
+      this.buildPreview.fillStyle(fine && !result.removes ? color : PREVIEW_COLORS.bad, good.has(i) ? 0.45 : 0.15)
         .fillRect(this.tileX(i) * TILE_SIZE + 1, this.tileY(i) * TILE_SIZE + 1, TILE_SIZE - 2, TILE_SIZE - 2);
     }
     this.drawGhost(result, tiles);
     const why = result.why || (tooMuch ? 'Too expensive: ' + moneyText(price) : '');
-    if (why || result.changes.length > 0) {
-      this.priceTag.setText(why || (refund ? 'Money back' : moneyText(price)))
+    if (why || result.note || result.changes.length > 0) {
+      this.priceTag.setText(why || result.note || (refund ? 'Money back' : moneyText(price)))
         .setColor(why ? '#fca790' : THEME.color.title)
         .setScale(1 / this.viewZoom())
         .setPosition(end.x * TILE_SIZE + TILE_SIZE + 4, end.y * TILE_SIZE)
@@ -224,13 +239,13 @@ Object.assign(SchoolScene.prototype, {
         : { changes: spot.tiles.map((i, n) => [i, { building: n === 0 ? 'board' : 'boardend', turn: spot.turn }]), turn: spot.turn };
     }
     if (tool.act === 'remove') {
-      return this.removeChanges(tiles);
+      return this.removeChanges(tiles, tool.only);
     }
     if (tool.act === 'tempwall') {
       return this.tempWallChanges(tiles);
     }
     if (tool.act === 'fence') {
-      return this.fenceChanges(tiles);
+      return this.fenceChanges(tiles, tool.build || 'fence');
     }
     if (tool.act === 'room') {
       return this.zoneChanges(tiles, tool.use);
@@ -259,7 +274,7 @@ Object.assign(SchoolScene.prototype, {
       return 'The school path stays free';
     }
     if (tool.cover) {
-      return 'It has this floor already';
+      return !COVERS[tool.cover].outside ? 'It has this floor already' : this.seen(i, 'floor') ? 'A path goes outside, on the grass' : 'There is a path already';
     }
     if (!BUILDINGS[tool.build].wall) {
       return this.seen(i, 'floor') ? 'Something is in the way' : 'Needs a floor first (see Floors)';
@@ -268,13 +283,17 @@ Object.assign(SchoolScene.prototype, {
   },
 
   // A floor: a new one on grass (with a roof over it), or another kind inside.
+  // Or a path, outside.
   coverChange(i, cover) {
+    if (COVERS[cover].outside) {
+      return this.seen(i, 'floor') || this.floors[i] || this.isSchoolPath(this.tileX(i), this.tileY(i)) || this.seen(i, 'cover') === cover ? null : { cover: cover };
+    }
     if (!this.seen(i, 'floor')) {
       if (this.isSchoolPath(this.tileX(i), this.tileY(i))) {
         return null;
       }
       const change = cover === 'vinyl' ? { floor: -1 } : { floor: -1, cover: cover };
-      if (this.seenBuilding(i) === 'fence') {
+      if (this.seenBuilding(i) && BUILDINGS[this.seenBuilding(i)].outdoor) {
         change.building = null;   // (a fence makes place)
       }
       return change;
@@ -300,7 +319,9 @@ Object.assign(SchoolScene.prototype, {
 
   // The rooms a drag is about: the one it started in, and those that are
   // mostly inside the box. (So a hallway that's only touched stays one.)
-  roomsUnder(tiles) {
+  // part: a box of at least so many tiles, in a space without a use that's more than
+  // three times as big, is only about that part of it.
+  roomsUnder(tiles, part = Infinity) {
     const box = new Set(tiles);
     const start = this.drag ? this.tileIndex(this.drag.x, this.drag.y) : tiles[0];
     const found = [];
@@ -312,7 +333,7 @@ Object.assign(SchoolScene.prototype, {
       const room = this.plannedRoomAt(i) || this.rooms[this.roomIdAt[i]];
       if (room) {
         room.tiles.forEach((t) => seen.add(t));
-        if (room.tiles.includes(start) || room.tiles.filter((t) => box.has(t)).length > room.tiles.length / 2) {
+        if ((room.tiles.includes(start) && (room.use || tiles.length < part || tiles.length >= room.tiles.length / 3)) || room.tiles.filter((t) => box.has(t)).length > room.tiles.length / 2) {
           found.push(room);
         }
       }
@@ -321,12 +342,24 @@ Object.assign(SchoolScene.prototype, {
   },
 
   // Make the rooms here into something (use: a key of ROOM_TYPES, null: a hallway).
+  // Where there's no room yet, it's a plan for one (see sketches.js).
   zoneChanges(tiles, use) {
-    const rooms = this.roomsUnder(tiles);
-    if (rooms.length === 0) {
-      return { changes: [], why: tiles.some((i) => this.seen(i, 'floor')) ? 'Close it in with walls and a door first' : 'Lay a floor and draw walls first' };
+    const box = new Set(tiles);
+    const planned = Object.values(this.sketches).filter((z) => z.tiles.includes(tiles[0]) || z.tiles.filter((i) => box.has(i)).length > z.tiles.length / 2);
+    if (use && planned.length > 0 && tiles.length < SKETCH.least) {
+      return this.sketchChanges(tiles, use);
     }
-    const others = rooms.filter((r) => (r.use || null) !== use);
+    const rooms = this.roomsUnder(tiles, use ? ROOM_TYPES[use].minSize : Infinity);
+    if (!use && planned.length > 0) {
+      // Make it a hallway: planned zones go too.
+      const inside = rooms.filter((r) => r.use);
+      return { changes: inside.flatMap((r) => this.useChanges(r, null)), unzone: planned.map((z) => z.id), show: planned.concat(inside).flatMap((r) => r.tiles), note: 'Take the zone away' };
+    }
+    if (rooms.length === 0) {
+      return use ? this.sketchChanges(tiles, use) : { changes: [], why: 'There is no room here' };
+    }
+    // (Also a room that's this already, but got no water pipes.)
+    const others = rooms.filter((r) => (r.use || null) !== use || (use && ROOM_TYPES[use].water && !r.water));
     if (others.some((r) => r.tiles.some((i) => this.isBusyTile(i)))) {
       return { changes: [], why: 'Another project is working here' };
     }
@@ -338,17 +371,27 @@ Object.assign(SchoolScene.prototype, {
     const rooms = this.roomsUnder(tiles).filter((r) => r.use);
     const changes = rooms.flatMap((r) => this.furnishChanges(r, r.use));
     return { changes: changes, show: rooms.flatMap((r) => r.tiles),
-      why: rooms.length === 0 ? 'Say what this room is for first' : changes.length === 0 ? 'It has everything' : '' };
+      why: rooms.length === 0 ? (this.sketchAt(tiles[0]) ? 'Build its floor and walls first' : 'Say what this room is for first') : changes.length === 0 ? 'It has everything' : '' };
   },
 
   // ----- FENCES -----
-  // Outside only. They stand at once, also after opening day.
+  // Outside only. A construction fence stands at once, also after opening day. A metal
+  // fence and its gates stay for good: after opening day a crew builds them. A gate may
+  // also stand on the school path (but not where people come in), or in a metal fence.
 
-  fenceChanges(tiles) {
-    const free = tiles.filter((i) => !this.seen(i, 'floor') && !this.floors[i] && !this.seenBuilding(i) && !this.isSchoolPath(this.tileX(i), this.tileY(i)) &&
-      !this.isSomeoneAt(this.tileX(i), this.tileY(i)));
-    return { changes: free.map((i) => [i, { building: 'fence' }]), instant: true,
-      why: free.length > 0 ? '' : this.floors[tiles[0]] ? 'A fence goes outside. Inside, use temporary walls' : this.whyNot(tiles[0], TOOLS.wall) || 'Something is in the way' };
+  fenceChanges(tiles, kind) {
+    const swaps = { gate: 'metalfence', metalfence: 'gate' };
+    const free = tiles.filter((i) => {
+      const x = this.tileX(i);
+      const y = this.tileY(i);
+      const now = this.seenBuilding(i);
+      return !this.seen(i, 'floor') && !this.floors[i] && (!now || now === swaps[kind]) && (kind === 'gate' ? y < MAP_HEIGHT - 1 : !this.isSchoolPath(x, y)) &&
+        (BUILDINGS[kind].walk || !this.isSomeoneAt(x, y));
+    });
+    const name = kind === 'gate' ? 'A gate' : 'A fence';
+    return { changes: free.map((i) => [i, { building: kind }]), instant: kind === 'fence',
+      why: free.length > 0 ? '' : this.floors[tiles[0]] ? name + ' goes outside. Inside, use temporary walls'
+        : (kind !== 'gate' && this.whyNot(tiles[0], TOOLS.wall)) || 'Something is in the way' };
   },
   placeFences(changes, removes) {
     const price = removes ? 0 : this.changesPrice(changes);
@@ -480,24 +523,53 @@ Object.assign(SchoolScene.prototype, {
     return { changes: this.withWing(changes, 'portable') };
   },
 
-  // Remove: first what stands there; if nothing does, the floor itself.
-  removeChanges(tiles) {
-    const standing = tiles.filter((i) => this.seenBuilding(i));
-    const fences = standing.filter((i) => this.buildings[i] === 'fence');
-    if (fences.length > 0 && this.phase !== 'planning') {
-      return { changes: fences.map((i) => [i, { building: null }]), removes: true, instant: true };   // (no crew needed)
+  // Remove: first what stands there; if nothing does, the floor itself. only: just
+  // 'walls', 'fences', 'furniture', or 'floor' (with everything on it).
+  removeChanges(tiles, only) {
+    if (only === 'floor') {
+      const gone = tiles.filter((i) => this.seen(i, 'floor') ? !this.isSomeoneAt(this.tileX(i), this.tileY(i)) : this.seen(i, 'cover') === 'paved');
+      return { changes: gone.map((i) => [i, this.seen(i, 'floor') ? { floor: 0, building: null } : { cover: null }]), removes: true, why: gone.length > 0 ? '' : 'There is no floor here' };
+    }
+    const fits = {
+      walls: (kind) => BUILDINGS[kind].wall === true, fences: (kind) => BUILDINGS[kind].outdoor === true, furniture: (kind) => this.isFurniture(kind),
+    }[only] || (() => true);
+    const all = tiles.filter((i) => this.seenBuilding(i) && fits(this.seenBuilding(i)));
+    const standing = all.filter((i) => !this.isProjectTemp(i));
+    if (all.length > 0 && standing.length === 0) {
+      return { changes: [], why: 'A crew needs this for its work. It goes when they are done' };
+    }
+    const temps = standing.filter((i) => this.isTemp(i));
+    if (temps.length > 0 && this.phase !== 'planning') {
+      return { changes: temps.map((i) => [i, { building: null }]), removes: true, instant: true };   // (no crew needed)
+    }
+    const planned = this.draft && standing.length === 0 ? tiles.filter((i) => this.draft.phases[this.draft.current].temps.includes(i)) : [];
+    if (planned.length > 0) {
+      return { changes: planned.map((i) => [i, { temp: false }]), removes: true, temp: true };
     }
     if (standing.length > 0) {
       // (A whiteboard goes as a whole.)
       const halves = standing.map((i) => this.boardHalf(i)).filter((i) => i >= 0 && !standing.includes(i));
       return { changes: standing.concat(halves).map((i) => [i, { building: null }]), removes: true };
     }
+    if (only) {
+      return { changes: [], why: { walls: 'There are no walls here', fences: 'There are no fences here', furniture: 'There is no furniture here' }[only] };
+    }
     const floor = tiles.filter((i) => this.seen(i, 'floor') && !this.isSomeoneAt(this.tileX(i), this.tileY(i)));
     return { changes: floor.map((i) => [i, { floor: 0 }]), removes: true };
   },
 
-  // Do it. While planning: at once. Afterwards: into the plan.
+  // Do it. While planning: at once. Afterwards: into the plan, or the movers bring it.
   useTool(result) {
+    if (result.zone) {
+      return this.placeSketch(result.zone);
+    }
+    if (result.unzone) {
+      this.removeSketches(result.unzone);
+      this.historyOff = true;   // (all of it is one step)
+      const done = result.changes.length === 0 || this.placeChanges(result.changes, result);
+      this.historyOff = false;
+      return done;
+    }
     if (result.changes.length === 0) {
       if (result.why) {
         this.note(result.why);
@@ -514,7 +586,14 @@ Object.assign(SchoolScene.prototype, {
       return this.placeFences(changes, opts.removes);
     }
     if (this.phase !== 'planning') {
-      return opts.temp ? this.placeTemps(changes) : this.addToPlan(changes);
+      if (opts.temp) {
+        return this.placeTemps(changes);
+      }
+      const done = this.placeLater(changes);   // (see movers.js)
+      if (done) {
+        this.settleSketches();   // see sketches.js
+      }
+      return done;
     }
     if (!opts.removes && !this.canAfford('construction', this.changesPrice(changes))) {
       this.note('Too expensive');
@@ -524,6 +603,7 @@ Object.assign(SchoolScene.prototype, {
     this.makeWings(changes);
     this.applyChanges(changes);
     this.updatePlanningMoney();
+    this.settleSketches();   // see sketches.js
     this.scene.get('UI').pageOld = true;
     playSound(this, 'click');
     return true;

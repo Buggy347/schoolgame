@@ -42,7 +42,7 @@ Object.assign(SchoolScene.prototype, {
     }
     const lacking = this.classroomsLacking(false);
     if (lacking > 0) {
-      tasks.push({ text: counted(lacking, 'classroom') + ' too few for ' + this.students.length + ' students', open: (ui) => ui.openPanel('build') });
+      tasks.push({ text: counted(lacking, 'classroom') + ' too few for ' + this.students.length + ' students', open: (ui) => ui.openBuildAt('classroom') });
     }
     const after = this.money.running - sumCauses(this.runningCosts());
     if (after < 0) {

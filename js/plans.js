@@ -11,8 +11,9 @@
 //
 //  HEAVY work (walls, pipes, new wings) closes its work area: the tiles
 //  themselves, and the rooms around the walls that change. In the school year
-//  students must not be able to walk into it. LIGHT work (furniture, floors)
-//  is done after school, and closes nothing.
+//  students must not be able to walk into it. LIGHT work (floors, paths, metal
+//  fences) is done after school, and closes nothing. Furniture is only in a plan
+//  when its room is: everywhere else the movers bring it (movers.js).
 
 const PLAN = { bigPrice: 1.15 };
 
@@ -70,8 +71,8 @@ Object.assign(SchoolScene.prototype, {
 
   // ----- DRAWING THE PLAN -----
 
+  // (Undo goes back to before it: placeLater in movers.js.)
   addToPlan(changes) {
-    this.rememberDraft();
     const draft = this.needDraft();
     const phase = draft.phases[draft.current];
     const wholePortables = new Set();   // a planned portable goes as a whole
@@ -121,7 +122,7 @@ Object.assign(SchoolScene.prototype, {
       delete c.turn;
     }
     if ('floor' in c && c.floor === this.floors[i]) delete c.floor;
-    if ('cover' in c && c.cover === (this.covers[i] || 'vinyl')) delete c.cover;
+    if ('cover' in c && (c.cover || 'vinyl') === (this.covers[i] || 'vinyl')) delete c.cover;
     if ('pipes' in c && c.pipes === this.pipes[i]) delete c.pipes;
     if ('use' in c && c.use === this.useAt[i]) delete c.use;
     return Object.keys(c).some((k) => TILE_LAYERS[k]) ? c : null;
@@ -155,16 +156,20 @@ Object.assign(SchoolScene.prototype, {
     this.draftChanged();
   },
 
-  // The Temporary wall tool: draws them, or takes them away when the first
-  // tile has one.
+  // The Temporary wall tool: like a construction fence, but inside. They stand at once,
+  // and stay until the player takes them away. Not in a room that's in use.
   tempWallChanges(tiles) {
     if (this.phase === 'planning') {
-      return { changes: [], why: 'Only for work after opening day' };
+      return { changes: [], why: 'Temporary walls are for work after opening day' };
     }
-    const planned = this.draft ? this.draft.phases[this.draft.current].temps : [];
-    const removing = planned.includes(tiles[0]);
-    const fits = removing ? tiles.filter((i) => planned.includes(i)) : tiles.filter((i) => this.floors[i] && !this.buildings[i] && !planned.includes(i));
-    return { changes: fits.map((i) => [i, { temp: !removing }]), why: fits.length > 0 ? '' : this.floors[tiles[0]] ? 'Something is in the way' : 'Temporary walls go inside. Outside, use a construction fence', temp: true, removes: removing };
+    const inUse = (i) => {
+      const room = this.rooms[this.roomIdAt[i]];
+      return this.phase === 'school' && this.minute >= TIME.arrive && this.minute <= TIME.leave && !!room && !!room.use && !this.isRoomClosed(room);
+    };
+    const fits = tiles.filter((i) => this.floors[i] && !this.seenBuilding(i) && !this.isSomeoneAt(this.tileX(i), this.tileY(i)));
+    const free = fits.filter((i) => !inUse(i));
+    return { changes: free.map((i) => [i, { building: 'tempwall' }]), instant: true,
+      why: free.length > 0 ? '' : fits.length > 0 ? 'This room is in use. Try again after school' : this.floors[tiles[0]] ? 'Something is in the way' : 'Temporary walls go inside. Outside, use a construction fence' };
   },
   placeTemps(changes) {
     this.rememberDraft();
@@ -236,13 +241,13 @@ Object.assign(SchoolScene.prototype, {
     for (const key of Object.keys(changes)) {
       const i = +key;
       const c = changes[key];
-      if (!('building' in c || 'floor' in c || c.pipes || c.cover)) {
-        continue;   // only another use
-      }
-      area.add(i);
       if (!this.isHeavy(i, c)) {
+        if (c.cover && this.floors[i]) {
+          area.add(i);   // (a floor inside. Paths, fences and furniture come after school)
+        }
         continue;
       }
+      area.add(i);
       for (const n of [i, ...this.around4(i)]) {
         const room = this.rooms[this.roomIdAt[n]];
         if (room && !done.has(room.id) && !this.isThroughRoom(room)) {
@@ -291,10 +296,10 @@ Object.assign(SchoolScene.prototype, {
 
   // ----- THE PRICE -----
 
-  // { shell (new space), inside (renovation, before the limit), limit (a
-  //   quarter of what it would cost new), asNew, temps, systems, total, work }
+  // { shell (new space), outside (paths and fences), inside (renovation, before the limit),
+  //   saved (what's over a quarter of what it would cost new), asNew, temps, systems, total, work }
   phasePrice(phase, big) {
-    const price = { shell: 0, inside: 0, asNew: 0, temps: 0, systems: 0, work: 0 };
+    const price = { shell: 0, outside: 0, inside: 0, asNew: 0, temps: 0, systems: 0, work: 0 };
     const newPipes = [];
     const oldPipes = [];
     const inside = new Set();
@@ -305,6 +310,8 @@ Object.assign(SchoolScene.prototype, {
       price.work += cost.work;
       if (c.floor !== undefined) {
         price.shell += cost.price;
+      } else if (!this.floors[i]) {
+        price.outside += cost.price;
       } else {
         price.inside += cost.price;
         if (cost.price > 0 || c.pipes) {
@@ -330,7 +337,7 @@ Object.assign(SchoolScene.prototype, {
       price.work += cost.work;
     }
     price.surprises = this.knownSurprisesCost ? this.knownSurprisesCost(phase.changes) : 0;
-    price.total = Math.round((price.shell + price.inside - (price.saved || 0) + price.systems) * (big ? PLAN.bigPrice : 1) + price.temps + price.surprises);
+    price.total = Math.round((price.shell + price.outside + price.inside - (price.saved || 0) + price.systems) * (big ? PLAN.bigPrice : 1) + price.temps + price.surprises);
     return price;
   },
 
@@ -442,24 +449,29 @@ Object.assign(SchoolScene.prototype, {
 
   // ----- PLANNED ROOMS -----
 
-  // The room around a tile as it will be, with the plan. (Without a plan, or
-  // outside rooms: null.) The same fields as a real room, see rooms.js.
-  plannedRoomAt(start) {
-    if (!this.draft || !this.seen(start, 'floor') || this.isWallKind(this.seenBuilding(start))) {
+  // The room around a tile as it will be, with the plan and what the movers bring. (If
+  // nothing about it changes, or outside rooms: null.) The same fields as a real room, see
+  // rooms.js. crewOnly: only if the plan has work for a crew in it.
+  plannedRoomAt(start, crewOnly) {
+    if ((!this.draft && (crewOnly || !this.hasOrders())) || !this.seen(start, 'floor') || this.isWallKind(this.seenBuilding(start))) {
       return null;
     }
     const seen = new Set([start]);
     const stack = [start];
     const room = { tiles: [], doors: new Set(), walls: new Set() };
     let touched = false;
+    const changes = (i) => {
+      const c = this.plannedChange(i);
+      return crewOnly ? !!c && ['floor', 'building', 'pipes', 'use'].some((k) => k in c) : c !== null || !!this.orders[i];
+    };
     while (stack.length > 0) {
       const i = stack.pop();
       room.tiles.push(i);
-      touched = touched || this.plannedChange(i) !== null;
+      touched = touched || changes(i);
       for (const n of this.around4(i)) {
         if (this.isWallKind(this.seenBuilding(n))) {
           (this.seenBuilding(n) === 'door' ? room.doors : room.walls).add(n);
-          touched = touched || this.plannedChange(n) !== null;
+          touched = touched || changes(n);
         } else if (!this.seen(n, 'floor')) {
           return null;
         } else if (!seen.has(n)) {
@@ -519,6 +531,7 @@ Object.assign(SchoolScene.prototype, {
         }
       }
     }
+    Object.keys(this.orders).forEach((i) => drawChange(+i, this.orders[i], 0x91db69));
     if (this.draft) {
       const facts = this.aboutDraft();
       this.draft.phases.forEach((phase, n) => {
